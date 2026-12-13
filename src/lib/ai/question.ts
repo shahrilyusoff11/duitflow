@@ -80,6 +80,13 @@ export function parseFinanceFollowup(text: string): FinanceFollowup | null {
 
 export function continueFinanceTopic(topic: FinanceTopicQuery, followup: FinanceFollowup): FinanceQuery | null {
   if (followup.kind === "SAVINGS") return { operation: "analyze_for_period", period: topic.period, focus: "SAVINGS" };
+  if (topic.operation === "assistant_review") {
+    if (followup.kind !== "PERIOD") return null;
+    const period = followup.period;
+    if (topic.tools[0] === "budgets") return { operation: "budget_status", period };
+    if (topic.tools[0] === "trend") return { operation: "spending_trend", months: 3, period };
+    return { operation: "analyze_for_period", period, focus: "OVERVIEW" };
+  }
   if (followup.kind === "AMOUNT") {
     return topic.operation === "purchase_check" ? validatedQuery({ ...topic, amount: followup.amount }) : null;
   }

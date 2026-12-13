@@ -23,7 +23,10 @@ export const financeQuerySchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("recent_transactions"), limit: z.number().int().min(1).max(10) }).strict(),
 ]);
 export type FinanceQuery = z.infer<typeof financeQuerySchema>;
+export const reviewTool = z.enum(["summary", "changes", "budgets", "trend", "commitments", "plan", "scenario"]);
 export const financeTopicQuerySchema = z.discriminatedUnion("operation", [
+  z.object({ operation: z.literal("assistant_review"), period: monthSchema, tools: z.array(reviewTool).min(1).max(3), nextCheck: reviewTool.exclude(["scenario"]).optional(),
+    suggestionCategory: z.string().min(1).max(100).optional() }).strict(),
   ...monthlyQueries,
   purchaseQuery.omit({ amount: true }).required({ categoryName: true }),
 ]);

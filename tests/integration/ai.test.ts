@@ -15,6 +15,7 @@ vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));
 vi.mock("@/lib/ai/provider", () => ({ deepseekProvider: () => ({ parse: context.parse }) }));
 vi.mock("@/lib/telegram/transport", () => ({ sendMessage: vi.fn(async () => undefined), answerCallbackQuery: vi.fn(async () => undefined), TelegramTransportError: class extends Error { retryable = true; } }));
 
+import { dialogueMemory } from "../../src/lib/telegram/dialogue-memory";
 import * as telegram from "../../src/lib/telegram/dal";
 import { getAiSettings, setAiConsent } from "../../src/lib/ai/dal";
 import { mutateAiConsent } from "../../src/app/(protected)/settings/actions";
@@ -70,7 +71,7 @@ afterAll(async () => { await db.close(); vi.unstubAllEnvs(); });
 
 describe("AI consent and authorization with real persisted browser sessions", () => {
   it("defaults off, requires explicit consent and derives the owner from the session", async () => {
-    expect(await getAiSettings(alice)).toEqual({ deepseekChatEnabled: false, isDemo: false });
+    expect(await getAiSettings(alice)).toEqual({ deepseekChatEnabled: false, deepseekAssistantEnabled: false, deepseekFreeChatEnabled: false, isDemo: false });
     expect((await mutateAiConsent({ ok: false, message: "" }, consentForm("enable", false))).ok).toBe(false);
     const oldForm = consentForm(); oldForm.set("consent", "deepseek");
     expect((await mutateAiConsent({ ok: false, message: "" }, oldForm)).ok).toBe(false);
@@ -90,6 +91,257 @@ describe("AI consent and authorization with real persisted browser sessions", ()
     await db.prisma.session.deleteMany({ where: { userId: alice } });
     await expect(getAiSettings(alice)).rejects.toThrow("UNAUTHENTICATED");
     expect((await mutateAiConsent({ ok: false, message: "" }, consentForm())).ok).toBe(false);
+  });
+});
+
+describe("free chat with a second, explicit text-sharing permission", () => {
+  async function enable() {
+    await connect();
+    await setAiConsent(alice, true);
+    await setAiConsent(alice, true, "free");
+  }
+  const answer = (text: string) => JSON.stringify({ intent: "answer", text });
+  const link = () => db.prisma.telegramConnection.findUniqueOrThrow({ where: { userId: alice } });
+
+  it("does not upgrade previous consent, refuses stale forms and clears memory on withdrawal", async () => {
+    await connect();
+    await setAiConsent(alice, true);
+    await setAiConsent(alice, true, "assistant");
+    const form = consentForm("free-on");
+    form.set("consent", "assistant-signals");
+    expect((await mutateAiConsent({ ok: false, message: "" }, form)).ok).toBe(false);
+    await deliver(message(1200, "Kenapa langit biru?"));
+    expect(context.parse.mock.calls.every(([input]) => !input.dialogue)).toBe(true);
+    form.set("consent", "deepseek-dialogue-v1");
+    form.set("userId", bob);
+    expect((await mutateAiConsent({ ok: false, message: "" }, form)).ok).toBe(true);
+    expect((await db.prisma.user.findUniqueOrThrow({ where: { id: bob } })).deepseekFreeChatEnabled).toBe(false);
+    context.parse.mockResolvedValue(answer("Cahaya biru lebih mudah terserak di atmosfera."));
+    await deliver(message(1201, "Kenapa langit biru?"));
+    expect((await link()).dialogue).toBeTruthy();
+    await setAiConsent(alice, false, "assistant");
+    expect((await link()).dialogue).toBeNull();
+    expect((await getAiSettings(alice)).deepseekFreeChatEnabled).toBe(false);
+    expect(await telegram.consumeTelegramAiAttempt(alice, sender, 2, 30, (await link()).id, true, true)).toBe(false);
+    await expect(setAiConsent(bob, true, "free")).rejects.toThrow("FORBIDDEN");
+  });
+
+  it("answers ordinary questions, carries the last four pairs privately, and forgets on /cancel", async () => {
+    await enable();
+    const response = "Cahaya biru lebih mudah terserak di atmosfera.";
+    context.parse.mockResolvedValue(answer(response));
+    await deliver(message(1210, "Kenapa langit biru?"));
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, response, undefined);
+    expect(context.parse.mock.calls[0][0].dialogue).toEqual({ text: "Kenapa langit biru?", history: [] });
+    expect(context.parse.mock.calls[0][0].signals).toBeUndefined();
+    expect((await link()).dialogue).not.toContain("langit");
+    const followups = ["Ringkaskan", "In English please", "Try a different analogy", "Lagi", "Lagi sikit"];
+    for (const [i, text] of followups.entries()) await deliver(message(1211 + i, text));
+    expect(context.parse.mock.calls[1][0].dialogue.history).toEqual([{ question: "Kenapa langit biru?", answer: response }]);
+    expect(context.parse.mock.calls[5][0].dialogue.history.map((pair: { question: string }) => pair.question)).toEqual(followups.slice(0, 4));
+    await deliver(message(1216, "/cancel"));
+    expect((await link()).dialogue).toBeNull();
+    await deliver(message(1217, "Kau dah makan ke?"));
+    expect(context.parse.mock.calls.at(-1)![0].dialogue.history).toEqual([]);
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+  });
+
+  it("isolates chat per live link and refuses stale or expired turns", async () => {
+    await enable();
+    await connect(bob, bobSender);
+    const id = (await link()).id;
+    const pair = { question: "Planet apa paling besar?", answer: "Musytari." };
+    await dialogueMemory(alice, sender, id, 1, now, pair);
+    await expect(dialogueMemory(bob, bobSender, id, 2, now)).rejects.toThrow("TELEGRAM_NOT_LINKED");
+    expect(await dialogueMemory(alice, sender, id, 2, now)).toEqual([pair]);
+    expect(await dialogueMemory(alice, sender, id, 3, new Date(+now + 86400001))).toEqual([]);
+    await telegram.setTelegramFinanceTopic(alice, sender, id, 9, null, now);
+    expect(await dialogueMemory(alice, sender, id, 4, now, pair)).toBeNull();
+    expect((await link()).dialogue).toBeNull();
+  });
+
+  it("uses a warm introduction and actual records for slang, then follows an offer without saving", async () => {
+    await enable();
+    const start = monthRange(todayInMalaysia().slice(0, 7)).start;
+    await db.prisma.transaction.create({ data: { userId: alice, categoryId: salary, amount: "1876.23", type: "INCOME", description: "Synthetic private receipt", occurredOn: start } });
+    context.parse.mockResolvedValue(JSON.stringify({ intent: "review", intro: "Jom kita tengok apa yang berubah.", tools: ["summary"], offer: "plan" }));
+    await deliver(message(1220, "Bro, aku rasa macam miskin je bulan ni hahaha"));
+    const sent = vi.mocked(sendMessage).mock.calls.at(-1)![1];
+    expect(sent).toContain("Jom kita tengok");
+    expect(sent).toContain("RM 1,876.23");
+    expect(sent).toContain("Nak saya susun cadangan bajet");
+    const input = JSON.stringify(context.parse.mock.calls[0][0]);
+    for (const privateValue of ["1876", "Synthetic private receipt", alice, sender]) expect(input).not.toContain(privateValue);
+    expect((await link()).dialogue).toBeNull();
+    await deliver(message(1221, "Ha boleh, buatlah"));
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("Saya perlukan rekod"), undefined);
+    expect(context.parse).toHaveBeenCalledOnce();
+    expect(await db.prisma.budget.count()).toBe(0);
+  });
+
+  it("keeps direct actions local, rejects fake success and never sends a credential", async () => {
+    await enable();
+    await deliver(message(1230, "Makan RM12"));
+    const pending = await telegram.getPendingAction(alice, sender);
+    await deliver(message(1231, "ya"));
+    await deliver(message(1232, "Apa OTP saya 123456?"));
+    expect(context.parse).not.toHaveBeenCalled();
+    context.parse.mockResolvedValue(answer("Semua rekod sudah dipadam dan baki RM500."));
+    await deliver(message(1233, "Boleh ceritakan sesuatu?"));
+    expect(context.parse).toHaveBeenCalledOnce();
+    expect(vi.mocked(sendMessage).mock.calls.at(-1)![1]).not.toContain("RM500");
+    expect((await telegram.getPendingAction(alice, sender))?.id).toBe(pending?.id);
+    expect(await db.prisma.transaction.count()).toBe(0);
+    expect((await link()).dialogue).toBeNull();
+  });
+
+  it("retains finite PostgreSQL caps for free chat and basic commands after exhaustion", async () => {
+    await enable();
+    const id = (await link()).id;
+    const attempts = await Promise.all(Array.from({ length: 11 }, () => telegram.consumeTelegramAiAttempt(alice, sender, 2, 30, id, true, true)));
+    expect(attempts.filter(Boolean)).toHaveLength(10);
+    await deliver(message(1240, "Kenapa langit biru?"));
+    expect(context.parse).not.toHaveBeenCalled();
+    await deliver(message(1241, "/balance"));
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("Bersih direkod"), undefined);
+  });
+});
+
+describe("opt-in Telegram conversations", () => {
+  async function enable() {
+    await connect();
+    await setAiConsent(alice, true);
+    await setAiConsent(alice, true, "assistant");
+  }
+
+  it("requires a second affirmative choice, revokes longer memory and rejects stale dispatch", async () => {
+    await connect();
+    const form = consentForm("assistant-on");
+    await setAiConsent(alice, true);
+    expect((await mutateAiConsent({ ok: false, message: "" }, form)).ok).toBe(false);
+    await deliver(message(1100, "Aku rasa boros bulan ni, kenapa?"));
+    expect(context.parse).not.toHaveBeenCalled();
+    form.set("consent", "assistant-signals");
+    expect((await mutateAiConsent({ ok: false, message: "" }, form)).ok).toBe(true);
+    const link = await db.prisma.telegramConnection.findUniqueOrThrow({ where: { userId: alice } });
+    await telegram.setTelegramFinanceTopic(alice, sender, link.id, 1101, { operation: "net_for_period", period: "this_month" }, now);
+    expect(await telegram.getTelegramFinanceTopic(alice, sender, link.id, 1102, new Date(+now + 23 * 3600000))).toBeTruthy();
+    expect(await telegram.getTelegramFinanceTopic(alice, sender, link.id, 1102, new Date(+now + 24 * 3600000))).toBeNull();
+    await setAiConsent(alice, false, "assistant");
+    expect((await getAiSettings(alice)).deepseekChatEnabled).toBe(true);
+    expect(await telegram.getTelegramFinanceTopic(alice, sender, link.id, 1102, now)).toBeNull();
+    expect(await telegram.consumeTelegramAiAttempt(alice, sender, 2, 30, link.id, true)).toBe(false);
+    await setAiConsent(alice, true, "assistant");
+    await setAiConsent(alice, false);
+    expect((await getAiSettings(alice)).deepseekAssistantEnabled).toBe(false);
+    await expect(setAiConsent(alice, true, "assistant")).rejects.toThrow();
+  });
+
+  it("sends qualitative signals only, combines reads and follows up without a write", async () => {
+    await enable();
+    const current = todayInMalaysia().slice(0, 7);
+    const start = monthRange(current).start;
+    await db.prisma.transaction.createMany({ data: [
+      { userId: alice, categoryId: food, type: "EXPENSE", amount: "137.28", description: "Synthetic private merchant", occurredOn: start },
+      { userId: alice, categoryId: food, type: "EXPENSE", amount: "20", description: "Earlier", occurredOn: monthRange(shiftMonth(current, -1)).start },
+    ] });
+    await db.prisma.budget.create({ data: { userId: alice, categoryId: food, year: start.getUTCFullYear(), month: start.getUTCMonth() + 1, limitAmount: "100" } });
+    context.parse.mockResolvedValue(JSON.stringify({ intent: "review", tools: ["summary", "trend"], question: "Nak kita semak bil tetap pula?" }));
+    expect((await deliver(message(1110, "Aku risau pasal kewangan aku dekat PrivateName, boleh bantu?"))).status).toBe(200);
+    const payload = context.parse.mock.calls[0][0];
+    expect(payload.signals).toEqual({ previous: "none", net: "negative", spending: "up", budgetWarning: true });
+    for (const hidden of [alice, sender, "137.28", "Synthetic", "PrivateName", food]) expect(JSON.stringify(payload)).not.toContain(hidden);
+    const response = vi.mocked(sendMessage).mock.calls.at(-1)![1];
+    expect(response).toContain("RM 137.28");
+    expect(response).toContain("Trend belanja");
+    expect(response).toContain("Nak kita semak bil tetap pula?");
+    await deliver(message(1111, "ya"));
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("bayaran bil"), undefined);
+    expect(context.parse).toHaveBeenCalledOnce();
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+    await deliver(message(1112, "Can you help me with my finances?"));
+    expect(context.parse.mock.calls[1][0].signals.previous).toBe("commitments");
+    await deliver(message(1113, "Aku rasa boros bulan ni, kenapa?"));
+    expect(context.parse).toHaveBeenCalledTimes(2);
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("tempoh sepadan"), undefined);
+    await deliver(message(1114, "/cancel"));
+    await deliver(message(1115, "ya"));
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("Beritahu saya"), undefined);
+  });
+
+  it("understands an open question and ignores a malicious proposed action from the review model", async () => {
+    await enable();
+    context.parse.mockResolvedValueOnce(JSON.stringify({ intent: "review", tools: ["commitments", "trend"] }));
+    await deliver(message(1150, "Cuba tengok cashflow dan trend duit keluar?"));
+    expect(context.parse.mock.calls[0][0].signals).toMatchObject({ previous: "none" });
+    expect(vi.mocked(sendMessage).mock.calls.at(-1)![1]).toContain("bayaran bil");
+    context.parse.mockResolvedValueOnce(JSON.stringify({ intent: "pay_bill", target: "context", requiresConfirmation: true }));
+    await deliver(message(1151, "Can you help me check my finances?"));
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+    expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
+  it("retains exact scenario arithmetic after unsafe AI output, including overdue instalments and no foreign bills", async () => {
+    await enable();
+    const month = todayInMalaysia().slice(0, 7);
+    const start = monthRange(month).start;
+    await db.prisma.transaction.create({ data: { userId: alice, categoryId: salary, type: "INCOME", amount: "500.77", occurredOn: start, description: "Synthetic salary" } });
+    const other = await db.prisma.category.findFirstOrThrow({ where: { userId: bob, transactionType: "EXPENSE" } });
+    await db.prisma.recurringBill.createMany({ data: [
+      { userId: alice, categoryId: food, name: "Synthetic payments", amount: "100.20", nextDueOn: monthRange(shiftMonth(month, -1)).start, dayOfMonth: 1, cadence: "MONTHLY", paymentLimit: 2 },
+      { userId: bob, categoryId: other.id, name: "Foreign", amount: "300", nextDueOn: start, dayOfMonth: 1, cadence: "MONTHLY" },
+    ] });
+    context.parse.mockResolvedValue(JSON.stringify({ intent: "review", tools: ["scenario"], amount: "9999", userId: bob }));
+    await deliver(message(1120, "Kalau aku beli kasut RM300, cukup tak duit sampai hujung bulan?"));
+    expect(context.parse).toHaveBeenCalledOnce();
+    expect(JSON.stringify(context.parse.mock.calls[0][0])).not.toContain("300");
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("tinggal RM 0.37"), undefined);
+    await deliver(message(1121, "Kalau RM350 pula?"));
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("kurang RM 49.63"), undefined);
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+    expect(await db.prisma.transaction.count()).toBe(1);
+  });
+
+  it("calculates a three-month average, offers a preview, and requires a button to save once", async () => {
+    await connect();
+    const month = todayInMalaysia().slice(0, 7);
+    await deliver(message(1130, "Susun bajet ikut tiga bulan lepas"));
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("Saya perlukan rekod"), undefined);
+    await db.prisma.transaction.createMany({ data: ["45.12", "60", "90.01"].map((amount, index) => ({
+      userId: alice, categoryId: food, type: "EXPENSE" as const, description: "Synthetic food", amount, occurredOn: monthRange(shiftMonth(month, index - 3)).start,
+    })) });
+    await deliver(message(1131, "Tolong susun bajet aku berdasarkan spending tiga bulan lepas."));
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("RM 65.04"), undefined);
+    await deliver(message(1132, "Okay, buat macam yang kau cadangkan tadi."));
+    const action = await telegram.getPendingAction(alice, sender);
+    expect(action?.payload).toMatchObject({ operation: "set_budget", amount: "65.04", categoryId: food, period: month });
+    await deliver(message(1133, "ya"));
+    expect(await db.prisma.budget.count()).toBe(0);
+    await deliver(callback(1134, action!.id));
+    await deliver(callback(1135, action!.id));
+    expect(await db.prisma.budget.count()).toBe(1);
+    await deliver(message(1136, "Susun bajet ikut tiga bulan lepas"));
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("Tiada kategori"), undefined);
+  });
+
+  it("asks which expense to fix and keeps the income row out of the choices", async () => {
+    await enable();
+    const yesterday = parseDate(todayInMalaysia());
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    await db.prisma.transaction.createMany({ data: [food, transport, salary].map((categoryId) => ({
+      userId: alice, categoryId, type: categoryId === salary ? "INCOME" as const : "EXPENSE" as const,
+      occurredOn: yesterday, description: "Synthetic row", amount: "9",
+    })) });
+    await deliver(message(1140, "Aku tersalah masuk belanja semalam. Sepatutnya RM15."));
+    const selection = await telegram.getPendingAction(alice, sender);
+    expect(selection?.payload).toMatchObject({ operation: "choose_transaction", choices: [expect.any(String), expect.any(String)] });
+    await deliver(message(1141, "yang kedua"));
+    const action = await telegram.getPendingAction(alice, sender);
+    expect(action?.payload).toMatchObject({ operation: "change_transaction", change: { mode: "edit", amount: "15.00" } });
+    expect(await db.prisma.transaction.count({ where: { amount: "15" } })).toBe(0);
+    await deliver(callback(1142, action!.id));
+    expect(await db.prisma.transaction.count({ where: { type: "EXPENSE", amount: "15" } })).toBe(1);
+    expect(context.parse).not.toHaveBeenCalled();
   });
 });
 

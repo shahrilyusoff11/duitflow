@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Prisma, type PendingTelegramAction } from "@/generated/prisma/client";
 import { requireUser, AccessError } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
+import { dialogueLimits } from "@/lib/config/ai";
 import { getTelegramConfig } from "@/lib/config/telegram";
 import { monthRange, parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { Decimal } from "@/lib/finance/money";
@@ -108,8 +109,8 @@ export async function unlinkTelegram(userId: string) {
 // secret-authenticated private Telegram update, never from a browser form.
 export async function resolveTelegramUser(sender: string) {
   telegramId.parse(sender);
-  const connection = await getDatabase().telegramConnection.findUnique({ where: { telegramUserId: sender }, select: { id: true, userId: true, user: { select: { isDemo: true } } } });
-  return connection && !connection.user.isDemo ? { id: connection.userId, connectionId: connection.id } : null;
+  const connection = await getDatabase().telegramConnection.findUnique({ where: { telegramUserId: sender }, select: { id: true, userId: true, user: { select: { isDemo: true, deepseekAssistantEnabled: true, deepseekFreeChatEnabled: true } } } });
+  return connection && !connection.user.isDemo ? { id: connection.userId, connectionId: connection.id, assistant: connection.user.deepseekAssistantEnabled, freeChat: connection.user.deepseekFreeChatEnabled } : null;
 }
 
 export async function getTelegramCategories(userId: string, sender: string) {
@@ -119,7 +120,7 @@ export async function getTelegramCategories(userId: string, sender: string) {
   });
 }
 
-export async function consumeTelegramAiAttempt(userId: string, sender: string, minuteLimit: number, dailyLimit: number, connectionId?: string) {
+export async function consumeTelegramAiAttempt(userId: string, sender: string, minuteLimit: number, dailyLimit: number, connectionId?: string, assistant = false, freeChat = false) {
   z.number().int().min(1).max(2).parse(minuteLimit);
   z.number().int().min(1).max(30).parse(dailyLimit);
   return getDatabase().$transaction(async (tx) => {
@@ -127,17 +128,22 @@ export async function consumeTelegramAiAttempt(userId: string, sender: string, m
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('duitflow:ai:quota'))`;
     const connection = await authorizeTelegram(tx, userId, sender);
     if (connectionId && connection.id !== connectionId) throw new TelegramAccessError();
-    const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { deepseekChatEnabled: true } });
-    if (!user.deepseekChatEnabled) return false;
+    const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { deepseekChatEnabled: true, deepseekAssistantEnabled: true, deepseekFreeChatEnabled: true } });
+    if (!user.deepseekChatEnabled || (assistant && !user.deepseekAssistantEnabled)) return false;
+    if (freeChat && (!assistant || !connectionId || !user.deepseekFreeChatEnabled)) return false;
+    const bucket = freeChat ? "ai:dialogue" : "ai:parse";
     const key = createHash("sha256").update(`ai-user:${userId}`).digest("hex");
     const projectKey = createHash("sha256").update("ai-project:deepseek").digest("hex");
     const now = new Date();
     const day = new Date(now.getTime() - 86_400_000), minute = new Date(now.getTime() - 60_000);
-    for (const [identity, perMinute, perDay] of [[key, minuteLimit, dailyLimit], [projectKey, 4, 30]] as const) {
-      if (await tx.rateLimitEvent.count({ where: { key: identity, bucket: "ai:parse", createdAt: { gte: minute } } }) >= perMinute) return false;
-      if (await tx.rateLimitEvent.count({ where: { key: identity, bucket: "ai:parse", createdAt: { gte: day } } }) >= perDay) return false;
+    const limits = freeChat
+      ? [[key, dialogueLimits.minute, dialogueLimits.day], [projectKey, dialogueLimits.projectMinute, dialogueLimits.projectDay]] as const
+      : [[key, minuteLimit, dailyLimit], [projectKey, 4, 30]] as const;
+    for (const [identity, perMinute, perDay] of limits) {
+      if (await tx.rateLimitEvent.count({ where: { key: identity, bucket, createdAt: { gte: minute } } }) >= perMinute) return false;
+      if (await tx.rateLimitEvent.count({ where: { key: identity, bucket, createdAt: { gte: day } } }) >= perDay) return false;
     }
-    await tx.rateLimitEvent.createMany({ data: [{ key, bucket: "ai:parse", createdAt: now }, { key: projectKey, bucket: "ai:parse", createdAt: now }] });
+    await tx.rateLimitEvent.createMany({ data: [{ key, bucket, createdAt: now }, { key: projectKey, bucket, createdAt: now }] });
     await tx.$executeRaw`DELETE FROM "RateLimitEvent" WHERE "id" IN (
       SELECT "id" FROM "RateLimitEvent" WHERE "createdAt" < now() - interval '1 day' LIMIT 100
     )`;
@@ -169,9 +175,15 @@ export async function setTelegramFinanceTopic(userId: string, sender: string, co
     });
     const previous = financeTopicSchema.safeParse(existing?.financeTopic);
     if (previous.success && previous.data.updateId >= updateId) return;
+    const owner = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { deepseekAssistantEnabled: true } });
+    const lifetime = topic.query && owner.deepseekAssistantEnabled ? 86_400_000 : ttl;
+    if (topic.query === null) await tx.telegramConnection.updateMany({
+      where: { id: connectionId, userId, OR: [{ dialogueUpdateId: null }, { dialogueUpdateId: { lt: BigInt(updateId) } }, { dialogueExpiresAt: { lte: now } }] },
+      data: { dialogue: null, dialogueExpiresAt: new Date(now.getTime() + ttl), dialogueUpdateId: BigInt(updateId) },
+    });
     await tx.telegramConnection.update({
       where: { id: connectionId, userId },
-      data: { financeTopic: topic, financeTopicExpiresAt: new Date(now.getTime() + ttl) },
+      data: { financeTopic: topic, financeTopicExpiresAt: new Date(now.getTime() + lifetime) },
     });
   });
 }

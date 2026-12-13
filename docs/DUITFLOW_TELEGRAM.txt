@@ -1,0 +1,165 @@
+DUITFLOW | PANDUAN CHAT TELEGRAM
+=================================
+
+MULA DI SINI
+1. Log masuk ke DuitFlow. Buka Tetapan > Telegram.
+2. Jana pautan dan buka bot. Tekan Start jika diminta.
+3. Masukkan kod daripada bot di Tetapan dalam masa 10 minit.
+4. Dalam chat peribadi bot, taip /balance untuk semak sambungan.
+
+Cuba satu baris pada satu masa. Semua contoh di bawah menggunakan data rekaan.
+Bot hanya membaca rekod DuitFlow anda. Bot tidak boleh melihat baki bank
+atau membuat pindahan wang. Jangan hantar kata laluan, OTP atau nombor kad.
+
+
+1. TANYA SOALAN DAN SAMBUNG PERBUALAN
+
+   Macam mana kewangan saya?
+   Aku rasa boros bulan ni, kenapa?
+   Apa yang kau rasa aku patut kurangkan?
+
+Untuk mencari transaksi, cuba urutan ini.
+
+   Cari transaksi Grab minggu lepas
+   Yang paling mahal?
+   Bulan lepas pula?
+
+Bot memaparkan sehingga lima padanan. Guna nombor dalam senarai terkini.
+Jika jawapan tersasar, taip /cancel dan sebut semula kategori atau tarikh.
+
+
+2. CUBA SEBELUM BELI
+
+   Kalau aku beli kasut RM300, cukup tak duit sampai hujung bulan?
+   Kalau RM150 pula?
+
+Bot menolak bil aktif yang belum dibayar hingga akhir bulan, termasuk
+tunggakan, dan harga belian daripada pendapatan bersih yang direkod bulan
+ini setakat hari ini. Simulasi ini tidak mencatat belian. Belanja harian
+seterusnya dan pendapatan yang belum diterima tidak termasuk dalam kiraan.
+
+
+3. CATAT, BETULKAN ATAU PADAM
+
+   Makan RM12
+   Semalam saya isi minyak RM60 dan bayar tol RM8
+   Gaji RM2500
+
+Semak amaun, tarikh dan kategori. Tekan Sahkan untuk simpan atau Batal
+untuk batalkan. Cadangan luput selepas 10 minit. Taip "ya" tidak menyimpan.
+
+   Aku tersalah masuk belanja semalam. Sepatutnya RM15.
+
+Jika ada beberapa padanan, pilih nombor transaksi yang betul. Semak
+pratonton sebelum tekan Sahkan. Anda juga boleh taip /report dahulu.
+
+   Tukar transaksi 1 kepada RM10
+   Ubah tarikh transaksi 1 ke semalam
+   Ubah kategori transaksi 1 ke Pengangkutan
+   Padam transaksi 1
+
+
+4. RANCANG BAJET
+
+   Susun bajet ikut tiga bulan lepas
+   Ikut cadangan tadi
+
+Bot perlukan rekod belanja dalam setiap satu daripada tiga bulan penuh
+sebelum bulan ini. Bot membahagi jumlah setiap kategori dengan tiga dan
+menyenaraikan sehingga lima kategori tanpa bajet bulan ini. Balasan kedua
+membuka pratonton kategori pertama sahaja. Semak dan tekan Sahkan.
+
+Untuk pilih kategori dan amaun sendiri, cuba salah satu baris ini.
+
+   Bajet makan bulan depan RM400
+   Ubah bajet makan bulan depan kepada RM450
+   Padam bajet makan bulan depan
+
+
+5. URUS BIL DAN KATEGORI
+
+   /bills
+   Bil internet RM90 sekali bayar esok
+   Jeda bil internet
+   Aktifkan bil internet
+   Padam bil internet
+
+Gunakan "Bil yang tadi sudah dibayar" hanya selepas anda bayar sendiri.
+Bot boleh merekod bayaran dan mengemas kini jadual selepas anda sahkan.
+
+   /kategori
+   Tambah kategori belanja Sukan
+   Tukar nama kategori Sukan kepada Gim
+   Padam kategori Gim
+
+Hanya kategori yang belum digunakan boleh dipadam.
+
+
+6. SEMBANG BEBAS DENGAN DEEPSEEK FLASH
+
+Selepas versi baharu dipasang, buka Tetapan dalam DuitFlow.
+1. Hidupkan Tafsiran mesej Telegram oleh DeepSeek jika belum aktif.
+2. Cari bahagian Sembang bebas dan baca cara mesej anda diproses.
+3. Tanda persetujuan dan tekan Hidupkan sembang bebas. Pilihan ini
+   juga menghidupkan Mod perbualan Telegram secara automatik.
+
+Contoh soalan umum dan sambungan dalam satu chat
+
+   Kenapa langit biru?
+   Terangkan macam saya umur lima tahun.
+   Can you explain that in English?
+   Buat pantun pasal langit.
+
+Contoh perbualan tentang duit
+
+   Bro, aku rasa macam miskin je bulan ni hahaha.
+   Ha boleh, buatlah.
+
+Gunakan balasan kedua jika bot menawarkan semakan atau cadangan.
+Untuk simpan bajet pertama, taip "Ikut cadangan tadi", semak amaun
+terkini dan tekan Sahkan. Bot tidak boleh meluluskan bagi pihak anda.
+
+DeepSeek boleh membaca teks mesej bebas termasuk butiran yang anda taip.
+Jangan taip nama penuh, maklumat bank, kata laluan atau rahsia. DuitFlow
+cuba menapis amaun dan corak sensitif. Sehingga empat pasang soalan dan
+jawapan umum disimpan secara disulitkan selama maksimum 24 jam setiap
+pasangan dan boleh dihantar semula untuk memahami soalan susulan.
+
+Taip /cancel untuk kosongkan ingatan ini, atau matikan Sembang bebas
+di Tetapan. Ini tidak memadam chat Telegram atau cache DeepSeek.
+Bot tiada carian web langsung. Jawapan AI boleh salah, terutama tentang
+berita, harga dan perkara yang berubah dari masa ke masa.
+
+Had sembang bebas ialah 10 panggilan seminit dan 300 dalam 24 jam bagi
+setiap pengguna. Had bersama ialah 12 seminit dan 300 dalam 24 jam.
+
+
+7. MOD PERBUALAN KEWANGAN SAHAJA
+
+Jika tidak mahu berkongsi teks bebas, hidupkan Mod perbualan Telegram
+sahaja selepas menghidupkan tafsiran AI. Biarkan Sembang bebas dimatikan.
+
+Soalan terbuka boleh dihantar selepas ditapis bersama jenis topik terakhir,
+arah perubahan belanja, tanda baki bersih dan status amaran bajet. Amaun
+sebenar dan butiran rekod kekal dalam DuitFlow. Telegram menyimpan chat.
+DeepSeek boleh menggunakan cache. Matikan mod di Tetapan bila-bila masa.
+
+Bot boleh gabungkan beberapa semakan. Jika bot menawarkan semakan lanjut
+dan tiada cadangan menunggu, balas "ya". Topik terakhir boleh diingati
+sehingga 24 jam dalam mod ini. Dalam mod biasa, tempohnya 10 minit.
+Nombor senarai dan butang pengesahan sentiasa luput selepas 10 minit.
+
+Mod kewangan sahaja tidak menjawab soalan umum.
+Jika AI tidak tersedia atau had penggunaan dicapai, cuba arahan ringkas.
+
+
+RUJUKAN PANTAS
+
+/help             Contoh mesej dan arahan
+/balance          Pendapatan tolak belanja direkod bulan ini
+/report           Ringkasan dan transaksi terkini
+/report 2026-11   Contoh laporan bulan tertentu
+/budget           Semak bajet
+/bills            Semak bil tertunggak dan bil 30 hari akan datang
+/kategori         Senarai kategori
+/cancel           Batalkan cadangan dan kosongkan konteks bot

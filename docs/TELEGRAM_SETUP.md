@@ -76,6 +76,10 @@ are proposed one at a time. Review the exact target and values, then tap
 
 | What to do | Try this in chat |
 | --- | --- |
+| Compare spending and budgets | `Aku rasa boros bulan ni, kenapa?` |
+| Check month-end commitments | `Kalau aku beli kasut RM300, cukup tak duit sampai hujung bulan?` then `Kalau RM150 pula?` |
+| Suggest a budget | `Susun bajet ikut tiga bulan lepas` then `Ikut cadangan tadi` to preview the first category |
+| Correct yesterday's expense | `Aku tersalah masuk belanja semalam. Sepatutnya RM15.` then choose a match if asked |
 | Review income, spending and bills | `Macam mana kewangan saya?` |
 | Find purchases and totals | `Berapa kali saya beli kopi minggu ni?` or `Cari transaksi Grab minggu lepas` |
 | Continue a search | `Yang paling mahal?`, `The cheapest one?`, `Semalam pula?` or `2026-11 pula?` |
@@ -93,6 +97,16 @@ Use the web app for schedule dates, cadence, transaction type changes or the
 complete transaction list. Search results contain at most five rows, ordered
 by date or amount. Each new numbered result replaces the previous selection.
 The current week runs from Monday through today in Malaysia.
+
+The [Malay text guide](DUITFLOW_TELEGRAM.txt) includes examples to copy into
+Notepad. The optional [conversation mode](AI_SETUP.md) extends topic memory to
+24 hours. Proposals and numbered selections still expire after ten minutes.
+
+After basic AI consent, **Sembang bebas** in Settings enables open-ended
+general chat with separate text-sharing permission. Try `Kenapa langit biru?`,
+then `Terangkan dengan lebih ringkas`. Up to four recent general exchanges
+can be shared with DeepSeek for 24 hours. See the [privacy details](AI_SETUP.md)
+before enabling this. Use `/cancel` to forget local context.
 
 ## Link, use and unlink
 

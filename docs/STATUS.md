@@ -8,6 +8,39 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Free Telegram chat — 13 December 2026, local checkout
+
+- [x] Added distinct consent for free text, general answers, conversational
+  financial reviews and follow-up offers. Free chat uses a separate PostgreSQL
+  usage bucket with 10 calls/minute per user and 300/24 hours project-wide.
+- [x] Four encrypted general chat pairs per link with individual 24-hour
+  expiry. Tested withdrawal, cancellation, cross-link isolation, invalid
+  output, account calculations, explicit confirmation and local fallback.
+- [x] Local schema validation, lint, typecheck and production build passed.
+  458 tests across 20 suites and 36 desktop/mobile Chromium checks passed.
+  DeepSeek and Telegram were mocked. No live inference or provider changes.
+- [ ] Both December migrations are pending for production. Apply the consent
+  migration followed by `20261213000001_telegram_dialogue` before deploying.
+  Real private-chat behavior remains unverified for this release.
+
+## Optional Telegram conversation mode — 13 December 2026, local checkout
+
+- [x] Added a separate, default-off conversation permission, a bounded set of
+  qualitative signals for DeepSeek, up to three checks per review, and a
+  restricted model-written question for an optional read-only follow-up.
+  The latest topic lasts up to 24 hours in this mode. Numbered selections
+  and proposals still expire after ten minutes.
+- [x] Added month-end purchase simulations with open bill occurrences,
+  three-month budget suggestions with one-category confirmation, and
+  expense correction by day with disambiguation.
+- [x] Local lint, schema validation, typecheck, production build, 432 tests
+  across 19 suites and 36 Chromium desktop/mobile checks passed. Tests used
+  synthetic data, local PostgreSQL-compatible fixtures and mocked DeepSeek.
+  See the [Malay Notepad guide](DUITFLOW_TELEGRAM.txt).
+- [ ] Apply `20261213000000_telegram_assistant_consent` before deploying this
+  checkout. Hosted behavior and live DeepSeek interpretation remain unverified
+  for the December changes. No live data or provider settings changed.
+
 ## Telegram account conversations — 13 December 2026, local checkout
 
 - [x] The linked bot can combine the current month's analysis and upcoming

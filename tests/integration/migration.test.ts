@@ -117,8 +117,8 @@ describe("reviewed PostgreSQL migrations", () => {
     } finally { await upgrade.close(); }
   });
   it("defaults AI consent off", async () => {
-    const result = await database.query('SELECT "deepseekParsingEnabled", "deepseekChatEnabled" FROM "User" WHERE "id" = $1', ["alice"]);
-    expect(result.rows).toEqual([{ deepseekParsingEnabled: false, deepseekChatEnabled: false }]);
+    const result = await database.query('SELECT "deepseekParsingEnabled", "deepseekChatEnabled", "deepseekAssistantEnabled" FROM "User" WHERE "id" = $1', ["alice"]);
+    expect(result.rows).toEqual([{ deepseekParsingEnabled: false, deepseekChatEnabled: false, deepseekAssistantEnabled: false }]);
   });
 
   it("adds a fresh default-off setting for an existing DeepSeek category opt-in", async () => {

@@ -44,6 +44,8 @@ model User {
   aiParsingEnabled       Boolean @default(false)
   deepseekParsingEnabled Boolean @default(false)
   deepseekChatEnabled    Boolean @default(false)
+  deepseekAssistantEnabled Boolean @default(false)
+  deepseekFreeChatEnabled Boolean @default(false)
   isDemo           Boolean  @default(false)
   createdAt        DateTime @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @db.Timestamptz(3)
@@ -192,6 +194,9 @@ model TelegramConnection {
   userId                String    @unique
   telegramUserId        String    @unique @db.VarChar(20)
   linkedAt              DateTime  @default(now()) @db.Timestamptz(3)
+  dialogue              String? @db.Text
+  dialogueExpiresAt     DateTime? @db.Timestamptz(3)
+  dialogueUpdateId      BigInt?
   financeTopic          Json?
   financeTopicExpiresAt DateTime? @db.Timestamptz(3)
   recordContext         Json?
@@ -204,6 +209,7 @@ model TelegramConnection {
   deliveries           TelegramDelivery[]
   user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([dialogueExpiresAt])
   @@index([financeTopicExpiresAt])
   @@index([recordContextExpiresAt])
 }

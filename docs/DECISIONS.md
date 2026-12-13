@@ -1,5 +1,42 @@
 # Decisions
 
+## 2026-12-13 — General Telegram chat with separate consent
+
+The owner requested general conversation and accepted higher DeepSeek usage
+on the existing balance. Allow a third explicit permission for sharing actual
+free text and up to four recent general question/answer pairs. Never infer it
+from earlier opt-ins. Keep exact account data on the server. The provider may
+supply a conversational introduction and select a further read. The normal
+proposal and confirmation flow still handles changes.
+
+Limit each pair to 24 hours, encrypt the stored context per connection, and
+clear it on cancellation, unlink or withdrawal. Limit this mode separately to
+10 calls/minute per user, 12/minute per project and 300/24 hours for both.
+Use the existing server-only key, five-second deadline and local fallback.
+
+## 2026-12-13 — Optional Telegram conversation mode
+
+Keep provider choice and limits unchanged. A separate default-off permission
+covers early interpretation of open questions and a small set of qualitative
+signals. The legacy consent alone cannot authorize that dispatch. Check both
+flags under the user lock when reserving quota for a conversation. DeepSeek
+can select up to three read-only sections and phrase an optional question
+from a restricted vocabulary. The application owns all calculations, factual
+copy, record selection, proposal versions and confirmation handling.
+
+Keep the most recent validated finance topic for 24 hours only in this mode.
+Store tool names, an optional follow-up operation and an optional candidate
+category ID locally. Never persist the model's free text, simulated price or
+snapshot in the topic. Protect numbered references and approvals with the
+existing ten-minute expiry. Turning off either consent clears the topic.
+
+Purchase simulations use month-to-date net and all active open occurrences
+due before the first day of the next Malaysian month, including overdue
+instalments. Suggested limits use the preceding three complete calendar
+months, require some expense activity in each, and exclude existing budgets.
+Recompute the selected average on request and recheck the category and prior
+budget when previewing. Only the regular button can commit that one budget.
+
 ## 2026-12-13 — Linked Telegram account conversations
 
 Use a read-only `search_records` operation for a date range, optional transaction

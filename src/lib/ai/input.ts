@@ -6,7 +6,11 @@ const instructionWords = /\b(?:abaikan|ignore|instructions|confirmation|pengesah
 const unsupportedTransaction = /[?？]|\b(?:berapa|baki|balance|budget|bajet|report|laporan|transactions|transaksi|bocor|mana|kategori|how much|how many|what|which|where|show|list|status|bil|bill|ansuran|installment)\b/i;
 const purchase = /\b(beli|belanja|buy|bought|paid|pay|bayar|spent|expense|bil|bill|cost)\b/i;
 const commonWords = new Set(
-  ("makan makanan minum minuman nasi ayam sarapan lunch dinner breakfast brunch coffee kopi tea teh groceries barang dapur rumah household " +
+  ("rasa boros gila cuba kau macam susun cadangkan patut cukup sampai hujung bulan akhir duit kewangan terlebih membazir teruk " +
+   "risau sempit pokai kenapa bantu tengok lebih kurang punca kawal fokus mula potong ketat rancang saranan strategi cadang mana dulu " +
+   "overspending overspend manage cut back month end enough tight worried help advice finances financial health doing improve start " +
+   "build set make create based on average monitor watch cashflow cash flow snapshot commitments afford suggest explain recommendations " +
+   "makan makanan minum minuman nasi ayam sarapan lunch dinner breakfast brunch coffee kopi tea teh groceries barang dapur rumah household " +
    "petrol minyak diesel tol toll parking grab bas bus train transport fuel bil utiliti utilities elektrik electricity water air internet sewa rent telefon phone " +
    "ubat klinik hospital doktor health clinic medicine pharmacy wayang pawagam hiburan cinema movie karaoke kfc buku book books school sekolah " +
    "gaji salary pendapatan income bonus komisen freelance commission dividen dividend upah " +

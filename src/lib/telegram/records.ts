@@ -53,7 +53,7 @@ export function serializeLedgerRecord(record: Transaction & { category: { name: 
   };
 }
 
-type LedgerSearch = { ids: string[] } | { last: true } | { name: string; occurredOn?: string };
+type LedgerSearch = { expenseDate: string } | { ids: string[] } | { last: true } | { name: string; occurredOn?: string };
 
 export async function searchHistory(userId: string, sender: string, input: HistoryQuery) {
   const query = historySchema.parse(input);
@@ -94,7 +94,8 @@ export async function searchHistory(userId: string, sender: string, input: Histo
 }
 
 export async function findLedgerRecords(userId: string, sender: string, search: LedgerSearch) {
-  const where: Prisma.TransactionWhereInput = "ids" in search ? { id: { in: search.ids } }
+  const where: Prisma.TransactionWhereInput = "expenseDate" in search ? { type: "EXPENSE", occurredOn: parseDate(search.expenseDate) }
+    : "ids" in search ? { id: { in: search.ids } }
     : "name" in search ? {
       description: { contains: search.name.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" },
       ...(search.occurredOn ? { occurredOn: parseDate(search.occurredOn) } : {}),

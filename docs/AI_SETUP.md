@@ -35,6 +35,64 @@ target and running `npm run setup:check`, open **Tetapan → Tafsiran mesej
 Telegram oleh DeepSeek** to opt in with a signed-in account. Consent persists
 independently of availability and can be withdrawn from Tetapan.
 
+## Free chat in the December checkout
+
+Apply both December migrations in order before publishing this code.
+`20261213000001_telegram_dialogue` adds a separate default-off permission
+and expiring ciphertext on the private Telegram connection. A signed-in
+owner first enables DeepSeek interpretation, then explicitly selects
+**Hidupkan sembang bebas**. This includes the conversation permission below.
+Neither earlier opt-in grants free-text access. Disabling either parent
+permission also disables free chat. Disabling only free chat leaves the
+filtered conversation mode on.
+
+With this permission, the provider can receive the user's current free
+text, including any personal details typed into it, and up to four recent
+general question/answer pairs. The message filter attempts to hide explicit
+currency amounts, custom category names, long numbers and credential patterns.
+It cannot guarantee anonymity. Avoid sending private information. Personal
+finance questions may include the same coarse signals described below.
+DuitFlow does not send profile data, ledger rows or the financial reports
+that it renders. A model-generated intro can accompany a server-calculated
+review. General knowledge replies have no live web search.
+
+General dialogue memory uses AES-256-GCM with a per-connection key derived
+from the existing server auth secret. Only the four most recent eligible
+pairs are retained. A turn is excluded after 24 hours even if later turns
+remain active. Expired storage is lazily removed. Rotating the secret
+invalidates encrypted memories. Unlink, consent withdrawal and `/cancel`
+clear the local dialogue. Telegram and provider retention are independent.
+
+The owner authorized increased metered usage on the existing balance for
+this mode on 13 December 2026. Free-text calls reserve a separate PostgreSQL
+bucket with 10 calls per minute per user, 12 across the project, and 300 per
+rolling 24 hours for both. The existing parser limits still apply to requests
+without a free-text payload. An assistant turn uses at most one provider call
+per processing attempt. No automatic top-ups or new services are involved.
+
+## Optional conversation mode in the December checkout
+
+Apply `20261213000000_telegram_assistant_consent` before deploying this version.
+The additive migration defaults the second consent to off and requires the
+base consent to remain on. After enabling message interpretation, a signed-in
+owner can separately enable **Mod perbualan Telegram** in **Tetapan**. Turning
+off either permission clears the topic. Disabling the base permission also
+disables conversation mode.
+
+For open-ended questions the opted-in bot can consult DeepSeek first, using
+the existing projection plus four bounded signals. These are the previous topic
+type, the sign of recorded net income this month, whether spending increased or
+decreased against the comparable prior period, and whether a budget warning is
+present. Missing comparisons are marked unknown. It sends no raw chat history,
+custom category labels, unmasked amounts, query rows, IDs or account profile.
+
+The model may select up to three distinct read-only checks and phrase a short
+question offering another read. The app restricts that question to a small
+vocabulary and recognizable topics. It ignores unrecognized wording. All
+figures and financial statements come from the app. An affirmative text reply
+only triggers the offered read when there is no pending change. The same
+five-second provider deadline and shared quotas apply to both modes.
+
 ## Runtime boundaries and limits
 
 - Local interpretation handles commands, callbacks, clear questions, complete
@@ -58,11 +116,14 @@ independently of availability and can be withdrawn from Tetapan.
   from the current message, resolves account scope and Malaysian dates,
   matches actual records and categories, and computes totals using Decimal.
   Search terms, date filters, sort order and numbered record references remain
-  local to the linked connection and expire for follow-ups after 10 minutes.
+  local to the linked connection. Topic filters expire after 10 minutes by
+  default, or 24 hours in conversation mode. Numbered references always
+  expire after 10 minutes.
   Lazy cleanup clears expired context. A bill payment or transaction becomes a
   preview. The owner-scoped approval checks the bill version and consumes the
   proposal atomically after the user taps **Sahkan**.
-- Postgres rate events and an advisory transaction lock enforce at most 2 calls
+- For the filtered parser and conversation mode without free text, Postgres
+  rate events and an advisory transaction lock enforce at most 2 calls
   per rolling minute and 30 per rolling 24 hours per user (configurable downward),
   plus 4/minute and 30/24 hours across the application project. These are local
   safety caps. Attempts reserve capacity before network

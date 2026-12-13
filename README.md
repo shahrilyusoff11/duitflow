@@ -216,6 +216,13 @@ anonymous denial; it does not perform real OAuth consent or bot delivery.
 
 ## Telegram and optional AI
 
+[Open the Malay Notepad guide](docs/DUITFLOW_TELEGRAM.txt) for setup, examples
+and the confirmation flow. In the local version, try
+`Kalau aku beli kasut RM300, cukup tak duit sampai hujung bulan?`, then
+`Kalau RM150 pula?` to compare scenarios. Or ask `Susun bajet ikut tiga bulan
+lepas` and reply `Ikut cadangan tadi` for a preview of the first category.
+Only **Sahkan** applies a change.
+
 Follow [Telegram setup](docs/TELEGRAM_SETUP.md) after provider setup is approved.
 Settings generates a ten-minute link. Open it in Telegram and enter the bot's
 code in signed-in Settings to activate the connection. Unlinking invalidates
@@ -238,7 +245,7 @@ The search shows up to five numbered entries. Counts, totals and average
 transaction amounts cover all matches by direction. Try `Cari transaksi kopi
 2026-11-01 hingga 2026-11-15` for an inclusive range. Without a date the search
 uses the current Malaysian month. The linked chat can reuse search filters and
-numbered references for ten minutes. Use `/cancel` to clear them.
+numbered references for ten minutes by default. Use `/cancel` to clear them.
 
 Use `/kategori` to see your categories. More examples are in
 [the Telegram guide](docs/TELEGRAM_SETUP.md#account-management-in-the-local-checkout).
@@ -329,15 +336,32 @@ commands run locally. DeepSeek Flash can interpret unclear financial questions,
 follow-ups, bill lookups, completed bill payments and transaction entries.
 It returns a structured function choice. DuitFlow matches records and categories,
 resolves dates in Malaysia, calculates amounts with Decimal and previews any
-proposed change. The Telegram chat keeps recent monthly topics and record
-references for 10 minutes. Use `/cancel` to clear them.
+proposed change. Topic memory defaults to 10 minutes. Numbered records and
+confirmation buttons expire after 10 minutes in either mode.
 
-DeepSeek receives the order of recognized Malay and English words from the
+For general conversation, enable **Sembang bebas** in **Tetapan** after the
+basic DeepSeek consent. It also enables the financial conversation mode.
+Try `Kenapa langit biru?`, then `Explain that in English`. The bot has no
+live web search. Free chat can send actual message text and up to four
+previous general question/answer pairs to DeepSeek. Names and personal details
+in free text may be visible. Avoid sensitive information. The app encrypts
+eligible pairs and excludes each after 24 hours. Use `/cancel` to clear the
+local memory. The free-text allowance is 10 calls/minute and 300/24 hours per
+user, with a shared ceiling of 12/minute and 300/24 hours.
+
+The separate **Mod perbualan Telegram** checkbox enables early interpretation
+of open questions, up to three checks in one answer, and a 24-hour latest
+topic. A short follow-up question can offer another read. A plain `ya` can
+request that read when no action is pending. Use `/cancel` to forget the topic.
+
+For filtered requests, DeepSeek receives the order of recognized Malay and English words from the
 current message, placeholders for values and names, and the app's generic
 category labels. DuitFlow retains the placeholder values, account identity,
-chat context, ledger and query results. Messages with recognized sensitive
+detailed context, ledger and exact query results. Conversation mode also shares
+the previous topic type, monthly net sign, spending direction and presence of
+a budget warning. Messages with recognized sensitive
 patterns use local processing.
-The AI caps are 2/minute and 30/24 hours per user, plus 4/minute and 30/24 hours
+The filtered AI caps are 2/minute and 30/24 hours per user, plus 4/minute and 30/24 hours
 across the app. Missing configuration, opt-out, cap, invalid output or timeout
 uses local handling. See the [AI setup guide](docs/AI_SETUP.md) and
 [local verification results](docs/STATUS.md).
@@ -405,8 +429,9 @@ backup automation or CSV export. Do not keep the only copy of important records
 here. Telegram notifications use Vercel Cron and the existing
 PostgreSQL database.
 
-The production database has applied the Telegram and DeepSeek consent
-migrations. Vercel registered the daily Telegram notification job and uses a
+The production database has applied the Telegram and DeepSeek migrations
+through November 2026. Apply `20261213000000_telegram_assistant_consent` and
+`20261213000001_telegram_dialogue` before deploying this checkout. Vercel registered the daily Telegram notification job and uses a
 Production-only `CRON_SECRET`. The first scheduled delivery and the new
 signed-in Telegram flows still need live verification. Vercel does not
 automatically retry failed cron runs.

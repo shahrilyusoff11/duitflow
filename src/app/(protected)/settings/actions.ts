@@ -12,7 +12,22 @@ export type TelegramSettingsState = { ok: boolean; message: string; linkUrl?: st
 export async function mutateAiConsent(_previous: { ok: boolean; message: string }, form: FormData) {
   try {
     const user = await requireUser();
-    const enabled = z.enum(["enable", "disable"]).parse(form.get("operation")) === "enable";
+    const operation = z.enum(["enable", "disable", "assistant-on", "assistant-off", "free-on", "free-off"]).parse(form.get("operation"));
+    if (operation === "free-on" || operation === "free-off") {
+      const enable = operation === "free-on";
+      if (enable) z.literal("deepseek-dialogue-v1").parse(form.get("consent"));
+      await setAiConsent(user.id, enable, "free");
+      revalidatePath("/settings");
+      return { ok: true, message: enable ? "Sembang bebas dihidupkan. Cuba tanya sesuatu di Telegram." : "Sembang bebas dimatikan dan ingatan sembang dipadam." };
+    }
+    if (operation.startsWith("assistant-")) {
+      const enable = operation === "assistant-on";
+      if (enable) z.literal("assistant-signals").parse(form.get("consent"));
+      await setAiConsent(user.id, enable, "assistant");
+      revalidatePath("/settings");
+      return { ok: true, message: enable ? "Mod perbualan dihidupkan." : "Mod perbualan dimatikan. Topik lama dipadam." };
+    }
+    const enabled = operation === "enable";
     if (enabled) z.literal("deepseek-chat").parse(form.get("consent"));
     await setAiConsent(user.id, enabled);
     revalidatePath("/settings");

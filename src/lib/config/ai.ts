@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const DEEPSEEK_MODEL = "deepseek-flash";
 export const AI_TIMEOUT_MS = 5_000;
+// The new free-text permission has its own bounded usage budget.
+export const dialogueLimits = { minute: 10, day: 300, projectMinute: 12, projectDay: 300 } as const;
 export const aiEnvironmentSchema = z.object({
   AI_PROVIDER: z.enum(["deterministic", "deepseek"]).default("deterministic"),
   DEEPSEEK_API_KEY: z.string().min(20).max(200).regex(/^[A-Za-z0-9_-]+$/).optional(),
