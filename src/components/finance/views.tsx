@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { Icon } from "@/components/icon";
+import { categoryHref } from "@/lib/finance/ledger-links";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { todayInMalaysia } from "@/lib/finance/dates";
 import type { listBudgets, listCategories } from "@/lib/finance/dal";
@@ -80,11 +83,17 @@ export function TrendChart({ rows, interactive = false }: { rows: { month: strin
   </figure>;
 }
 
-export function ExpenseBreakdown({ rows, total }: { rows: { name: string; amount: string }[]; total: string }) {
+type BreakdownRow = { name: string; amount: string; categoryId?: string };
+
+export function ExpenseBreakdown({ rows, total, period }: { rows: BreakdownRow[]; total: string; period?: string }) {
   if (!rows.length || new Decimal(total).isZero()) return <p className="empty-state">Belum ada perbelanjaan bulan ini.</p>;
   return <ul className="breakdown">{rows.toSorted((a, b) => new Decimal(b.amount).cmp(a.amount)).map((row) => {
     const percent = new Decimal(row.amount).div(total).mul(100).toFixed(1);
-    return <li key={row.name}><div><span>{row.name}</span><strong>{formatMyr(row.amount)}</strong></div>
+    return <li key={row.name}><div>{period && row.categoryId
+      ? <Link prefetch={false} className="category-records" href={categoryHref(period, row.categoryId)}>
+        {row.name} <Icon name="outward" size={14} />
+      </Link>
+      : <span>{row.name}</span>}<strong>{formatMyr(row.amount)}</strong></div>
       <div className="breakdown-share"><div className="breakdown-meter"><i style={{ width: `${percent}%` }} /></div><small>{percent}%<span className="sr-only"> daripada perbelanjaan</span></small></div>
     </li>;
   })}</ul>;

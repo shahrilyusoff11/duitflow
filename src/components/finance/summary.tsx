@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { Icon } from "@/components/icon";
+import { ledgerHref, monthDates } from "@/lib/finance/ledger-links";
 import { formatMyr } from "@/lib/finance/money";
 
 const monthName = new Intl.DateTimeFormat("ms-MY", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -8,10 +10,11 @@ function Amount({ value }: { value: string }) {
   return <strong className="metric-amount"><small>{currency}</small>{" "}{digits}</strong>;
 }
 
-export function Summary({ totals, period, level = 2 }: {
+export function Summary({ totals, period, level = 2, linkRecords = false }: {
   totals: { income: string; expense: string; net: string; trend: { income: string; expense: string }[] };
   period: string;
   level?: 2 | 3;
+  linkRecords?: boolean;
 }) {
   const Heading = level === 2 ? "h2" : "h3";
   const previousMonth = totals.trend.at(-2);
@@ -29,6 +32,11 @@ export function Summary({ totals, period, level = 2 }: {
           {previousMonth && <p>Bulan lalu <span>{formatMyr(previousMonth[key])}</span></p>}
         </div>
         <Amount value={totals[key]} />
+        {linkRecords && <Link className="metric-link" prefetch={false}
+          href={ledgerHref({ ...monthDates(period), type: key === "income" ? "INCOME" : "EXPENSE" })}
+          aria-label={key === "income" ? "Lihat rekod pendapatan" : "Lihat rekod perbelanjaan"}>
+          <Icon name="outward" size={16} />
+        </Link>}
       </section>)}
     </div>
   </div>;

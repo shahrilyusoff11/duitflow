@@ -1,5 +1,40 @@
 # Decisions
 
+## 2026-12-13 — Linked Telegram account conversations
+
+Use a read-only `search_records` operation for a date range, optional transaction
+direction, category or description term, and a fixed sort order. Resolve dates
+in Malaysia. Weeks begin on Monday. The server calculates totals and counts
+over all matching rows, averages within each direction, and returns up to five
+numbered rows in the same repeatable-read snapshot. Each search reauthorizes
+the linked private sender. Reuse the existing ten-minute finance topic for
+validated search parameters and the existing record context for numbered IDs.
+Expiry prevents reuse and the existing cleanup removes expired context.
+
+The opt-in interpreter can request a search with a placeholder for an unknown
+merchant. The provider never receives ledger results, saved context or IDs.
+Handle the new edit and delete requests locally. Reuse the signed-in account's
+category names and the existing proposal lifecycle. Check the transaction
+snapshot and category names, bill version or budget snapshot at approval.
+Reject deletion of categories with dependents. A schedule change keeps earlier
+expenses and invalidates undo for older payment versions.
+
+## 2026-12-13 — Monthly review in the signed-in workspace
+
+Use the dashboard's existing six-month daily groups for the monthly totals
+and expense calendar. Add counts to those groups and reuse the category
+aggregation for the dashboard's budgets. Only dates with recorded expenses
+are selectable. The first day tied for highest spending is selected initially.
+The calendar displays formatted server values and links to the existing ledger.
+
+The ledger groups all matches by type for sums and counts in the same
+repeatable-read snapshot as the requested page. Description searches treat
+PostgreSQL pattern characters literally. Build links from the allowed ledger
+parameters, converting the exclusive end of a Malaysian month to the inclusive
+last date. Revalidate those filters on return from a detail page or deletion.
+The server always builds the destination under `/transactions`. The public
+demo stays independent of these signed-in links and controls.
+
 ## 2026-11-19 — DeepSeek Telegram message interpretation
 
 Use the local parser first. For low-confidence messages, an opted-in DeepSeek

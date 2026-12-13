@@ -7,6 +7,7 @@
 .dashboard-page .net-panel .metric-amount { font-size: clamp(32px, 3.5vw, 50px); }
 .dashboard-page .flow-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; border: 0; background: none; padding: 0; }
 .dashboard-page .flow-total {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto auto 1fr;
@@ -18,6 +19,13 @@
   border-radius: 16px;
   background: var(--surface);
 }
+.metric-link { position: absolute; inset: 0; border-radius: inherit; }
+.metric-link svg { position: absolute; right: 14px; top: 14px; color: var(--muted); }
+.metric-link:hover { box-shadow: inset 0 0 0 2px var(--green); }
+.metric-link:hover svg { color: var(--green); }
+.category-records { display: inline-flex; align-items: center; gap: 5px; color: #255747; font-weight: 600; min-height: 28px; }
+.category-records svg { flex: none; }
+.category-records:hover { text-decoration: underline; text-underline-offset: 3px; }
 .dashboard-page .flow-total .metric-amount { grid-column: 1 / -1; grid-row: 2; max-width: none; font-size: clamp(22px, 2.8vw, 38px); text-align: left; }
 .dashboard-page .flow-symbol { grid-column: 1; grid-row: 1; }
 .dashboard-page .flow-label { display: contents; }
@@ -59,6 +67,60 @@
 .dashboard-empty { padding: 16px var(--activity-inset); color: var(--muted); font-size: 14px; }
 .activity-ledger :is(.ledger-columns, .ledger-list) { border-top: 0; }
 .activity-ledger .ledger-row { min-height: 60px; padding-block: 10px; }
+
+.daily-spending { container-type: inline-size; border-top: 1px solid var(--line); }
+.daily-spending summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px var(--activity-inset);
+  font-size: 13px;
+  color: #255747;
+  list-style: none;
+}
+.daily-spending summary::-webkit-details-marker { display: none; }
+.daily-spending summary:hover { background: #f4f6ef; border-radius: 0 0 16px 16px; }
+.daily-spending[open] summary svg { transform: rotate(180deg); }
+.daily-spark { display: flex; align-items: end; flex: 1; max-width: 220px; height: 23px; gap: 2px; margin-left: auto; }
+.daily-spark i { flex: 1; min-height: 3px; border-radius: 2px; background: #d5ddd4; }
+.daily-spark i[data-spent="true"] { background: #bc663e; }
+.calendar-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 18px;
+  padding: 0 var(--activity-inset) 18px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.calendar-body fieldset { min-width: 0; }
+.calendar-body legend { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; text-align: center; }
+.calendar-grid span { color: var(--muted); align-content: center; }
+.calendar-grid span:nth-child(-n+7) { font-size: 11px; font-weight: 650; }
+.calendar-grid :nth-child(n+8) { min-height: 38px; border-radius: 7px; }
+.calendar-grid label { cursor: pointer; color: #813b1a; background: #fbe9da; padding: 6px 4px 4px; font-weight: 650; }
+.calendar-grid i { display: block; height: 3px; margin-top: 3px; min-width: 3px; background: #b6572b; border-radius: 2px; }
+.calendar-grid label:hover { box-shadow: inset 0 0 0 1px #b6572b; }
+.calendar-grid label:has(:checked) { background: var(--ink); color: white; }
+.calendar-grid label:has(:checked) i { background: var(--peach); }
+.calendar-grid label:has(:focus-visible) { outline: 3px solid #387db0; outline-offset: 1px; }
+.calendar-selection {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+  border-radius: 12px;
+  color: var(--muted);
+  padding: 16px;
+  background: #f3f4ee;
+}
+.calendar-selection strong { display: block; font-size: 25px; color: var(--ink); letter-spacing: -.045em; }
+@container (max-width: 540px) {
+  .calendar-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .calendar-selection { flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 0 8px; padding: 12px; }
+  .calendar-selection strong { font-size: 21px; }
+  .daily-spark { gap: 1px; }
+}
 
 .interactive-plot { position: relative; --plot-values-width: min(220px, 100%); }
 .interactive-plot .plot-month { border-radius: 5px; }
@@ -130,6 +192,8 @@
   .dashboard-page .flow-totals { gap: 10px; }
 }
 @media (max-width: 520px) {
+  .metric-link svg { top: auto; bottom: 10px; right: 8px; width: 13px; }
+  .dashboard-page .flow-label p { padding-right: 10px; }
   .dashboard-title { width: 100%; }
   .dashboard-heading .workspace-tools { width: 100%; gap: 12px; }
   .dashboard-heading .filter-form { flex: 1 1 175px; }

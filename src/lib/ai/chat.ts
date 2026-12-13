@@ -6,10 +6,12 @@ import type { PartialTransaction } from "@/lib/telegram/schemas";
 import { genericCategoryNames, type prepareAiInput } from "./input";
 import { interpretAiTransactions } from "./interpret";
 import type { FinanceFollowup } from "./question";
-import { aiChatSchema, financeQuerySchema, MAX_AI_OUTPUT_BYTES, type FinanceQuery } from "./schemas";
+import { aiChatSchema, financeQuerySchema, historySchema, MAX_AI_OUTPUT_BYTES, type FinanceQuery, type HistoryQuery } from "./schemas";
+import { historyRange } from "@/lib/telegram/history";
 
 type Input = NonNullable<ReturnType<typeof prepareAiInput>>;
 export type ChatIntent =
+  | { kind: "HISTORY"; query: HistoryQuery }
   | { kind: "FINANCE"; query: FinanceQuery }
   | { kind: "FOLLOWUP"; followup: FinanceFollowup }
   | { kind: "BILL"; bill: BillIntent }
@@ -73,6 +75,16 @@ export function interpretChat(raw: string, input: Input, text: string, categorie
   if (Buffer.byteLength(raw, "utf8") > MAX_AI_OUTPUT_BYTES) throw new Error("INVALID_AI_OUTPUT");
   const output = aiChatSchema.parse(JSON.parse(raw));
   switch (output.intent) {
+    case "search_records": {
+      const range = historyRange(text, now);
+      if (!range || [...input.references.values()].some((slot) => slot.kind === "AMOUNT" || slot.kind === "NUMBER") ||
+        /\b(?:if|should|would|kalau|mampu|plan|akan|tomorrow|next|esok)\b/i.test(text)) return { kind: "CLARIFY" };
+      return { kind: "HISTORY", query: historySchema.parse({
+        operation: "search_records", ...range, order: output.order, type: output.type,
+        ...(output.keyword ? { keyword: referenced(input, output.keyword, "NAME") } : {}),
+        ...(output.categoryName ? { categoryName: category(input, output.categoryName) } : {}),
+      }) };
+    }
     case "unsupported": return null;
     case "clarify": return { kind: "CLARIFY" };
     case "add_transactions":

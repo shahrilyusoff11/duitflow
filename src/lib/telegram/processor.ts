@@ -12,12 +12,51 @@ import { interpretTelegramWithAi } from "@/lib/ai/parser";
 import { continueFinanceTopic, parseFinanceFollowup, parseFinanceQuestion, type FinanceFollowup } from "@/lib/ai/question";
 import { financeTopicQuerySchema, type FinanceQuery } from "@/lib/ai/schemas";
 import { renderFinanceAnswer, renderMonthlyReport } from "@/lib/ai/render";
-import { describeFinanceMutation, describeNotifications, notificationChange, notificationHelp, parseBudgetChange, parseLedgerChange, recordReference } from "./finance-tools";
-import { findLedgerRecords, getNotificationSettings, proposeBudget, proposeLedgerChange, readRecordContext, rememberRecords } from "./records";
+import { categoryList, parseManagement, describeFinanceMutation, describeNotifications, notificationChange, notificationHelp, parseBudgetChange, parseLedgerChange, recordReference } from "./finance-tools";
+import { parseHistory, historyFollowup, continueHistory, type HistoryRequest } from "./history";
+import { searchHistory, proposeBillChange, findLedgerRecords, getNotificationSettings, proposeBudget, proposeLedgerChange, readRecordContext, rememberRecords } from "./records";
 import { asksWhySpendingChanged, explainSpendingChange } from "./spending-change";
 
 const linkInstructions = "Log masuk ke DuitFlow dan buka Tetapan > Telegram. Jana pautan, buka chat bot ini dan masukkan kod yang diberi dalam Tetapan. Pautan luput selepas 10 minit.";
-const help = "Tulis apa yang anda ingin catat atau semak.\n\n• Hari ini saya isi minyak RM60 dan bayar tol RM8\n• Tukar tol tadi kepada RM10\n• Padam transaksi terakhir\n• Bajet makan bulan depan RM400\n• Kenapa belanja saya naik?\n• Analisis kewangan saya bulan ini\n• Boleh saya belanja RM100 untuk makan?\n• Bil tiket RM70 sekali bayar esok\n• Ansuran komputer riba RM100, 6 kali bayar bermula esok\n• Bil yang tadi sudah dibayar\n\n/balance — ringkasan bulan ini\n/budget — status bajet\n/report — laporan terperinci\n/bills — bil akan datang dan tertunggak\n/peringatan · /mingguan — tetapan penghantaran\n/cancel — batal cadangan atau soalan\n/link — sambungkan akaun\nTekan Sahkan untuk menyimpan cadangan.";
+const help = `Saya boleh semak rekod DuitFlow anda dan sediakan perubahan untuk disahkan. Cuba tanya seperti biasa.
+
+Semak akaun
+• Macam mana kewangan saya?
+• Berapa aku spend kat Grab minggu lepas?
+• Yang paling mahal?
+• Bulan lepas pula?
+• Boleh saya belanja RM100 untuk makan?
+
+Catat dan betulkan
+• Hari ini saya isi minyak RM60 dan bayar tol RM8
+• Cari transaksi Grab minggu lepas
+• Tukar transaksi 1 kepada RM10
+• Ubah kategori transaksi 1 ke Pengangkutan
+• Ubah tarikh transaksi 1 ke semalam
+• Tukar nama transaksi 1 kepada Tambang
+• Padam transaksi terakhir
+
+Bajet dan kategori
+• Bajet makan bulan depan RM400
+• Padam bajet makan bulan depan
+• Tambah kategori belanja Sukan
+• Tukar nama kategori Sukan kepada Gim
+• Padam kategori Gim
+
+Bil dan ansuran
+• Bil tiket RM70 sekali bayar esok
+• Ansuran komputer riba RM100, 6 kali bayar bermula esok
+• Bil yang tadi sudah dibayar
+• Ubah bil internet kepada RM90
+• Jeda bil internet
+• Aktifkan bil internet
+• Padam bil internet
+
+/balance · /budget · /report · /bills · /kategori
+/peringatan · /mingguan · /link
+/cancel — batal cadangan dan kosongkan konteks
+
+Semak butiran dahulu. Hanya butang Sahkan menyimpan perubahan.`;
 const mealSmallTalk = /^(?:(?:kau|awak|anda|bot)\s+)?(?:dah|sudah)\s+makan(?:\s+(?:ke|kah|belum|tak)[.?!？]*|\s*[?？]+)$|^(?:have you eaten|did you eat)(?: yet)?[.?!？]*$/i;
 
 type Markup = { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> };
@@ -172,9 +211,13 @@ async function processCallback(update: TelegramUpdate) {
           await replyWithRecords(chatId, `Bayaran ${formatMyr(saved.payment.amount)} untuk ${saved.payment.description} direkod pada ${saved.payment.occurredOn}.${saved.nextDueOn ? ` Bil seterusnya pada ${saved.nextDueOn}.` : " Jadual bil sudah tamat."}`,
             user, update.update_id, "transaction", [saved.payment.id], saved.billId);
           break;
+        case "MANAGED":
+          notification = "Semakan selesai.";
+          await reply(chatId, saved.message, undefined, user);
+          break;
         case "TRANSACTION_EDITED":
           notification = "Transaksi dikemas kini.";
-          await replyWithRecords(chatId, `Amaun ${saved.description} dikemas kini kepada ${formatMyr(saved.amount)}.`, user, update.update_id, "transaction", [saved.id]);
+          await replyWithRecords(chatId, `Transaksi dikemas kini: ${ledgerLine(saved)}`, user, update.update_id, "transaction", [saved.id]);
           break;
         case "TRANSACTION_UNDONE":
           notification = "Transaksi dipadam.";
@@ -249,6 +292,10 @@ async function processMessage(update: TelegramUpdate) {
       await reply(chatId, "Cadangan atau soalan dibatalkan.");
       return;
     }
+    if (operation === "kategori" || operation === "categories") {
+      await reply(chatId, categoryList(await getTelegramCategories(user.id, telegramUserId)), undefined, user);
+      return;
+    }
     if (operation === "bills") {
       const bills = await getTelegramBills(user.id, telegramUserId);
       await replyWithRecords(chatId, billList(bills, todayInMalaysia()), user, update.update_id, "bill", bills.slice(0, 10).map((bill) => bill.id));
@@ -269,6 +316,10 @@ async function processMessage(update: TelegramUpdate) {
     }
     return;
   }
+  if (/^(?:help|what can you do|apa (?:yang )?(?:kau|awak|anda|bot) boleh buat|apa fungsi (?:kau|awak|bot)|boleh bantu)[?!.]*$/i.test(text)) {
+    await reply(chatId, help);
+    return;
+  }
   const greeting = /^(?:hi|hai|helo|hello|hey|salam|assalamualaikum)(?:[,.!]+\s*|\s+|$)/i;
   const greeted = text.replace(greeting, "").trim();
   if (!greeted) {
@@ -279,7 +330,8 @@ async function processMessage(update: TelegramUpdate) {
     await reply(chatId, "Kalau bot boleh makan, saya dah pesan nasi lemak 😄");
     return;
   }
-  const chatText = greeted.replace(/^(?:(?:boleh(?:\s+tolong)?|tolong|(?:aku|saya)\s+(?:nak|mahu))\s+)?(?:catat(?:kan)?|rekod(?:kan)?|log)\s+/i, "");
+  const chatText = greeted.replace(/^(?:please )?(?:add|record|log) (?:an? )?(?!category\b|bill\b|budget\b)(?:transaction )?/i, "")
+    .replace(/^(?:(?:boleh(?:\s+tolong)?|tolong|(?:aku|saya)\s+(?:nak|mahu))\s+)?(?:catat(?:kan)?|rekod(?:kan)?)\s+/i, "");
   if (/^(?:terima kasih|tq|thanks|thank you)[.!]*$/i.test(chatText)) {
     await reply(chatId, "Sama-sama!");
     return;
@@ -304,13 +356,37 @@ async function processMessage(update: TelegramUpdate) {
   const ledgerSelection = transactionSelectionSchema.safeParse(clarification?.payload);
   const payState = billPaymentClarificationSchema.safeParse(clarification?.payload);
   const reference = recordReference(chatText);
-  const budget = parseBudgetChange(chatText, categories, now);
-  if (budget) {
-    if ("error" in budget) await reply(chatId, budget.error!, undefined, user);
-    else await present(user, chatId, { kind: "PROPOSAL", payload: await proposeBudget(user.id, telegramUserId, budget.category.id, budget.month, budget.amount) }, categories, updateId);
+  const request = chatText.replace(/^(?:tolong|boleh tolong|please|can you please|can you|could you)\s+/i, "").trim();
+  if (/^(?:(?:senarai(?:kan)?|tunjuk(?:kan)?|show|list)\s+)?(?:semua |my )?(?:kategori|categories)(?: saya| aku)?[.?!]*$/i.test(request)) {
+    await reply(chatId, categoryList(categories), undefined, user);
     return;
   }
-  const ledgerChange = parseLedgerChange(chatText);
+  const management = parseManagement(request, categories);
+  if (management) {
+    if (management.error) await reply(chatId, management.error, undefined, user);
+    else if (management.proposal) await present(user, chatId, { kind: "PROPOSAL", payload: management.proposal }, categories, updateId);
+    else if (management.bill) {
+      const { name, change } = management.bill;
+      const target = recordReference(name);
+      const id = target && target.kind !== "transaction" ? chosenId(referenceIds(await contextForChat(), "bill"), target) : undefined;
+      if (target && !id) { await reply(chatId, "Pilih satu bil daripada /bills atau sebut nama penuhnya."); return; }
+      const proposal = await proposeBillChange(user.id, telegramUserId, id ? { id } : { name }, change);
+      if ("error" in proposal) await reply(chatId, proposal.error!, undefined, user);
+      else await present(user, chatId, { kind: "PROPOSAL", payload: proposal }, categories, updateId);
+    }
+    return;
+  }
+  const budget = parseBudgetChange(request, categories, now);
+  if (budget) {
+    if ("error" in budget) await reply(chatId, budget.error!, undefined, user);
+    else {
+      const proposal = await proposeBudget(user.id, telegramUserId, budget.category.id, budget.month, budget.amount);
+      if ("error" in proposal) await reply(chatId, proposal.error!, undefined, user);
+      else await present(user, chatId, { kind: "PROPOSAL", payload: proposal }, categories, updateId);
+    }
+    return;
+  }
+  const ledgerChange = parseLedgerChange(request, categories, now);
   const proposeTransaction = async (id: string, change: Extract<FinanceMutation, { operation: "change_transaction" }>["change"], clarificationId?: string) => {
     const proposal = await proposeLedgerChange(user.id, telegramUserId, id, change);
     if ("error" in proposal) await reply(chatId, proposal.error!, undefined, user);
@@ -354,8 +430,32 @@ async function processMessage(update: TelegramUpdate) {
     await explainSpending();
     return;
   }
+  const answerHistory = async (request: HistoryRequest) => {
+    if ("error" in request) { await reply(chatId, request.error, undefined, user); return; }
+    if (clarification) await cancelPendingAction(user.id, telegramUserId, clarification.id);
+    const answer = await searchHistory(user.id, telegramUserId, request.query);
+    await replyWithRecords(chatId, answer.text, user, updateId, "transaction", answer.ids);
+    await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, request.query, now);
+  };
+  const next = !clarification && historyFollowup(request, now);
+  const previousTopic = next ? await getTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, now) : null;
+  if (next && previousTopic) {
+    const continuation = continueHistory(previousTopic, next, now);
+    if (continuation) { await answerHistory(continuation); return; }
+  }
+  const history = parseHistory(request, categories, now);
+  if (history) { await answerHistory(history); return; }
   const answerFinance = async (directQuestion: FinanceQuery | null, followup: FinanceFollowup | null) => {
-    const topic = followup ? await getTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, update.update_id, now) : null;
+    const topic = !followup ? null : next ? previousTopic : await getTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, now);
+    if (topic?.operation === "search_records") {
+      if (followup?.kind === "PERIOD") {
+        const period = historyFollowup(followup.period.replace("_", " "), now);
+        const continuation = period && continueHistory(topic, period, now);
+        if (continuation) { await answerHistory(continuation); return; }
+      }
+      await reply(chatId, "Nak tukar tempoh carian? Cuba ‘minggu lepas pula?’ atau sebut soalan penuh.");
+      return;
+    }
     const question = directQuestion ?? (topic && followup ? continueFinanceTopic(topic, followup) : null);
     if (!question) {
       await reply(chatId, "Sebut soalan penuh supaya saya tahu apa yang nak disemak. Nak semak belanja, bajet atau laporan?");
@@ -375,6 +475,17 @@ async function processMessage(update: TelegramUpdate) {
       await replyWithRecords(chatId, content, user, updateId, "transaction", records.map((row) => row.id));
     } else await reply(chatId, content, undefined, user);
   };
+  if (/^(?:how am i doing(?: financially)?|how are my finances|what(?:'s| is) my financial (?:situation|status)|(?:semak|ringkasan|status|macam mana|bagaimana)(?: keadaan)? (?:akaun|kewangan|duit)(?: aku| saya|ku)?(?: sekarang| hari ini)?)[?!.,]*$/i.test(request)) {
+    if (clarification) await cancelPendingAction(user.id, telegramUserId, clarification.id);
+    const period = todayInMalaysia(now).slice(0, 7);
+    const query = { operation: "analyze_for_period", period, focus: "OVERVIEW" } as const;
+    const analysis = await queryTelegramFinance(user.id, telegramUserId, query, now);
+    const bills = await getTelegramBills(user.id, telegramUserId, undefined, now);
+    const summary = renderFinanceAnswer(analysis) + "\n\n" + billList(bills, todayInMalaysia(now));
+    await replyWithRecords(chatId, summary, user, updateId, "bill", bills.slice(0, 10).map((row) => row.id));
+    await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, query, now);
+    return;
+  }
   const directQuestion = parseFinanceQuestion(chatText, categories);
   const followup = directQuestion ? null : parseFinanceFollowup(chatText);
   if (directQuestion || followup) {
@@ -497,6 +608,7 @@ async function processMessage(update: TelegramUpdate) {
       return reply(chatId, "Sedang memproses…", undefined, user);
     });
   switch (intent?.kind) {
+    case "HISTORY": await answerHistory(intent); return;
     case "FINANCE": await answerFinance(intent.query, null); return;
     case "FOLLOWUP": await answerFinance(null, intent.followup); return;
     case "SPENDING_CHANGE": await explainSpending(); return;

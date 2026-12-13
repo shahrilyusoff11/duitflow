@@ -66,6 +66,34 @@ require approval. Follow [the deployment runbook](DEPLOYMENT.md) before live set
    [`setWebhook`](https://core.telegram.org/bots/api#setwebhook).
    `max_connections: 1` preserves delivery order for this small personal bot.
 
+## Account management in the local checkout
+
+Use the private chat linked in Settings. The bot answers supported questions
+about your own DuitFlow records. It has no access to bank accounts. Read
+requests use current database records and never save a transaction. Changes
+are proposed one at a time. Review the exact target and values, then tap
+**Sahkan** to commit or **Batal** to discard. A casual reply cannot approve.
+
+| What to do | Try this in chat |
+| --- | --- |
+| Review income, spending and bills | `Macam mana kewangan saya?` |
+| Find purchases and totals | `Berapa kali saya beli kopi minggu ni?` or `Cari transaksi Grab minggu lepas` |
+| Continue a search | `Yang paling mahal?`, `The cheapest one?`, `Semalam pula?` or `2026-11 pula?` |
+| Inspect a monthly category total | Ask `Berapa belanja makan bulan ni?` then `Tunjuk transaksi tu` |
+| Correct one result | `Tukar transaksi 1 kepada RM12`, `Ubah tarikh transaksi 1 ke semalam`, `Tukar nama transaksi 1 kepada Tambang` or `Ubah kategori transaksi 1 ke Pengangkutan` |
+| Remove an entry | `Padam transaksi 1` or `Delete the first one` |
+| Manage a budget | `Bajet makan bulan depan RM400`, `Ubah bajet makan bulan depan kepada RM450`, `Padam bajet makan bulan depan` |
+| Manage a category | `/kategori`, `Tambah kategori belanja Sukan`, `Tukar nama kategori Sukan kepada Gim`, `Padam kategori Gim` |
+| Manage a bill schedule | `Ubah bil internet kepada RM90`, `Jeda bil internet`, `Aktifkan bil internet`, `Padam bil internet` |
+
+Only unused categories can be removed. Category changes must match the
+transaction type. Removing a budget or bill schedule keeps existing expenses.
+Changing a bill's version prevents undo of payments against an older version.
+Use the web app for schedule dates, cadence, transaction type changes or the
+complete transaction list. Search results contain at most five rows, ordered
+by date or amount. Each new numbered result replaces the previous selection.
+The current week runs from Monday through today in Malaysia.
+
 ## Link, use and unlink
 
 Sign in through GitHub, open **Tetapan** and choose **Jana pautan Telegram**.

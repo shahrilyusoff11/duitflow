@@ -348,6 +348,126 @@ describe("Telegram record tools through the webhook", () => {
     return db.prisma.transaction.create({ data: { userId, categoryId, type: "EXPENSE", description, amount, occurredOn: parseDate(occurredOn) } });
   }
 
+  it("answers a filtered history question, follows a new range and ranks all matches before editing by number", async () => {
+    await connect();
+    await db.prisma.telegramConnection.create({ data: { userId: bob, telegramUserId: foreignSender } });
+    const first = await expense("Grab synthetic", "11.10", "2024-02-29");
+    await expense("Grab foreign", "999.99", "2024-02-29", bob, foreignCategory);
+    await expense("Different", "100", "2024-02-29");
+    await expense("Grab March", "50", "2024-03-01");
+    for (let i = 1; i <= 5; i++) await expense("Grab example", "0.10", "2024-02-29");
+    const answer = await say(2000, "How much did I spend at Grab 2024-02-01 to 2024-02-29?");
+    expect(answer).toContain("RM 11.60 · 6 rekod · purata RM 1.93");
+    expect(answer).not.toMatch(/foreign|March|Different/);
+    expect(await say(2001, "Yang paling mahal?")).toContain("1. Grab synthetic");
+    expect(await say(2002, "Yang paling mahal?", foreignSender)).not.toContain("Grab synthetic");
+    expect(await say(2003, "Ubah tarikh transaksi 1 ke 2024-02-28")).toContain("2024-02-29 → 2024-02-28");
+    const action = await pendingId();
+    await confirm(2004, action, foreignSender);
+    expect((await db.prisma.transaction.findUniqueOrThrow({ where: { id: first.id } })).occurredOn).toEqual(parseDate("2024-02-29"));
+    await confirm(2005, action);
+    expect((await db.prisma.transaction.findUniqueOrThrow({ where: { id: first.id } })).occurredOn).toEqual(parseDate("2024-02-28"));
+    expect(await say(2006, "2024-03 pula?")).toContain("Grab March");
+    await say(2007, "/cancel");
+    expect(await say(2008, "Yang paling mahal?")).not.toContain("Grab March");
+    expect(await say(2009, "Cari transaksi Grab 2024-02-30")).toContain("Pilih satu tempoh");
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+  });
+
+  it("renames and recategorizes a selected record only after approval and refuses a stale destination", async () => {
+    await connect();
+    const row = await expense("Synthetic ride", "10");
+    expect(await say(2100, "Cari transaksi ride hari ini")).toContain("Synthetic ride");
+    expect(await say(2101, "Tukar nama transaksi 1 kepada Synthetic taxi")).toContain("Synthetic ride → Synthetic taxi");
+    expect((await db.prisma.transaction.findUniqueOrThrow({ where: { id: row.id } })).description).toBe("Synthetic ride");
+    await confirm(2102, await pendingId());
+    expect(await say(2103, "Ubah kategori transaksi tu ke Gaji")).toContain("jenis transaksi");
+    expect(await say(2104, "Ubah kategori transaksi tu ke Pengangkutan")).toContain("Makanan & Minuman → Pengangkutan");
+    const stale = await pendingId();
+    await db.prisma.category.updateMany({ where: { userId: alice, name: "Pengangkutan" }, data: { name: "Transportasi" } });
+    await confirm(2105, stale);
+    expect((await db.prisma.transaction.findUniqueOrThrow({ where: { id: row.id } })).categoryId).toBe(food);
+    await say(2106, "Change category of transaction 1 to Transportasi");
+    const action = await pendingId();
+    await confirm(2107, action);
+    await confirm(2108, action);
+    expect(await db.prisma.transaction.findUniqueOrThrow({ where: { id: row.id }, include: { category: true } }))
+      .toMatchObject({ description: "Synthetic taxi", category: { name: "Transportasi" } });
+    await say(2109, "delete all transactions");
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+  });
+
+  it("manages categories and removes only the reviewed budget while protecting used categories", async () => {
+    await connect();
+    await say(2200, "Tambah kategori belanja Sukan");
+    expect(await db.prisma.category.count({ where: { name: "Sukan" } })).toBe(0);
+    await confirm(2201, await pendingId());
+    expect(await say(2202, "/kategori")).toContain("Sukan");
+    await say(2203, "Tukar nama kategori Sukan kepada Gim");
+    await confirm(2204, await pendingId());
+    await say(2205, "Bajet Gim 2026-12 RM90");
+    await confirm(2206, await pendingId());
+    await say(2207, "Padam kategori Gim");
+    await confirm(2208, await pendingId());
+    expect(await db.prisma.category.count({ where: { name: "Gim" } })).toBe(1);
+    expect(await say(2209, "Padam bajet Gim 2026-12")).toContain("RM 90.00");
+    const stale = await pendingId();
+    await db.prisma.budget.updateMany({ where: { userId: alice }, data: { limitAmount: "91" } });
+    await confirm(2210, stale);
+    expect(await db.prisma.budget.count()).toBe(1);
+    await say(2211, "Delete budget Gim 2026-12");
+    await confirm(2212, await pendingId());
+    expect(await db.prisma.budget.count()).toBe(0);
+    await say(2213, "Padam kategori Gim");
+    await confirm(2214, await pendingId());
+    expect(await db.prisma.category.count({ where: { name: "Gim" } })).toBe(0);
+  });
+
+  it("edits, pauses, resumes and removes only an owned bill on its reviewed version", async () => {
+    await connect();
+    for (const [userId, categoryId] of [[alice, food], [bob, foreignCategory]]) {
+      await db.prisma.recurringBill.create({ data: { userId, categoryId, name: "Synthetic Internet", amount: "70", cadence: "MONTHLY", nextDueOn: parseDate("2026-10-01"), dayOfMonth: 1 } });
+    }
+    const owned = () => db.prisma.recurringBill.findFirstOrThrow({ where: { userId: alice } });
+    await say(2300, "/bills");
+    expect(await say(2301, "Ubah bil 1 kepada RM90")).toContain("RM 70.00 → RM 90.00");
+    await confirm(2302, await pendingId());
+    expect((await owned()).amount.toFixed(2)).toBe("90.00");
+    await say(2303, "Jeda bil Synthetic Internet");
+    await confirm(2304, await pendingId());
+    expect((await owned()).active).toBe(false);
+    await say(2305, "Resume bill Synthetic Internet");
+    await confirm(2306, await pendingId());
+    expect((await owned()).active).toBe(true);
+    await say(2307, "Padam bil Synthetic Internet");
+    const stale = await pendingId();
+    await db.prisma.recurringBill.updateMany({ where: { userId: alice }, data: { version: { increment: 1 } } });
+    await confirm(2308, stale);
+    expect(await db.prisma.recurringBill.count()).toBe(2);
+    await say(2309, "Delete bill Synthetic Internet");
+    await confirm(2310, await pendingId());
+    expect(await db.prisma.recurringBill.findMany()).toMatchObject([{ userId: bob, version: 0 }]);
+    expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
+  it("combines a private monthly check-in with due bills and drills into a monthly answer", async () => {
+    await connect();
+    await expense("Synthetic coffee", "4.50");
+    await expense("Private meal", "900", todayInMalaysia(), bob, foreignCategory);
+    await db.prisma.recurringBill.create({ data: { userId: alice, categoryId: food, name: "Synthetic plan", amount: "70", cadence: "MONTHLY", nextDueOn: parseDate(todayInMalaysia()), dayOfMonth: 1 } });
+    const overview = await say(2350, "How am I doing?");
+    expect(overview).toContain("Belanja RM 4.50");
+    expect(overview).toContain("Synthetic plan");
+    expect(overview).not.toContain("900.00");
+    await say(2351, "Berapa belanja makan bulan ni?");
+    expect(await say(2352, "Show me those transactions")).toContain("Synthetic coffee");
+    expect(await say(2353, "Change the first one to RM6")).toContain("RM 4.50 → RM 6.00");
+    const action = await pendingId();
+    await say(2354, "/cancel");
+    await confirm(2355, action);
+    expect((await db.prisma.transaction.findFirstOrThrow({ where: { userId: alice } })).amount.toFixed(2)).toBe("4.50");
+  });
+
   it("disambiguates KFC, shows before/after, rejects foreign taps and applies edit and undo once", async () => {
     await connect();
     await db.prisma.telegramConnection.create({ data: { userId: bob, telegramUserId: foreignSender } });

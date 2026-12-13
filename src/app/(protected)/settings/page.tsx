@@ -27,6 +27,9 @@ export default async function SettingsPage() {
         <details className="settings-guide">
           <summary>Cara menggunakan Telegram</summary>
           <p>Hantar <code>Makan RM12</code> atau <code>Gaji RM2500</code>. Bot meminta butiran yang kurang dan memaparkan cadangan sebelum menyimpan.</p>
+          <p>Cuba <code>Macam mana kewangan saya?</code> untuk semak bulan ini dan bil terdekat. Taip <code>Cari transaksi Grab minggu lepas</code>, kemudian tanya <code>Yang paling mahal?</code></p>
+          <p>Gunakan nombor dalam senarai terkini. Contohnya <code>Ubah tarikh transaksi 1 ke semalam</code> atau <code>Padam transaksi 1</code>. Taip <code>/kategori</code> untuk semak kategori dan <code>/help</code> untuk contoh pengurusan bajet dan bil.</p>
+          <p>Penapis carian dan rujukan rekod boleh digunakan selama 10 minit dalam chat ini. Gunakan <code>/cancel</code> untuk mengosongkan konteks.</p>
           <p>Tekan <strong>Sahkan</strong> untuk menyimpan atau <strong>Batal</strong> untuk membuang cadangan. Gunakan <code>/cancel</code> untuk membatalkan cadangan semasa.</p>
           <p><code>/balance</code> menunjukkan pendapatan tolak perbelanjaan direkodkan bulan ini, <code>/budget</code> menunjukkan bajet dan <code>/report</code> menunjukkan ringkasan rekod.</p>
           <p>Mesej dan balasan melalui Telegram. Gunakan chat peribadi sahaja dan jangan hantar maklumat bank atau rahsia. Peraturan tempatan sentiasa tersedia; penghuraian AI memerlukan persetujuan anda di bawah.</p>

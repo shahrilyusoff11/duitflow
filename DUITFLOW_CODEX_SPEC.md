@@ -189,6 +189,7 @@ Approval must be idempotent under double-taps and replays. Within a single DB tr
   | `top_categories` | `period`, `limit` (1–10) | ranked expense categories |
   | `budget_status` | `period`, optional `categoryName` | limit, spent, remaining, % |
   | `recent_transactions` | `limit` (1–10) | latest N transactions |
+  | `search_records` | inclusive local dates, optional type and category or keyword, fixed sort order | scoped counts, totals, averages and up to five numbered matches |
 
   Unknown category names are fuzzy-matched on the server against that user's categories; if no confident match, ask the user.
 - Answers are rendered from real query results. **Never hallucinate balances.**
@@ -390,6 +391,7 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 - [x] User can sign in/out and cannot access another user's data (tested).
 - [x] Transaction CRUD works; amounts are precise; money strings are parsed per §4.4.
 - [x] Dashboard shows correct monthly income/expense/net using KL dates, including month-boundary cases.
+- [x] Monthly dashboard figures, calendar days and budget categories open matching transactions. Filtered totals cover every matching page (local checks, 13 December 2026).
 - [x] Budgets behave consistently; planned commitments (if built) are never double-counted.
 - [x] Telegram links/unlinks securely; unlink invalidates pending actions (local automated evidence; live linking/approval owner-confirmed, live unlink not repeated).
 - [x] Webhook rejects bad secrets (`401`), ignores non-private chats, and returns `200` for authentic unsupported updates.
@@ -398,6 +400,7 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 - [x] Bot always asks for confirmation before saving; repeated button presses create no duplicates.
 - [x] Phase 3 financial commands read only scoped stored records; app works without any AI key.
 - [x] Financial answers come only from stored DB records via enumerated operations (local integration evidence).
+- [x] Telegram history search, contextual follow-ups and confirmed account record changes pass local synthetic webhook checks (13 December 2026).
 - [x] Invalid, ambiguous or malicious AI output fails safely (mocked provider evidence).
 - [x] App works without an AI key via the deterministic parser; AI parsing is opt-in per user.
 - [x] AI and login rate limits work without Redis (Postgres tests).

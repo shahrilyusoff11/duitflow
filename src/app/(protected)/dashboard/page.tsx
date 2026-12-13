@@ -27,10 +27,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         <Link className="button" href="/transactions#tambah"><Icon name="plus" size={17} />Tambah transaksi</Link>
       </div>
     </header>
-    <Summary totals={dashboard} period={period} />
+    <Summary totals={dashboard} period={period} linkRecords />
     <div className="dashboard-activity">
       <div className="dashboard-column">
-        <RecentActivity rows={dashboard.recent} />
+        <RecentActivity rows={dashboard.recent} period={period} spendingDays={dashboard.spendingDays} />
         <section className="dashboard-card" aria-labelledby="trend-title">
           <header className="activity-heading"><h2 id="trend-title">Trend enam bulan</h2></header>
           <div className="dashboard-card-body"><TrendChart rows={dashboard.trend} interactive /></div>
@@ -51,7 +51,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         </section>
         <section className="dashboard-card" aria-labelledby="breakdown-title">
           <header className="activity-heading"><h2 id="breakdown-title">Perbelanjaan mengikut kategori</h2></header>
-          <div className="dashboard-card-body"><ExpenseBreakdown rows={dashboard.breakdown} total={dashboard.expense} /></div>
+          <div className="dashboard-card-body"><ExpenseBreakdown rows={dashboard.breakdown} total={dashboard.expense} period={period} /></div>
         </section>
       </div>
     </div>

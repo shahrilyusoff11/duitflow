@@ -1,0 +1,40 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Icon } from "@/components/icon";
+
+type Day = { date: string; label: string; count: number; amount: string; share: string; href: string };
+
+export function SpendingCalendar({ days, peakDate, offset }: {
+  days: (Day | null)[]; peakDate: string; offset: number;
+}) {
+  const [date, setDate] = useState(peakDate);
+  const selected = days.find((day) => day?.date === date) ?? days.find((day) => day?.date === peakDate);
+  if (!selected) return null;
+  return <div className="calendar-body">
+    <fieldset>
+      <legend>Pilih tarikh untuk melihat jumlah perbelanjaan.</legend>
+      <div className="calendar-grid">
+        {["Isn", "Sel", "Rab", "Kha", "Jum", "Sab", "Ahd"].map((label) =>
+          <span key={label} aria-hidden="true">{label}</span>)}
+        {days.map((day, index) => {
+          const style = index === 0 ? { gridColumnStart: offset + 1 } : undefined;
+          return day ? <label key={index} style={style}>
+            <input type="radio" name="spending-day" className="sr-only" checked={selected.date === day.date}
+              onChange={() => setDate(day.date)} aria-label={`${day.label}, ${day.amount}`} />
+            {index + 1}<i style={{ width: day.share }} />
+          </label> : <span key={index} style={style} aria-hidden="true">{index + 1}</span>;
+        })}
+      </div>
+    </fieldset>
+    <div className="calendar-selection">
+      <div aria-live="polite" aria-atomic="true">
+        <span>{selected.date === peakDate ? "Perbelanjaan tertinggi" : "Perbelanjaan harian"}</span>
+        <strong>{selected.amount}</strong>
+        <time dateTime={selected.date}>{selected.label}</time> · {selected.count} rekod
+      </div>
+      <Link className="activity-link" prefetch={false} href={selected.href}>Lihat rekod <Icon name="arrow" size={16} /></Link>
+    </div>
+  </div>;
+}

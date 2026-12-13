@@ -5,6 +5,7 @@ import { invalidFiltersMessage, selectedMonth, type SearchParams } from "@/lib/f
 import { MutationForm } from "@/components/finance/mutation-form";
 import { BudgetStatus, CategorySelect, type Categories, MonthPicker } from "@/components/finance/views";
 import { Icon } from "@/components/icon";
+import { categoryHref } from "@/lib/finance/ledger-links";
 
 export const metadata = { title: "Bajet — DuitFlow" };
 
@@ -31,6 +32,9 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
           <section className="account-card" key={budget.id} aria-label={`Bajet ${budget.categoryName}`}>
             <h2>{budget.categoryName}</h2>
             <BudgetStatus budget={budget} />
+            <Link className="inline-link" prefetch={false} href={categoryHref(period, budget.categoryId)}>
+              Lihat perbelanjaan <Icon name="arrow" size={16} />
+            </Link>
             <details><summary>Ubah bajet</summary>
               <MutationForm operation="updateBudget" id={budget.id}><Fields categories={categories} period={period} value={budget} /></MutationForm>
             </details>

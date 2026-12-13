@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { billDetailsSchema, billPaymentSchema, billVersionValueSchema, dateSchema, idSchema, moneySchema, transactionSchema, typeSchema } from "@/lib/finance/validation";
+import { billDetailsSchema, billPaymentSchema, billVersionValueSchema, categorySchema, dateSchema, idSchema, moneySchema, monthSchema, transactionSchema, typeSchema } from "@/lib/finance/validation";
 import { billDueDate } from "@/lib/finance/bill-schedule";
 import { parseDate } from "@/lib/finance/dates";
 
@@ -50,8 +50,14 @@ export const billProposalSchema = z.discriminatedUnion("operation", [
     scheduleAfter: z.object({ nextDueOn: dateSchema.nullable(), progress: z.string().max(140) }).strict().optional(),
   }).strict(),
 ]);
-const transactionChoice = z.object({ mode: z.enum(["edit", "undo"]), amount: moneySchema.optional() }).strict()
-  .refine(({ mode, amount }) => mode === "undo" || Boolean(amount));
+const transactionChoice = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("edit"), amount: moneySchema }).strict(),
+  z.object({ mode: z.literal("undo") }).strict(),
+  z.object({ mode: z.literal("date"), occurredOn: dateSchema }).strict(),
+  z.object({ mode: z.literal("rename"), description: transactionSchema.shape.description }).strict(),
+  z.object({ mode: z.literal("category"), categoryId: idSchema, categoryName: categorySchema.shape.name }).strict(),
+]);
+export type TransactionChoice = z.output<typeof transactionChoice>;
 export const transactionSelectionSchema = z.object({
   operation: z.literal("choose_transaction"), change: transactionChoice, choices: z.array(idSchema).min(1).max(10),
 }).strict();
@@ -62,6 +68,25 @@ export const notificationSettingsSchema = z.object({
   weeklyDigestDay: z.number().int().min(1).max(7).nullable(),
 }).strict();
 export const financeMutationSchema = z.discriminatedUnion("operation", [
+  z.object({
+    operation: z.literal("delete_budget"), categoryId: idSchema, categoryName: categorySchema.shape.name,
+    period: monthSchema, id: idSchema, amount: moneySchema, updatedAt: dateTime,
+  }).strict(),
+  z.object({
+    operation: z.literal("manage_bill"), id: idSchema, version: billVersionValueSchema, name: billDetailsSchema.shape.name,
+    nextDueOn: dateSchema, amount: moneySchema, active: z.boolean(),
+    change: z.discriminatedUnion("mode", [
+      z.object({ mode: z.literal("amount"), amount: moneySchema }).strict(),
+      z.object({ mode: z.enum(["pause", "resume", "delete"]) }).strict(),
+    ]),
+  }).strict(),
+  z.object({ operation: z.literal("create_category"), category: categorySchema }).strict(),
+  z.object({ operation: z.literal("manage_category"), id: idSchema, category: categorySchema,
+    change: z.discriminatedUnion("mode", [
+      z.object({ mode: z.literal("rename"), name: categorySchema.shape.name }).strict(),
+      z.object({ mode: z.literal("delete") }).strict(),
+    ]),
+  }).strict(),
   z.object({
     operation: z.literal("change_transaction"), change: transactionChoice,
     record: transactionSchema.extend({ id: idSchema, updatedAt: dateTime, categoryName: z.string().max(80) }),

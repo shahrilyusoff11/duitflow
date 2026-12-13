@@ -2,6 +2,19 @@ import { describe, expect, it } from "vitest";
 import { budgetProgress, Decimal, formatMyr, parseMoney } from "../../src/lib/finance/money";
 import { monthRange, parseDate, resolveRelativeDate, todayInMalaysia } from "../../src/lib/finance/dates";
 import { budgetSchema, filterSchema, transactionSchema } from "../../src/lib/finance/validation";
+import { categoryHref, ledgerHref, monthDates, readLedgerFilters } from "../../src/lib/finance/ledger-links";
+
+describe("monthly ledger navigation", () => {
+  it.each([["2024-02", "29"], ["2100-02", "28"], ["2000-01", "31"], ["2100-12", "31"]])("ends %s on its last valid date", (month, last) => {
+    expect(monthDates(month)).toEqual({ from: month + "-01", to: month + "-" + last });
+  });
+  it("encodes category IDs and accepts only validated ledger parameters", () => {
+    expect(categoryHref("2026-11", "a:&b")).toBe("/transactions?from=2026-11-01&to=2026-11-30&type=EXPENSE&categoryId=a%3A%26b#rekod");
+    const parsed = readLedgerFilters({ search: " A & B ", page: "2", userId: "other", pageSize: "999", type: "" });
+    expect(parsed.success && ledgerHref(parsed.data)).toBe("/transactions?search=A+%26+B&page=2#rekod");
+    expect(readLedgerFilters({ from: ["2026-11-01", "2026-11-02"] }).success).toBe(false);
+  });
+});
 
 describe("money strings and exact arithmetic", () => {
   it.each([

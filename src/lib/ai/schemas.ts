@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { moneySchema, monthSchema } from "@/lib/finance/validation";
+import { dateSchema, moneySchema, monthSchema, typeSchema } from "@/lib/finance/validation";
 import { genericCategoryNames, referencePattern } from "./input";
 
 const period = z.union([z.enum(["this_month", "last_month"]), monthSchema]);
@@ -28,9 +28,15 @@ export const financeTopicQuerySchema = z.discriminatedUnion("operation", [
   purchaseQuery.omit({ amount: true }).required({ categoryName: true }),
 ]);
 export type FinanceTopicQuery = z.infer<typeof financeTopicQuerySchema>;
+const historyOrder = z.enum(["LATEST", "LARGEST", "SMALLEST"]);
+export const historySchema = z.object({
+  operation: z.literal("search_records"), from: dateSchema, to: dateSchema,
+  type: typeSchema.optional(), order: historyOrder, keyword: categoryName.optional(), categoryName: categoryName.optional(),
+}).strict().refine((query) => query.from <= query.to && !(query.keyword && query.categoryName));
+export type HistoryQuery = z.output<typeof historySchema>;
 export const financeTopicSchema = z.object({
   updateId: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
-  query: financeTopicQuerySchema.nullable(),
+  query: z.union([financeTopicQuerySchema, historySchema]).nullable(),
 }).strict();
 
 // The model classifies numbered items. User-authored values stay on the server.
@@ -65,6 +71,8 @@ const aiQuerySchema = z.discriminatedUnion("operation", [
 ]);
 export const aiChatSchema = z.discriminatedUnion("intent", [
   aiTransactionsSchema,
+  z.object({ intent: z.literal("search_records"), type: typeSchema.optional(), order: historyOrder,
+    keyword: reference.optional(), categoryName: aiCategory.optional() }).strict(),
   z.object({ intent: z.literal("finance_query"), query: aiQuerySchema }).strict(),
   z.object({ intent: z.literal("spending_change") }).strict(),
   z.object({ intent: z.literal("follow_up"), kind: z.enum(["PERIOD", "AMOUNT", "SAVINGS"]), value: reference.optional() }).strict(),

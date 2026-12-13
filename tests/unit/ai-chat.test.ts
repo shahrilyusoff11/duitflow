@@ -38,6 +38,16 @@ describe("DeepSeek chat grounding", () => {
     })).toThrow();
     expect(() => interpret("What about then?", { intent: "follow_up", kind: "PERIOD", value: "[MONTH_1]" })).toThrow();
   });
+  it("only accepts grounded search terms and locally resolved dates", () => {
+    const text = "What about Valhalla yesterday?";
+    const search = { intent: "search_records", keyword: "[NAME_1]", order: "LARGEST", type: "EXPENSE" };
+    expect(interpret(text, search)).toMatchObject({ kind: "HISTORY", query: {
+      keyword: "Valhalla", from: "2026-10-31", to: "2026-10-31", order: "LARGEST",
+    } });
+    for (const extra of [{ keyword: "[DATE_2]" }, { userId: "other" }, { keyword: "made up" }, { sql: "invalid" }, { from: "2024-01-01" }, { approved: true }]) {
+      expect(() => interpret(text, { ...search, ...extra })).toThrow();
+    }
+  });
   it("asks about an ambiguous payment date instead of defaulting to today", () => {
     expect(interpret("I've settled that bill the other day.", {
       intent: "pay_bill", target: "context", requiresConfirmation: true,

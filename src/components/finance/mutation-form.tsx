@@ -3,8 +3,8 @@
 import { Fragment, useActionState, useId, useState } from "react";
 import { mutateFinance } from "@/app/(protected)/actions";
 
-export function MutationForm({ operation, id, version, label = "Simpan", destructive = false, children }: {
-  operation: string; id?: string; version?: number; label?: string; destructive?: boolean; children?: React.ReactNode;
+export function MutationForm({ operation, id, version, label = "Simpan", destructive = false, ledgerQuery, children }: {
+  operation: string; id?: string; version?: number; label?: string; destructive?: boolean; ledgerQuery?: string; children?: React.ReactNode;
 }) {
   const [state, action, pending] = useActionState(mutateFinance, { message: "", ok: false });
   const [confirmed, setConfirmed] = useState(false);
@@ -14,6 +14,7 @@ export function MutationForm({ operation, id, version, label = "Simpan", destruc
   return <form action={action} onReset={transactionEntry ? () => setFieldsVersion((version) => version + 1) : undefined} className={children ? "finance-form entry-form" : "finance-form"} aria-busy={pending} aria-describedby={state.message ? feedbackId : undefined}>
     <input type="hidden" name="operation" value={operation} />
     {id && <input type="hidden" name="id" value={id} />}
+    {ledgerQuery && <input type="hidden" name="ledgerQuery" value={ledgerQuery} />}
     {version !== undefined && <input type="hidden" name="version" value={version} />}
     <fieldset disabled={pending}>
       <Fragment key={fieldsVersion}>{children}</Fragment>

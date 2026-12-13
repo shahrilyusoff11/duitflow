@@ -40,8 +40,12 @@ independently of availability and can be withdrawn from Tetapan.
 - Local interpretation handles commands, callbacks, clear questions, complete
   proposals, and known clarifications first. When a message needs interpretation,
   optional DeepSeek selects a supported finance query, follow-up, bill list or
-  lookup, bill payment proposal, or transaction intake. Existing budget changes,
-  edits, undo, bill creation and notification commands are handled locally.
+  lookup, bill payment proposal, or transaction intake. The local checkout also
+  accepts a read-only `search_records` intent. A description keyword must refer
+  to a NAME marker in the current message. DuitFlow resolves the date range,
+  runs the scoped search, and renders the answer locally. Budget and category
+  changes, transaction edits and undo, bill schedule changes and notification
+  commands are handled locally.
 - The provider payload preserves the order of allowlisted Malay and English
   words, including ordinary conversational words. Placeholders replace
   amounts, dates, numbers, custom category names and unrecognized text.
@@ -53,8 +57,9 @@ independently of availability and can be withdrawn from Tetapan.
   responses and unbound or mistyped references. The server maps placeholders
   from the current message, resolves account scope and Malaysian dates,
   matches actual records and categories, and computes totals using Decimal.
-  Current and previous topics and numbered records remain local on the linked
-  connection for up to 10 minutes. A bill payment or transaction becomes a
+  Search terms, date filters, sort order and numbered record references remain
+  local to the linked connection and expire for follow-ups after 10 minutes.
+  Lazy cleanup clears expired context. A bill payment or transaction becomes a
   preview. The owner-scoped approval checks the bill version and consumes the
   proposal atomically after the user taps **Sahkan**.
 - Postgres rate events and an advisory transaction lock enforce at most 2 calls

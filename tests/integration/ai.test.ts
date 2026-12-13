@@ -225,6 +225,23 @@ describe("webhook -> mocked AI -> scoped approval -> real Prisma/PostgreSQL", ()
 });
 
 describe("conversational routing with mocked DeepSeek and disposable PostgreSQL", () => {
+  it("uses a masked search marker to query a private ledger and follows up without sending results to DeepSeek", async () => {
+    await connect();
+    await setAiConsent(alice, true);
+    await db.prisma.transaction.create({ data: {
+      userId: alice, categoryId: food, type: "EXPENSE", amount: "18.03", occurredOn: parseDate(todayInMalaysia()), description: "Synthetic Valhalla meal",
+    } });
+    context.parse.mockResolvedValueOnce(JSON.stringify({ intent: "search_records", keyword: "[NAME_1]", type: "EXPENSE", order: "LATEST" }));
+    await deliver(message(790, "Did my cash go to Valhalla today?"));
+    expect(context.parse.mock.calls[0][0].message).toBe("Did my cash go to [NAME_1] [DATE_2]?");
+    expect(vi.mocked(sendMessage).mock.lastCall?.[1]).toContain("Synthetic Valhalla meal");
+    await deliver(message(791, "The biggest one?"));
+    expect(vi.mocked(sendMessage).mock.lastCall?.[1]).toContain("RM 18.03");
+    expect(context.parse).toHaveBeenCalledOnce();
+    expect(JSON.stringify(context.parse.mock.calls)).not.toMatch(/Valhalla|18\.03|Synthetic|123456789/);
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+  });
+
   it("routes both spending questions to the same scoped query and changes month from chat context", async () => {
     await connect(); await connect(bob, bobSender); await setAiConsent(alice, true);
     const current = todayInMalaysia().slice(0, 7);

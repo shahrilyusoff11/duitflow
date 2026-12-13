@@ -111,13 +111,22 @@ export async function listTransactions(userId: string, input: unknown = {}) {
   const where: Prisma.TransactionWhereInput = {
     userId, categoryId: filters.categoryId, type: filters.type,
     occurredOn: { ...(filters.from ? { gte: parseDate(filters.from) } : {}), ...(filters.to ? { lte: parseDate(filters.to) } : {}) },
-    ...(filters.search ? { description: { contains: filters.search, mode: "insensitive" } } : {}),
+    // PostgreSQL LIKE treats these characters as patterns, even with contains.
+    ...(filters.search ? { description: { contains: filters.search.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" } } : {}),
   };
-  const [rows, total] = await getDatabase().$transaction([
-    getDatabase().transaction.findMany({ where, include: { category: { select: { name: true } } }, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], skip: (filters.page - 1) * filters.pageSize, take: filters.pageSize }),
-    getDatabase().transaction.count({ where }),
+  const db = getDatabase();
+  const totals = db.transaction.groupBy({ by: ["type"], where, _sum: { amount: true }, _count: { _all: true } });
+  const [rows, groups] = await db.$transaction([
+    db.transaction.findMany({ where, include: { category: { select: { name: true } } }, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], skip: (filters.page - 1) * filters.pageSize, take: filters.pageSize }),
+    totals,
   ], { isolationLevel: "RepeatableRead" });
-  return { rows: rows.map(serializeTransaction), total, page: filters.page, pageSize: filters.pageSize };
+  const total = groups.reduce((count, group) => count + group._count._all, 0);
+  const income = groups.find((row) => row.type === "INCOME")?._sum.amount ?? new Decimal(0);
+  const expense = groups.find((row) => row.type === "EXPENSE")?._sum.amount ?? new Decimal(0);
+  return {
+    rows: rows.map(serializeTransaction), total, page: filters.page, pageSize: filters.pageSize,
+    income: income.toFixed(2), expense: expense.toFixed(2), net: income.minus(expense).toFixed(2),
+  };
 }
 
 export async function createBudget(userId: string, input: unknown) {
@@ -248,11 +257,18 @@ export async function recordBillPayment(userId: string, billId: string, expected
   });
 }
 
-async function readBudgetProgress(tx: Prisma.TransactionClient, userId: string, period: string) {
+async function categoryExpenses(tx: Prisma.TransactionClient, userId: string, start: Date, end: Date) {
+  const groups = await tx.transaction.groupBy({
+    by: ["categoryId"], where: { userId, type: "EXPENSE", occurredOn: { gte: start, lt: end } },
+    _sum: { amount: true }, orderBy: { _sum: { amount: "desc" } },
+  });
+  return new Map(groups.map((row) => [row.categoryId, row._sum.amount!.toFixed(2)]));
+}
+
+async function readBudgetProgress(tx: Prisma.TransactionClient, userId: string, period: string, categoryTotals?: Map<string, string>) {
   const { start, end } = monthRange(period);
   const budgets = await tx.budget.findMany({ where: { userId, year: start.getUTCFullYear(), month: start.getUTCMonth() + 1 }, include: { category: { select: { name: true } } }, orderBy: { category: { name: "asc" } } });
-  const expenses = await tx.transaction.groupBy({ by: ["categoryId"], where: { userId, type: "EXPENSE", occurredOn: { gte: start, lt: end } }, _sum: { amount: true } });
-  const spent = new Map(expenses.map((row) => [row.categoryId, row._sum.amount?.toFixed(2) ?? "0.00"]));
+  const spent = categoryTotals ?? await categoryExpenses(tx, userId, start, end);
   return budgets.map((row) => {
     const amount = spent.get(row.categoryId) ?? "0.00";
     return { id: row.id, categoryId: row.categoryId, categoryName: row.category.name, period, limitAmount: row.limitAmount.toFixed(2), warningAt: row.warningAt, spent: amount, ...budgetProgress(amount, row.limitAmount.toFixed(2), row.warningAt) };
@@ -274,19 +290,21 @@ export async function getDashboard(userId: string, month: string) {
   const months = Array.from({ length: 6 }, (_, index) => shiftMonth(period, index - 5));
   const trendStart = new Date(`${months[0]}-01T00:00:00.000Z`);
   return getDatabase().$transaction(async (tx) => {
-    const totals = await tx.transaction.groupBy({ by: ["type"], where: { userId, occurredOn: { gte: start, lt: end } }, _sum: { amount: true } });
-    const income = totals.find((row) => row.type === "INCOME")?._sum.amount ?? new Decimal(0);
-    const expense = totals.find((row) => row.type === "EXPENSE")?._sum.amount ?? new Decimal(0);
-    const grouped = await tx.transaction.groupBy({ by: ["categoryId"], where: { userId, type: "EXPENSE", occurredOn: { gte: start, lt: end } }, _sum: { amount: true }, orderBy: { _sum: { amount: "desc" } } });
-    const categories = await tx.category.findMany({ where: { userId, id: { in: grouped.map((row) => row.categoryId) } }, select: { id: true, name: true } });
-    const daily = await tx.transaction.groupBy({ by: ["occurredOn", "type"], where: { userId, occurredOn: { gte: trendStart, lt: end } }, _sum: { amount: true } });
+    const spent = await categoryExpenses(tx, userId, start, end);
+    const categories = await tx.category.findMany({ where: { userId, id: { in: [...spent.keys()] } }, select: { id: true, name: true } });
+    const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
+    const daily = await tx.transaction.groupBy({ by: ["occurredOn", "type"], where: { userId, occurredOn: { gte: trendStart, lt: end } }, _sum: { amount: true }, _count: { _all: true } });
     const trend = months.map((month) => {
       const sum = (type: "INCOME" | "EXPENSE") => daily.filter((row) => row.type === type && row.occurredOn.toISOString().startsWith(month)).reduce((total, row) => total.plus(row._sum.amount ?? 0), new Decimal(0));
       return { month, income: sum("INCOME").toFixed(2), expense: sum("EXPENSE").toFixed(2) };
     });
+    const { income, expense } = trend[trend.length - 1];
+    const spendingDays = daily.filter((row) => row.type === "EXPENSE" && row.occurredOn >= start)
+      .map((row) => ({ date: row.occurredOn.toISOString().slice(0, 10), amount: row._sum.amount!.toFixed(2), count: row._count._all }))
+      .sort((a, b) => a.date.localeCompare(b.date));
     const recent = await tx.transaction.findMany({ where: { userId, occurredOn: { gte: start, lt: end } }, include: { category: { select: { name: true } } }, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], take: 5 });
-    return { income: income.toFixed(2), expense: expense.toFixed(2), net: income.minus(expense).toFixed(2),
-      breakdown: grouped.map((row) => ({ categoryId: row.categoryId, name: categories.find((category) => category.id === row.categoryId)!.name, amount: row._sum.amount!.toFixed(2) })),
-      trend, recent: recent.map(serializeTransaction), budgets: await readBudgetProgress(tx, userId, period) };
+    return { income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays,
+      breakdown: Array.from(spent, ([categoryId, amount]) => ({ categoryId, name: categoryNames.get(categoryId)!, amount })),
+      trend, recent: recent.map(serializeTransaction), budgets: await readBudgetProgress(tx, userId, period, spent) };
   }, { isolationLevel: "RepeatableRead", timeout: 15000 });
 }

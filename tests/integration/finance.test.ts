@@ -167,9 +167,33 @@ describe("finance CRUD through real sessions and Prisma", () => {
     const first = await finance.listTransactions(alice, filters);
     const second = await finance.listTransactions(alice, { ...filters, page: 2 });
     expect(first.total).toBe(2);
+    for (const page of [first, second]) {
+      expect(page).toMatchObject({ total: 2, expense: "5.00", income: "0.00", net: "-5.00" });
+    }
     expect(first.rows).toHaveLength(1);
     expect(second.rows[0].id).not.toBe(first.rows[0].id);
     await expect(finance.listTransactions(alice, { pageSize: 51 })).rejects.toThrow();
+  });
+
+  it("totals only matching personal records, treating LIKE characters literally", async () => {
+    const special = { ...transaction(expense, "0.20"), description: "Synthetic 10%_case\\end" };
+    await finance.createTransaction(alice, special);
+    await finance.createTransaction(alice, transaction(expense, "0.10"));
+    await finance.createTransaction(alice, transaction(income, "2", "2026-11-01", "INCOME"));
+    await signIn(bob);
+    await finance.createTransaction(bob, { ...special, categoryId: foreignCategory, amount: "500" });
+    await signIn(alice);
+    for (const search of ["%", "_", "\\", "%_CASE\\"]) {
+      expect(await finance.listTransactions(alice, { search })).toMatchObject({ total: 1, expense: "0.20", net: "-0.20" });
+    }
+    expect(await finance.listTransactions(alice, { pageSize: 1 })).toMatchObject({
+      total: 3, expense: "0.30", income: "2.00", net: "1.70",
+    });
+    expect(await finance.listTransactions(alice, { search: "none" })).toMatchObject({
+      total: 0, income: "0.00", expense: "0.00", net: "0.00",
+    });
+    expect((await finance.getDashboard(alice, "2026-11")).spendingDays)
+      .toEqual([{ date: "2026-11-01", amount: "0.30", count: 2 }]);
   });
 
   it("computes exact monthly aggregates, breakdown, six-month trend and empty months", async () => {
@@ -181,6 +205,10 @@ describe("finance CRUD through real sessions and Prisma", () => {
     const result = await finance.getDashboard(alice, "2026-11");
     expect(result).toMatchObject({ income: "1000.00", expense: "0.30", net: "999.70" });
     expect(result.breakdown[0].amount).toBe("0.30");
+    expect(result.spendingDays).toEqual([
+      { date: "2026-11-01", amount: "0.10", count: 1 },
+      { date: "2026-11-30", amount: "0.20", count: 1 },
+    ]);
     expect(result.trend).toHaveLength(6);
     expect(result.trend.at(-1)).toEqual({ month: "2026-11", income: "1000.00", expense: "0.30" });
     expect(result.trend.at(-2)?.expense).toBe("200.00");

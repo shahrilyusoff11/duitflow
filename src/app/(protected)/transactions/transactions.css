@@ -14,6 +14,31 @@
 .category-help .text-link { margin: 0; }
 .records-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px var(--activity-inset) 10px; }
 .records-heading > span { background: #edf1e9; color: #476051; padding: 3px 9px; border-radius: 25px; font-size: 13px; }
+.active-filters, .date-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.active-filters { padding: 4px var(--activity-inset); }
+.active-filters a, .date-presets a {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  color: #255747;
+  background: #e6f0e8;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 36px;
+}
+.active-filters a span { font-size: 18px; line-height: 1; }
+.active-filters .clear-filters { background: none; text-decoration: underline; text-underline-offset: 3px; }
+.date-presets { margin: 2px 0 14px; }
+.date-presets a { border: 1px solid var(--line); background: var(--surface); }
+.active-filters a:hover, .date-presets a:hover { background: #d9e8de; }
+.ledger-totals { display: flex; flex-wrap: wrap; gap: 12px 18px; padding: 16px var(--activity-inset); background: #173b3c; color: white; }
+.ledger-totals > div { flex: 1 1 120px; min-width: 0; }
+.ledger-totals dt { font-size: 12px; color: #d7e7e1; }
+.ledger-totals dd { font-size: clamp(18px, 1.7vw, 24px); font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.ledger-totals div:last-child:not(:first-child) dd { color: var(--peach); }
+.ledger-totals div:last-child:not(:first-child) { flex-basis: 142px; }
 .record-filters { padding: 0 var(--activity-inset) 8px; }
 .record-filters summary { display: flex; width: fit-content; align-items: center; gap: 8px; list-style: none; }
 .record-filters summary::-webkit-details-marker { display: none; }

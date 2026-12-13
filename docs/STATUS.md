@@ -1,4 +1,4 @@
-# Implementation status — 19 November 2026
+# Implementation status — 13 December 2026
 
 **Phases 1–5 are complete.** The approved Vercel Hobby release and public demo
 are live. Local/CI tests, automated hosted readiness and official Telegram
@@ -7,6 +7,44 @@ requested real OAuth, synthetic web CRUD, Telegram link/approval and replay
 smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
+
+## Telegram account conversations — 13 December 2026, local checkout
+
+- [x] The linked bot can combine the current month's analysis and upcoming
+  bills, find individual transactions, calculate totals and averages, and
+  reuse search parameters for period and ranking follow-ups.
+- [x] Added confirmed transaction description, category and date changes,
+  budget deletion, bill amount changes, pause, resume and schedule deletion,
+  plus listing, creating, renaming and removing unused categories.
+- [x] Updated Settings, `/help` and the [Telegram guide](TELEGRAM_SETUP.md).
+  The opt-in interpreter supports masked description searches.
+- [x] Local lint, typecheck, build, 412 unit and integration tests in 18 files,
+  and 36 desktop and mobile Chromium tests passed. Webhook tests cover linked
+  account isolation, stale records, cancellation, replay, cross-account
+  callbacks, month and week boundaries, and follow-ups using current data.
+
+The webhook suite used disposable PostgreSQL, synthetic sessions and mocked
+Telegram and DeepSeek transport. No new schema, credentials or service were
+required. Live model accuracy, Telegram delivery and deployment of this
+revision remain unverified.
+
+## Monthly review — 13 December 2026, local checkout
+
+- [x] Dashboard income, expenses, recent records and expense categories link to
+  the selected month's records. Budget links show the category's actual expenses.
+- [x] The expandable calendar starts on the highest-spending date. Keyboard and
+  touch selection show the day's total and record count and link to its expenses.
+- [x] The ledger totals all matching pages, handles literal description searches,
+  and offers Malaysian date shortcuts and removable filters. Returning from
+  transaction details or deleting a transaction preserves filters and pagination.
+- [x] Lint, typecheck and production build passed on Windows with Node 26.11.1.
+  All 385 unit and integration tests across 17 files and all 36 desktop and
+  mobile Chromium tests passed. The browser suite ran with four workers and
+  disposable PostgreSQL fixtures. Reviewed synthetic desktop and 320 px previews
+  for the spending calendar and filtered records.
+
+This change requires no new dependency or migration. No remote CI, deployment,
+live database or provider check ran for this local revision.
 
 ## Production release — 19 November 2026
 

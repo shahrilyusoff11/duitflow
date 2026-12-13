@@ -50,6 +50,9 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await budget.getByLabel("Had (MYR)").fill("50");
   await budget.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(budget.getByText("Had bajet dicapai atau dilebihi (100%).")).toBeVisible();
+  await budget.getByRole("link", { name: "Lihat perbelanjaan" }).click();
+  await expect(page.locator(".ledger-totals")).toHaveText("PerbelanjaanRM 80.00");
+  await expect(page.getByRole("link", { name: "Buang penapis Synthetic meals" })).toBeVisible();
 
   await page.goto("/dashboard?month=2026-11");
   const expense = page.locator(".summary-grid section").filter({ has: page.getByRole("heading", { name: "Perbelanjaan", exact: true }) });
@@ -59,6 +62,7 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 
   await page.goto("/transactions?from=2026-11-01&to=2026-11-30&type=EXPENSE&search=Synthetic");
+  await page.getByText("Cari dan tapis").click();
   const filter = page.locator("#rekod form");
   const filterCategory = filter.getByRole("combobox", { name: "Kategori", exact: true });
   const filterType = filter.getByRole("combobox", { name: "Jenis", exact: true });
@@ -70,6 +74,7 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await expect(filterCategory).toHaveValue("");
   await filter.getByRole("button", { name: "Tapis" }).click();
   await expect(page.getByText("Tiada transaksi sepadan dengan penapis anda.")).toBeVisible();
+  await page.getByText("Cari dan tapis").click();
   await filter.getByRole("link", { name: "Tetapkan semula" }).click();
   await page.getByRole("link", { name: "Synthetic lunch", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Butiran transaksi", exact: true })).toBeVisible();
@@ -165,6 +170,9 @@ test("populated dashboard keeps activity, trend, bills and budgets usable", asyn
   await expect(bills.getByRole("link", { name: "Rekod bayaran Ansuran kereta" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await page.screenshot({ path: testInfo.outputPath("dashboard-activity.png"), fullPage: true });
+  await expect(ledger.getByRole("link", { name: "Semua transaksi" })).toHaveAttribute("href", "/transactions?from=2026-08-01&to=2026-08-31#rekod");
+  await expect(page.getByRole("link", { name: "Lihat rekod pendapatan" })).toHaveAttribute("href", /type=INCOME#rekod$/);
+  await expect(page.getByRole("link", { name: "Lihat rekod perbelanjaan" })).toHaveAttribute("href", /type=EXPENSE#rekod$/);
 
   // Additional forecasts should not hold the chart below the left column.
   const moreBills = bills.getByText("Lihat 1 lagi", { exact: true });
@@ -209,6 +217,43 @@ test("populated dashboard keeps activity, trend, bills and budgets usable", asyn
     await expect(chartValues).toBeHidden();
   }
 
+  await ledger.locator("summary").filter({ hasText: "Kalendar perbelanjaan" }).press("Enter");
+  const peak = ledger.getByRole("radio", { name: /5 Ogo 2026, RM 48.50/ });
+  await expect(peak).toBeChecked();
+  await expect(ledger.getByRole("radio")).toHaveCount(4);
+  if (device === "mobile") await ledger.locator(".calendar-grid label").nth(2).tap();
+  else await peak.press("ArrowLeft");
+  await expect(ledger.getByRole("radio", { name: /4 Ogo 2026, RM 22.00/ })).toBeChecked();
+  await expect(ledger.locator(".calendar-selection")).toContainText("RM 22.00");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  const calendar = ledger.locator(".daily-spending");
+  await calendar.evaluate((element) => element.scrollIntoView({ behavior: "instant", block: "center" }));
+  await calendar.screenshot({ path: testInfo.outputPath("calendar.png"), scale: "css" });
+  await ledger.getByRole("link", { name: "Lihat rekod" }).click();
+  await expect(page).toHaveURL(/transactions\?from=2026-08-04&to=2026-08-04&type=EXPENSE#rekod$/);
+  await expect(page.locator(".ledger-totals dd")).toHaveText("RM 22.00");
+  await expect(page.locator(".ledger-row")).toHaveCount(1);
+  await page.getByRole("link", { name: "Tiket wayang contoh" }).click();
+  await page.getByRole("link", { name: /Kembali ke rekod/ }).click();
+  await expect(page.locator(".ledger-totals dd")).toHaveText("RM 22.00");
+  await page.getByRole("link", { name: "Buang penapis 4 Ogo 2026" }).click();
+  await expect(page.locator(".ledger-totals dd")).toHaveText("RM 90.90");
+  await page.goto("/dashboard?month=2026-08");
+  await page.getByRole("region", { name: "Perbelanjaan mengikut kategori" }).getByRole("link", { name: "Makanan & Minuman" }).click();
+  await expect(page.locator(".ledger-totals dd")).toHaveText("RM 14.00");
+  await expect(page.locator(".ledger-row")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  await page.locator("#rekod").screenshot({ path: testInfo.outputPath("filtered.png"), scale: "css" });
+  await page.getByRole("link", { name: "Kosongkan penapis" }).click();
+  await expect(page.locator(".ledger-totals dd")).toHaveText(["RM 3,000.00", "RM 90.90", "RM 2,909.10"]);
+  await page.getByText("Cari dan tapis").click();
+  await page.getByRole("link", { name: "Hari ini" }).click();
+  await expect(page).toHaveURL(/from=(\d{4}-\d{2}-\d{2})&to=\1#rekod$/);
+  await page.goto("/dashboard?month=2026-08");
   await ledger.getByRole("link", { name: /Barang dapur contoh/ }).press("Enter");
   await expect(page.getByRole("heading", { name: "Butiran transaksi" })).toBeVisible();
+  await page.getByRole("button", { name: "Padam transaksi", exact: true }).click();
+  await page.getByRole("button", { name: "Sahkan padam", exact: true }).click();
+  await expect(page).toHaveURL(/transactions\?from=2026-08-01&to=2026-08-31#rekod$/);
+  await expect(page.locator(".ledger-totals dd")).toHaveText(["RM 3,000.00", "RM 42.40", "RM 2,957.60"]);
 });

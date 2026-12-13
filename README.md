@@ -39,13 +39,37 @@ callback and real sign-in; demo data remains separate from their account.
 
 </details>
 
-The screenshots show the local frontend redesign using synthetic data. The
-six-month chart includes an expandable table of exact MYR values. On the
-signed-in dashboard, **Tambah transaksi** opens the entry form directly.
-Select a recent transaction to view its details. The monthly budget appears
-below the ledger, followed by expandable categories and account information.
-On **Transaksi**, choosing **Perbelanjaan** or **Pendapatan** narrows the
-category list when adding, editing or filtering records.
+The screenshots use synthetic data. The six-month chart includes an expandable
+table of exact MYR values.
+
+## Review a month in the signed-in app
+
+In the local checkout, choose a month on **Dashboard**. Open **Pendapatan**,
+**Perbelanjaan** or an expense category to see its records. **Semua transaksi**
+shows the whole selected month. From **Bajet**, use **Lihat perbelanjaan** to
+check the expenses behind a category limit.
+
+Expand **Kalendar perbelanjaan** under recent transactions to see which days
+had expenses. The calendar starts on the highest-spending day. Tap a highlighted
+date or use the arrow keys, then choose **Lihat rekod** to inspect that day's
+expenses.
+
+On **Transaksi**, totals cover all matching pages. **Cari dan tapis** offers
+shortcuts for today, this month and last month in Malaysia. Remove a filter
+individually or use **Kosongkan penapis**. Opening a record keeps the filters
+and page for the return trip. These changes have not been deployed.
+
+<details>
+<summary>Signed-in previews with synthetic records</summary>
+
+![Spending calendar on desktop](docs/screenshots/calendar-desktop.png)
+
+![Filtered records on desktop](docs/screenshots/filtered-desktop.png)
+
+![Spending calendar on mobile](docs/screenshots/calendar-mobile.png)
+![Filtered records on mobile](docs/screenshots/filtered-mobile.png)
+
+</details>
 
 ## Run locally
 
@@ -83,9 +107,9 @@ sessions**: see [the auth decision](docs/AUTH_PROPOSAL.md) and
 | Area | Behavior |
 | --- | --- |
 | Authentication | Real GitHub sign-in/out; signed database sessions; independent page/action/API/DAL checks |
-| Transactions | Income/expense CRUD, date/category/type/description filters and bounded pagination |
+| Transactions | Income/expense CRUD, date/category/type/description filters, matching totals and bounded pagination |
 | Categories | Personal defaults, atomic signup seeding, owner/type constraints and in-use deletion protection |
-| Dashboard | Server-computed monthly totals, category breakdown, recent records and six-month trend |
+| Dashboard | Server-computed monthly totals, spending calendar, category breakdown, recent records and six-month trend |
 | Budgets | Monthly category limits, exact spent/remaining amounts and configurable warnings |
 | Bills | Monthly, yearly, one-off and installment schedules, a 30-day forecast, and atomic expense recording |
 | Telegram | Private-chat linking, confirmed transaction edits and undo, budget limits, recent-record references, spending comparisons, reminders and weekly summaries |
@@ -196,6 +220,31 @@ Follow [Telegram setup](docs/TELEGRAM_SETUP.md) after provider setup is approved
 Settings generates a ten-minute link. Open it in Telegram and enter the bot's
 code in signed-in Settings to activate the connection. Unlinking invalidates
 pending links and proposals. Only linked private-chat users can query records.
+
+### Account conversations in the local checkout
+
+Ask `How am I doing?` for recorded income, spending, budget warnings and
+upcoming or overdue bills. To find and correct an entry, try this sequence.
+
+| Message | Result |
+| --- | --- |
+| `How much did I spend at Grab last week?` | Searches expense descriptions for Grab during the previous Malaysian Monday–Sunday week |
+| `Yang paling mahal?` | Ranks the same matches by amount |
+| `Bulan lepas pula?` | Changes the period and keeps the subject and sort order |
+| `Ubah kategori transaksi 1 ke Pengangkutan` | Previews a category change for the first match in the latest list |
+| `Padam transaksi 1` | Previews removal of one record |
+
+The search shows up to five numbered entries. Counts, totals and average
+transaction amounts cover all matches by direction. Try `Cari transaksi kopi
+2026-11-01 hingga 2026-11-15` for an inclusive range. Without a date the search
+uses the current Malaysian month. The linked chat can reuse search filters and
+numbered references for ten minutes. Use `/cancel` to clear them.
+
+Use `/kategori` to see your categories. More examples are in
+[the Telegram guide](docs/TELEGRAM_SETUP.md#account-management-in-the-local-checkout).
+These additions are local. The production release is recorded separately.
+
+### Existing Telegram features
 
 You can chat in casual Malay and English:
 

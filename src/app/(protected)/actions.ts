@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { AccessError, requireUser } from "@/lib/auth/session";
+import { ledgerHref, readLedgerFilters } from "@/lib/finance/ledger-links";
 import { createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, recordBillPayment, updateBill, updateBudget, updateCategory, updateTransaction } from "@/lib/finance/dal";
 
 export type MutationState = { message: string; ok: boolean };
@@ -22,7 +23,14 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
       case "deleteCategory": await deleteCategory(user.id, id); break;
       case "createTransaction": await createTransaction(user.id, fields(["amount", "type", "categoryId", "description", "occurredOn"])); break;
       case "updateTransaction": await updateTransaction(user.id, id, fields(["amount", "type", "categoryId", "description", "occurredOn"])); break;
-      case "deleteTransaction": await deleteTransaction(user.id, id); redirectTo = "/transactions"; break;
+      case "deleteTransaction": {
+        const query = z.string().max(2400).parse(form.get("ledgerQuery") ?? "");
+        const filters = readLedgerFilters(Object.fromEntries(new URLSearchParams(query)));
+        // Rebuild the local destination from allowed filters only.
+        redirectTo = query && filters.success ? ledgerHref(filters.data) : "/transactions";
+        await deleteTransaction(user.id, id);
+        break;
+      }
       case "createBudget": await createBudget(user.id, fields(["categoryId", "period", "limitAmount", "warningAt"])); break;
       case "updateBudget": await updateBudget(user.id, id, fields(["categoryId", "period", "limitAmount", "warningAt"])); break;
       case "deleteBudget": await deleteBudget(user.id, id); break;

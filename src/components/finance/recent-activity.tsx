@@ -1,16 +1,50 @@
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import type { getDashboard } from "@/lib/finance/dal";
+import { displayDate, monthRange } from "@/lib/finance/dates";
+import { ledgerHref, ledgerQuery, monthDates } from "@/lib/finance/ledger-links";
+import { Decimal, formatMyr } from "@/lib/finance/money";
+import { SpendingCalendar } from "./spending-calendar";
 import { TransactionLedger } from "./transaction-ledger";
 
-type RecentRecords = Awaited<ReturnType<typeof getDashboard>>["recent"];
+type Dashboard = Awaited<ReturnType<typeof getDashboard>>;
 
-export function RecentActivity({ rows }: { rows: RecentRecords }) {
+function DailySpending({ period, spendingDays }: { period: string; spendingDays: Dashboard["spendingDays"] }) {
+  if (!spendingDays.length) return null;
+  const peak = spendingDays.reduce((best, day) => new Decimal(day.amount).gt(best.amount) ? day : best);
+  const { start, end } = monthRange(period);
+  end.setUTCDate(0);
+  const days = Array.from({ length: end.getUTCDate() }, (_, index) => {
+    const date = `${period}-${String(index + 1).padStart(2, "0")}`;
+    const day = spendingDays.find((entry) => entry.date === date);
+    if (!day) return null;
+    return {
+      date, label: displayDate(date), count: day.count, amount: formatMyr(day.amount),
+      share: new Decimal(day.amount).div(peak.amount).mul(100).toFixed(2) + "%",
+      href: ledgerHref({ from: date, to: date, type: "EXPENSE" }),
+    };
+  });
+  return <details className="daily-spending" key={period}>
+    <summary>
+      <span>Kalendar perbelanjaan</span>
+      <span className="daily-spark" aria-hidden="true">{days.map((day, index) =>
+        <i key={index} style={{ height: day?.share }} data-spent={Boolean(day)} />
+      )}</span>
+      <Icon name="chevron" size={16} />
+    </summary>
+    <SpendingCalendar days={days} peakDate={peak.date} offset={(start.getUTCDay() + 6) % 7} />
+  </details>;
+}
+
+export function RecentActivity({ rows, period, spendingDays }: {
+  rows: Dashboard["recent"]; period: string; spendingDays: Dashboard["spendingDays"];
+}) {
   return <section className="dashboard-card activity-ledger" aria-labelledby="recent-title">
     <header className="activity-heading">
       <h2 id="recent-title">Transaksi terkini</h2>
-      <Link className="activity-link" href="/transactions#rekod">Semua transaksi <Icon name="arrow" size={16} /></Link>
+      <Link className="activity-link" href={ledgerHref(monthDates(period))}>Semua transaksi <Icon name="arrow" size={16} /></Link>
     </header>
-    {rows.length ? <TransactionLedger rows={rows} /> : <p className="dashboard-empty">Belum ada transaksi untuk bulan yang dipilih.</p>}
+    {rows.length ? <TransactionLedger rows={rows} query={ledgerQuery(monthDates(period))} /> : <p className="dashboard-empty">Belum ada transaksi untuk bulan yang dipilih.</p>}
+    <DailySpending period={period} spendingDays={spendingDays} />
   </section>;
 }
