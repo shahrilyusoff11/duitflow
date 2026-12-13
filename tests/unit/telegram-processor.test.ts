@@ -61,7 +61,7 @@ describe("message delivery effect idempotency", () => {
     mock.getActionForUpdate.mockResolvedValue(stored());
     await processTelegramUpdate(message("Gaji RM9999"));
     expect(mock.replacePendingAction).not.toHaveBeenCalled();
-    expect(mock.sendMessage).toHaveBeenLastCalledWith("12345", expect.stringContaining("Original synthetic record"), { inline_keyboard: [[{ text: "Sahkan", callback_data: `a:${pendingId}` }, { text: "Batal", callback_data: `c:${pendingId}` }]] });
+    expect(mock.sendMessage).toHaveBeenLastCalledWith("12345", expect.stringContaining("Original synthetic record"), { inline_keyboard: [[{ text: "Sahkan", callback_data: `a:${pendingId}` }, { text: "Edit", callback_data: `e:${pendingId}` }, { text: "Batal", callback_data: `c:${pendingId}` }]] });
     expect(mock.sendMessage.mock.calls.at(-1)![1]).toContain("RM 12.00");
     expect(mock.sendMessage.mock.calls.at(-1)![1]).not.toContain("9999");
   });

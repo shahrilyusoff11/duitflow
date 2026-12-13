@@ -404,8 +404,11 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 - [x] Financial answers come only from stored DB records via enumerated operations (local integration evidence).
 - [x] Telegram history search, contextual follow-ups and confirmed account record changes pass local synthetic webhook checks (13 December 2026).
 - [x] Conversation consent, qualitative projection, multi-check replies, scenario follow-ups, scoped corrections and one-category budget approval pass local tests with a mocked provider.
+- [x] Telegram planning preferences, draft edits, duplicate confirmation and deterministic financial forecasts pass local synthetic tests (13 December 2026).
+- [ ] Publish the planning update after applying `20261213000002_telegram_planning_memory` and verify the new private chat flows.
 - [x] Free chat requires new consent. Filtered modes, encrypted context, cancellation, qualitative account checks and higher bounded usage pass synthetic tests.
-- [ ] Apply both December migrations before releasing conversation mode and free chat, then verify the linked private chat on the hosted release.
+- [x] Applied both December migrations, promoted the production build and verified hosted health and Telegram webhook registration on 13 December 2026.
+- [ ] Verify opt-in and private chat answers with a linked user on the hosted release.
 - [x] Invalid, ambiguous or malicious AI output fails safely (mocked provider evidence).
 - [x] App works without an AI key via the deterministic parser; AI parsing is opt-in per user.
 - [x] AI and login rate limits work without Redis (Postgres tests).

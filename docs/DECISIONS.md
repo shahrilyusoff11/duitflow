@@ -1,5 +1,31 @@
 # Decisions
 
+## 2026-12-13 — Planning memory, forecasts and Telegram corrections
+
+Store a small validated profile on the private Telegram connection. Each
+change, including deletion, requires an explicit proposal and a matching
+profile version. Keep one goal, an overall saved amount and a monthly
+contribution. Changing the goal leaves the two amounts visible for review.
+Read scheduled commitments from existing bills. Unlinking removes the profile.
+The only saved preference added to the free-chat payload is the selected
+language style. Explain this in the proposal. Personalization of financial
+reviews and all calculations run locally.
+
+Use the current Malaysian pay cycle, with short months clamped to their
+last day. Include the current day and exclude the next payday. Use recorded
+net through today and outstanding bills, including arrears, due before the
+next cycle. Round nonnegative daily amounts down to cents. Treat a monthly
+savings reserve as an alternative if it still needs to be set aside.
+For a savings target, round the number of monthly contributions up and start
+next month. Subscription estimates count future scheduled occurrences only.
+
+Draft changes bind to the pending UUID and connection, issue a fresh preview
+and invalidate the earlier buttons. Duplicate detection checks the current
+owner's records and earlier items in the same proposal for the same direction,
+date, amount and case-insensitive description. Recheck in the approval
+transaction, including category ownership. A duplicate requires a separate
+explicit confirmation. Keep the original expiry and replay checks.
+
 ## 2026-12-13 — General Telegram chat with separate consent
 
 The owner requested general conversation and accepted higher DeepSeek usage

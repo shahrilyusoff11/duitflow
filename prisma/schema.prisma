@@ -206,6 +206,8 @@ model TelegramConnection {
   budgetReminderPercent Int?
   weeklyDigestDay      Int?
   notificationVersion  Int      @default(0)
+  planningMemory       Json?
+  planningVersion      Int      @default(0)
   deliveries           TelegramDelivery[]
   user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 

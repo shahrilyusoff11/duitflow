@@ -199,6 +199,14 @@ async function lockCategory(tx: Tx, userId: string, id: string, name: string, ty
 // and consumed the pending action in this transaction.
 export async function applyFinanceMutation(tx: Tx, userId: string, connectionId: string, payload: FinanceMutation) {
   const stale = { kind: "RECORD_CHANGED" as const };
+  if (payload.operation === "planning_memory") {
+    const changed = await tx.telegramConnection.updateMany({
+      where: { id: connectionId, userId, planningVersion: payload.version },
+      data: { planningMemory: Object.keys(payload.next).length ? payload.next : Prisma.DbNull, planningVersion: { increment: 1 } },
+    });
+    return changed.count ? { kind: "MANAGED" as const, message: payload.field === "all"
+      ? "Semua memori perancangan dipadam. Rekod kewangan dan bil kekal." : "Memori perancangan dikemas kini. Taip /memori untuk semak." } : stale;
+  }
   if (payload.operation === "set_notifications") {
     const saved = await tx.telegramConnection.updateMany({
       where: { id: connectionId, userId, notificationVersion: payload.version, ...payload.previous },

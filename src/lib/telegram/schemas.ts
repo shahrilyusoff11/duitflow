@@ -67,7 +67,20 @@ export const notificationSettingsSchema = z.object({
   budgetReminderPercent: z.number().int().min(1).max(100).nullable(),
   weeklyDigestDay: z.number().int().min(1).max(7).nullable(),
 }).strict();
+export const planningSchema = z.object({
+  payday: z.number().int().min(1).max(31).optional(),
+  goal: z.object({ name: z.string().trim().min(1).max(60), target: moneySchema }).strict().optional(),
+  saved: moneySchema.optional(),
+  monthly: moneySchema.optional(),
+  priority: z.enum(["simpanan", "bil", "hutang"]).optional(),
+  style: z.enum(["ringkas", "santai", "formal"]).optional(),
+}).strict();
+export type PlanningMemory = z.output<typeof planningSchema>;
 export const financeMutationSchema = z.discriminatedUnion("operation", [
+  z.object({
+    operation: z.literal("planning_memory"), version: billVersionValueSchema,
+    next: planningSchema, field: z.enum(["payday", "goal", "saved", "monthly", "priority", "style", "all"]),
+  }).strict(),
   z.object({
     operation: z.literal("delete_budget"), categoryId: idSchema, categoryName: categorySchema.shape.name,
     period: monthSchema, id: idSchema, amount: moneySchema, updatedAt: dateTime,
@@ -106,7 +119,7 @@ export const recordContextSchema = z.object({
   kind: z.enum(["bill", "transaction"]), ids: z.array(idSchema).min(1).max(10),
   relatedBillId: idSchema.optional(),
 }).strict();
-export const pendingProposalSchema = z.union([proposalSchema, billProposalSchema, financeMutationSchema]);
+export const pendingProposalSchema = z.union([proposalSchema.extend({ duplicates: z.array(z.number().int().min(1).max(10)).max(10).optional() }), billProposalSchema, financeMutationSchema]);
 export const pendingClarificationSchema = z.union([clarificationSchema, billClarificationSchema, billPaymentClarificationSchema, transactionSelectionSchema]);
 export type BillDraft = z.infer<typeof billDraftSchema>;
 export type BillProposal = z.infer<typeof billProposalSchema>;

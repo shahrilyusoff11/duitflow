@@ -35,6 +35,16 @@ target and running `npm run setup:check`, open **Tetapan → Tafsiran mesej
 Telegram oleh DeepSeek** to opt in with a signed-in account. Consent persists
 independently of availability and can be withdrawn from Tetapan.
 
+## Optional planning preferences in the local checkout
+
+The planning update adds one optional field to the free-text payload.
+An explicitly saved style is one of `ringkas`, `santai` and `formal`.
+The bot discloses this when previewing the style change. The saved payday,
+goal, saved amount, monthly contribution and financial priority are used in
+DuitFlow only. The planning profile is separate from expiring chat history.
+Use `/memori` to inspect it and confirm `Padam semua memori` to clear it.
+Disconnecting Telegram deletes the profile.
+
 ## Free chat in the December checkout
 
 Apply both December migrations in order before publishing this code.

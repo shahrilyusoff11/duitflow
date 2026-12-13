@@ -1,0 +1,115 @@
+import "server-only";
+import { getDatabase } from "@/lib/db";
+import { parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
+import { billsDueBetween } from "@/lib/finance/bill-schedule";
+import { Decimal, formatMyr } from "@/lib/finance/money";
+import { authorizeTelegram, TelegramAccessError } from "./access";
+import { planningSchema, type PlanningMemory } from "./schemas";
+import { describeMemory, memoryGuide, type PlanRequest } from "./planning";
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const money = (n: Decimal) => formatMyr(n.toFixed(2));
+function paymentDay(today: Date, day: number, offset: number) {
+  const year = today.getUTCFullYear(), month = today.getUTCMonth() + offset;
+  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(day, last)));
+}
+
+export function payWindow(date: string, payday: number) {
+  const today = parseDate(date);
+  const offset = today < paymentDay(today, payday, 0) ? -1 : 0;
+  const start = paymentDay(today, payday, offset);
+  const end = paymentDay(today, payday, offset + 1);
+  return { start, end, days: (end.getTime() - today.getTime()) / 86_400_000 };
+}
+
+export function savingsProjection(memory: PlanningMemory, today: string, target?: string) {
+  const goal = target ?? memory.goal?.target;
+  if (!goal) return "Berapa sasaran anda? Cuba ‘Aku nak kumpul RM5000 untuk kahwin’.";
+  const amount = new Decimal(goal);
+  const saved = new Decimal(memory.saved ?? "0");
+  const left = amount.minus(saved);
+  const label = !target && memory.goal ? memory.goal.name : "simpanan";
+  const lines = [`Sasaran ${label} · ${money(amount)}`, `Terkumpul ${money(saved)}${memory.saved ? " mengikut memori" : " (andaian kerana belum ditetapkan)"}.`];
+  if (left.lte(0)) return [...lines, "Sasaran sudah dicapai berdasarkan jumlah ini."].join("\n");
+  lines.push(`Masih perlu ${money(left)}.`);
+  if (!memory.monthly) return [...lines, "Berapa nak disimpan sebulan? Tetapkan dengan ‘Simpan RM300 sebulan’ kemudian tanya semula."].join("\n");
+  const monthly = new Decimal(memory.monthly);
+  const count = left.div(monthly).ceil();
+  const day = parseDate(today);
+  const monthsLeft = (2100 - day.getUTCFullYear()) * 12 + 11 - day.getUTCMonth();
+  const when = count.lte(monthsLeft) ? ` · sekitar ${shiftMonth(today.slice(0, 7), count.toNumber())}` : "";
+  lines.push(`Pada kadar ${money(monthly)} sebulan, perlu ${count.toFixed(0)} bulan${when}.`,
+    "Andaian simpanan bermula bulan depan dan kekal setiap bulan, tanpa pulangan atau pengeluaran.");
+  return lines.join("\n");
+}
+
+export async function getPlanningMemory(userId: string, sender: string, connectionId: string) {
+  return getDatabase().$transaction(async (tx) => {
+    const link = await authorizeTelegram(tx, userId, sender);
+    if (link.id !== connectionId) throw new TelegramAccessError();
+    const row = await tx.telegramConnection.findUniqueOrThrow({
+      where: { id: connectionId, userId }, select: { planningMemory: true, planningVersion: true },
+    });
+    return { memory: planningSchema.parse(row.planningMemory ?? {}), version: row.planningVersion };
+  });
+}
+
+export async function planAnswer(userId: string, sender: string, connectionId: string, request: PlanRequest, now: Date) {
+  if (request.kind === "help") return request.message;
+  const { memory, version } = await getPlanningMemory(userId, sender, connectionId);
+  if (request.kind === "view") return [describeMemory(memory), "", memoryGuide, "Bil dan ansuran diambil daripada /bills. /cancel tidak memadam memori perancangan."].join("\n");
+  if (request.kind === "change") {
+    const next = request.field === "all" ? {} : { ...memory, ...request.change };
+    if (!request.change && request.field !== "all") delete next[request.field];
+    if (JSON.stringify(memory) === JSON.stringify(next)) return "Tiada perubahan pada memori. Taip /memori untuk semak.";
+    return { operation: "planning_memory" as const, version, next, field: request.field };
+  }
+  const date = todayInMalaysia(now);
+  if (request.kind === "goal") return savingsProjection(memory, date, request.target);
+  const today = parseDate(date);
+  return getDatabase().$transaction(async (tx) => {
+    const link = await authorizeTelegram(tx, userId, sender);
+    if (link.id !== connectionId) throw new TelegramAccessError();
+    const schedules = { userId, active: true, completed: false };
+    if (request.kind === "subscription") {
+      const rows = await tx.recurringBill.findMany({
+        where: { ...schedules, name: { equals: request.name, mode: "insensitive" } }, take: 2,
+      });
+      if (rows.length !== 1) return "Saya perlukan satu bil aktif yang sepadan. Semak nama penuh di /bills.";
+      const bill = rows[0];
+      const end = paymentDay(today, today.getUTCDate(), 12);
+      const count = billsDueBetween(bill, today, end).length;
+      return [`Jika hentikan ${bill.name} hari ini, potensi penjimatan 12 bulan ialah ${money(bill.amount.times(count))}.`,
+        `${count} bayaran × ${money(bill.amount)} mengikut jadual mulai ${date}. Tunggakan dan caj pembatalan tidak termasuk.`,
+        "Ini simulasi sahaja. Langganan dan jadual bil masih aktif."].join("\n");
+    }
+    const { start, end, days } = payWindow(date, memory.payday ?? 1);
+    const totals = await tx.transaction.groupBy({
+      by: ["type"], where: { userId, occurredOn: { gte: start, lte: today } }, _sum: { amount: true },
+    });
+    const sum = (type: "INCOME" | "EXPENSE") => totals.find((item) => item.type === type)?._sum.amount ?? new Decimal(0);
+    const net = sum("INCOME").minus(sum("EXPENSE"));
+    const bills = await tx.recurringBill.findMany({ where: { ...schedules, nextDueOn: { lt: end } } });
+    const due = bills.reduce((total, bill) => total.plus(bill.amount.times(billsDueBetween(bill, bill.nextDueOn, end).length)), new Decimal(0));
+    const purchase = request.kind === "purchase" ? request.amount : undefined;
+    const after = net.minus(due).minus(purchase ?? "0");
+    const cap = Decimal.max(after, 0).div(days).toDecimalPlaces(2, Decimal.ROUND_FLOOR);
+    const lines = [
+      memory.payday ? `Sebelum gaji ${iso(end)} · ${days} hari termasuk hari ini` : `Hingga akhir bulan · ${days} hari termasuk hari ini. Untuk kira sampai gaji, taip ‘Gaji aku masuk setiap 25 hari bulan’.`,
+      `Bersih direkod ${iso(start)} hingga ${date} · ${money(net)}`,
+      `Bil belum dibayar termasuk tunggakan · ${money(due)}`,
+    ];
+    if (purchase) lines.push(`Simulasi belian · ${formatMyr(purchase)}`);
+    if (after.lt(0)) lines.push(`Tidak cukup mengikut rekod ini. Kekurangan ${money(after.abs())} sebelum belanja harian.`);
+    else lines.push(`Tinggal ${money(after)} · sehingga ${money(cap)} sehari.`);
+    if (memory.monthly && after.gt(0)) {
+      const reserved = Decimal.max(after.minus(memory.monthly), 0).div(days).toDecimalPlaces(2, Decimal.ROUND_FLOOR);
+      lines.push(`Jika masih perlu asingkan ${formatMyr(memory.monthly)} untuk ${memory.goal?.name ?? "simpanan"}, had jadi ${money(reserved)} sehari.`);
+    }
+    if (!sum("INCOME").gt(0)) lines.push("Tiada pendapatan direkod dalam tempoh ini. Semak rekod gaji dahulu.");
+    lines.push("Anggaran berdasarkan rekod DuitFlow sahaja. Baki awal, pendapatan akan datang dan belanja yang belum direkod tidak termasuk.");
+    const headline = memory.style === "santai" ? "Jom kira ruang belanja." : "Unjuran perbelanjaan";
+    return [headline, ...lines].join("\n");
+  }, { isolationLevel: "RepeatableRead" });
+}

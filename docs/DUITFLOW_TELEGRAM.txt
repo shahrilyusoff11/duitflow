@@ -153,9 +153,82 @@ Mod kewangan sahaja tidak menjawab soalan umum.
 Jika AI tidak tersedia atau had penggunaan dicapai, cuba arahan ringkas.
 
 
+8. MEMORI JANGKA PANJANG DAN RAMALAN
+
+Selepas kemas kini ini dipasang, cuba satu baris pada satu masa.
+Tekan Sahkan sebelum beralih ke tetapan seterusnya.
+
+   Gaji aku masuk setiap 25 hari bulan
+   Aku nak kumpul RM5000 untuk kahwin
+   Dah simpan RM800
+   Simpan RM300 sebulan
+   Keutamaan aku simpanan
+   Gaya bahasa santai
+
+"Dah simpan" menetapkan jumlah keseluruhan yang sudah terkumpul.
+"Simpan RM300 sebulan" menetapkan kadar untuk ramalan. Kedua-duanya
+tidak mencipta transaksi atau menggerakkan wang. Ada satu sasaran aktif.
+Jika menukar sasaran, semak semula jumlah terkumpul dan kadar bulanan.
+
+   /memori
+   Berapa aku boleh belanja sehari?
+   Kalau aku beli kasut RM300, cukup sampai gaji?
+   Bila aku boleh capai sasaran?
+   Kalau berhenti langgan Netflix, berapa boleh jimat setahun?
+
+Bot mengira pendapatan tolak belanja sejak gaji terakhir hingga hari ini.
+Ia menolak bayaran bil terbuka termasuk tunggakan yang perlu dibayar
+sebelum gaji seterusnya. Baki dibahagi dengan bilangan hari termasuk
+hari ini. Had harian dibundarkan ke bawah kepada sen. Jika tiada tarikh
+gaji, /ramal menggunakan bulan semasa. Baki awal tidak termasuk.
+
+Untuk sasaran contoh, baki RM4200 pada kadar RM300 sebulan mengambil
+14 bulan mulai bulan depan. Untuk langganan, gunakan nama bil aktif.
+Ramalan tidak membatalkan bil sebenar.
+
+   Lupakan gaji
+   Lupakan sasaran
+   Lupakan simpanan
+   Lupakan bulanan
+   Lupakan gaya
+   Lupakan keutamaan
+   Padam semua memori
+
+Pilih keutamaan simpanan, bil atau hutang. Pilih gaya santai, ringkas
+atau formal. Dalam Sembang bebas, pilihan gaya boleh dihantar kepada
+DeepSeek. Butiran sasaran dan tarikh gaji kekal dalam DuitFlow.
+
+Memori perancangan kekal pada sambungan Telegram sehingga anda padam
+atau putuskan sambungan. /cancel hanya mengosongkan konteks sementara.
+Untuk buang kedua-duanya, sahkan "Padam semua memori" kemudian /cancel.
+
+
+9. EDIT DRAF DAN SEMAK REKOD BERGANDA
+
+Hantar "Makan RM20". Sebelum menyimpan, tekan Edit atau terus balas
+"Eh silap, RM25 sebenarnya". Semak draf baharu dan tekan Sahkan.
+Butang lama tidak boleh digunakan selepas draf berubah.
+
+Untuk draf dengan beberapa transaksi, pilih nombor item.
+
+   Edit 2 RM25
+   Edit 2 nama Tambang
+   Edit 2 tarikh semalam
+   Edit 2 kategori Pengangkutan
+   Buang item 2
+
+Jika jenis, tarikh, amaun dan keterangan sepadan dengan transaksi lain,
+bot menunjukkan amaran. Tekan Sahkan juga hanya jika kedua-duanya sah.
+Untuk membatalkan draf, tekan Batal. Untuk memadam transaksi terakhir
+yang telah disimpan, taip /undo dan semak rekod dahulu.
+
+
 RUJUKAN PANTAS
 
 /help             Contoh mesej dan arahan
+/memori           Lihat memori perancangan
+/ramal            Anggaran had belanja harian
+/undo             Pratonton pemadaman transaksi terakhir
 /balance          Pendapatan tolak belanja direkod bulan ini
 /report           Ringkasan dan transaksi terkini
 /report 2026-11   Contoh laporan bulan tertentu

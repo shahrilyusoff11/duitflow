@@ -1,3 +1,4 @@
+import { describeMemory, memoryNotice } from "./planning";
 import { matchCategory } from "@/lib/ai/interpret";
 import { shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { formatMyr } from "@/lib/finance/money";
@@ -149,6 +150,13 @@ export function notificationChange(command: string, input: string) {
 }
 
 export function describeFinanceMutation(proposal: FinanceMutation) {
+  if (proposal.operation === "planning_memory") {
+    if (proposal.field === "all") return "Padam semua memori perancangan? Rekod transaksi, bil dan bajet kekal.";
+    const labels = { payday: "hari gaji", goal: "sasaran", saved: "jumlah terkumpul", monthly: "simpanan bulanan", priority: "keutamaan", style: "gaya bahasa" };
+    const remove = !(proposal.field in proposal.next);
+    const notice = proposal.field === "style" && !remove ? "\nDalam Sembang bebas, hanya pilihan gaya ini turut dihantar kepada DeepSeek." : "";
+    return `${remove ? "Padam" : "Tetapkan"} ${labels[proposal.field]}\nMemori selepas pengesahan\n${describeMemory(proposal.next)}\n${memoryNotice}${notice}`;
+  }
   if (proposal.operation === "manage_category" || proposal.operation === "create_category") {
     const label = `kategori ${proposal.category.transactionType === "INCOME" ? "pendapatan" : "belanja"} “${proposal.category.name}”`;
     if (proposal.operation === "create_category") return `Tambah ${label}`;

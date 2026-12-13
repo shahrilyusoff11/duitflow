@@ -9,7 +9,7 @@ import { getTelegramConfig } from "@/lib/config/telegram";
 import { monthRange, parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { Decimal } from "@/lib/finance/money";
 import { idSchema, monthSchema, transactionSchema } from "@/lib/finance/validation";
-import { pendingClarificationSchema, pendingProposalSchema } from "./schemas";
+import { pendingClarificationSchema, pendingProposalSchema, type Proposal } from "./schemas";
 import { financeQuerySchema, financeTopicSchema } from "@/lib/ai/schemas";
 import { matchCategory } from "@/lib/ai/interpret";
 import { billAfterPayment, billScheduleLabel } from "@/lib/finance/bill-schedule";
@@ -407,6 +407,28 @@ export async function getActionForUpdate(userId: string, sender: string, updateI
   });
 }
 
+// Compare only this owner's transactions. A matching amount and date alone
+// are insufficient. Also catch repetitions inside a single proposed batch.
+async function duplicateItems(tx: Tx, userId: string, items: Proposal["transactions"]) {
+  const where = items.map(({ type, occurredOn, description, amount }) => ({
+    type, occurredOn: parseDate(occurredOn), amount: new Decimal(amount),
+    description: { equals: description, mode: "insensitive" as const },
+  }));
+  const matches = await tx.transaction.groupBy({
+    by: ["type", "occurredOn", "amount", "description"], where: { userId, OR: where },
+  });
+  const key = (type: string, date: string, amount: string, name: string) =>
+    JSON.stringify([type, date, amount, name.trim().toLowerCase()]);
+  const seen = new Set(matches.map((row) => key(row.type, row.occurredOn.toISOString().slice(0, 10), row.amount.toFixed(2), row.description)));
+  const duplicates: number[] = [];
+  for (const [index, item] of items.entries()) {
+    const id = key(item.type, item.occurredOn, item.amount, item.description);
+    if (seen.has(id)) duplicates.push(index + 1);
+    seen.add(id);
+  }
+  return duplicates;
+}
+
 type AiProposalGuard = { connectionId: string; pendingId: string | null };
 export function replacePendingAction(userId: string, sender: string, kind: "PROPOSAL" | "CLARIFICATION", input: unknown, updateId?: number): Promise<PendingTelegramAction>;
 export function replacePendingAction(userId: string, sender: string, kind: "PROPOSAL" | "CLARIFICATION", input: unknown, updateId: number, clarificationId: string | undefined, aiGuard?: AiProposalGuard): Promise<PendingTelegramAction | null>;
@@ -435,6 +457,14 @@ export async function replacePendingAction(userId: string, sender: string, kind:
       if (state.financeTopicExpiresAt && state.financeTopicExpiresAt > now && topic.success &&
           topic.data.query === null && topic.data.updateId > updateId) return null;
     }
+    if (kind === "PROPOSAL" && "transactions" in payload) {
+      const draft = pendingProposalSchema.parse(payload);
+      if ("transactions" in draft) {
+        const duplicates = await duplicateItems(tx, userId, draft.transactions);
+        if ("duplicates" in payload) delete payload.duplicates;
+        if (duplicates.length) Object.assign(payload, { duplicates });
+      }
+    }
     if (clarificationId && !await tx.pendingTelegramAction.findFirst({
       where: { id: clarificationId, userId, telegramUserId: sender, kind: "CLARIFICATION", consumedAt: null, expiresAt: { gt: now } },
       select: { id: true },
@@ -461,17 +491,35 @@ async function insertTelegramTransaction(tx: Tx, userId: string, proposed: z.out
   return { id: record.id, categoryName: record.category.name, amount: record.amount.toFixed(2), type: record.type, description: record.description, occurredOn: record.occurredOn.toISOString().slice(0, 10) };
 }
 
-export async function approvePendingAction(userId: string, sender: string, id: string) {
+export async function approvePendingAction(userId: string, sender: string, id: string, allowDuplicates = false) {
   actionId.parse(id);
   return getDatabase().$transaction(async (tx) => {
     const connection = await authorizeTelegram(tx, userId, sender);
     const now = new Date();
     const where = { id, userId, telegramUserId: sender, kind: "PROPOSAL" as const, consumedAt: null, expiresAt: { gt: now } };
-    const row = await tx.pendingTelegramAction.findFirst({ where, select: { payload: true } });
+    const row = await tx.pendingTelegramAction.findFirst({ where });
     if (!row) return null;
+    const payload = pendingProposalSchema.parse(row.payload);
+    if (allowDuplicates && (!("transactions" in payload) || !payload.duplicates?.length)) return null;
+    if ("transactions" in payload) {
+      const categories = await tx.category.findMany({
+        where: { userId, id: { in: payload.transactions.map((item) => item.categoryId) } },
+        select: { id: true, transactionType: true },
+      });
+      if (payload.transactions.some((item) => !categories.some((row) => row.id === item.categoryId && row.transactionType === item.type))) {
+        throw new TelegramAccessError();
+      }
+      const current = await duplicateItems(tx, userId, payload.transactions);
+      const flagged = [...new Set([...(payload.duplicates ?? []), ...current])];
+      if (flagged.length && (!allowDuplicates || current.some((item) => !payload.duplicates?.includes(item)))) {
+        const pending = await tx.pendingTelegramAction.update({
+          where: { id, userId, telegramUserId: sender }, data: { payload: { ...payload, duplicates: flagged } },
+        });
+        return { kind: "DUPLICATE_REVIEW" as const, pending };
+      }
+    }
     const claimed = await tx.pendingTelegramAction.updateMany({ where, data: { consumedAt: now, payload: Prisma.JsonNull } });
     if (claimed.count !== 1) return null;
-    const payload = pendingProposalSchema.parse(row.payload);
     if ("operation" in payload) {
       if (payload.operation === "create_bill") {
         const bill = payload.bill;

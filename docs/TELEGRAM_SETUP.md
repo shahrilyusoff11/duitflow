@@ -108,6 +108,27 @@ then `Terangkan dengan lebih ringkas`. Up to four recent general exchanges
 can be shared with DeepSeek for 24 hours. See the [privacy details](AI_SETUP.md)
 before enabling this. Use `/cancel` to forget local context.
 
+## Planning and editable previews in the local checkout
+
+Use the [Notepad guide](DUITFLOW_TELEGRAM.txt) sections 8 and 9. Planning
+preferences persist on the connection after approval. A confirmed
+`Lupakan gaji` removes the payday only. A confirmed `Padam semua memori`
+removes the entire planning profile. Unlink also deletes the profile.
+Only a confirmed style selection can be sent to DeepSeek in free chat.
+
+The daily estimate uses recorded net since the last payday or the first
+of the month, less unpaid scheduled amounts due before the next cycle.
+It does not model an opening bank balance. For purchases, supply one price.
+The savings estimate uses a user-provided saved total and monthly amount.
+The subscription simulation uses an exact active bill name and honours the
+end date and installment limit.
+
+The Edit button shows examples. Send the correction as text. Each revised
+draft invalidates its predecessor. Use the numbered item when a draft has
+multiple entries. A duplicate warning covers matching dates, amounts,
+transaction directions and descriptions within the batch or ledger.
+Approve with **Sahkan juga** only for an intentional separate transaction.
+
 ## Link, use and unlink
 
 Sign in through GitHub, open **Tetapan** and choose **Jana pautan Telegram**.

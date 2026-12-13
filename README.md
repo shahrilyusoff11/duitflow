@@ -216,6 +216,20 @@ anonymous denial; it does not perform real OAuth consent or bot delivery.
 
 ## Telegram and optional AI
 
+**Local planning update.** Apply `20261213000002_telegram_planning_memory`
+before releasing this checkout. Use `/memori` to inspect or manage persistent
+preferences and `/ramal` for a daily spending estimate. Try `Gaji aku masuk
+setiap 25 hari bulan`, `Aku nak kumpul RM5000 untuk kahwin`, `Dah simpan RM800`
+and `Simpan RM300 sebulan`, confirming each in turn. Then ask `Bila boleh
+capai sasaran?`. `Padam semua memori` clears planning preferences after
+confirmation. `/cancel` clears temporary context. Removing the Telegram link
+deletes both. Only the chosen style can accompany free chat as an additional
+saved preference.
+
+Before saving a draft, try `Eh silap, RM25 sebenarnya` or `Edit 2 RM25`.
+Review the new preview. Matching transactions require **Sahkan juga**.
+Use `/undo` to preview deletion of the most recently entered transaction.
+
 [Open the Malay Notepad guide](docs/DUITFLOW_TELEGRAM.txt) for setup, examples
 and the confirmation flow. In the local version, try
 `Kalau aku beli kasut RM300, cukup tak duit sampai hujung bulan?`, then
@@ -429,13 +443,13 @@ backup automation or CSV export. Do not keep the only copy of important records
 here. Telegram notifications use Vercel Cron and the existing
 PostgreSQL database.
 
-The production database has applied the Telegram and DeepSeek migrations
-through November 2026. Apply `20261213000000_telegram_assistant_consent` and
-`20261213000001_telegram_dialogue` before deploying this checkout. Vercel registered the daily Telegram notification job and uses a
+The 13 December production release includes both consent and dialogue
+migrations. The 11 migrations for the live release are applied. New permissions default to off.
+Vercel registered the daily Telegram notification job and uses a
 Production-only `CRON_SECRET`. The first scheduled delivery and the new
 signed-in Telegram flows still need live verification. Vercel does not
 automatically retry failed cron runs.
-[Production release](docs/STATUS.md#production-release--19-november-2026) · [Vercel cron management](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs#error-handling)
+[Production release](docs/STATUS.md#production-release--13-december-2026) · [Vercel cron management](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs#error-handling)
 
 Use synthetic portfolio data. Bot messages pass through Telegram. See the
 [optional AI disclosure](docs/AI_SETUP.md) for the provider payload. No credentials,

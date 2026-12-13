@@ -76,6 +76,144 @@ const messageUpdate = (updateId: number, text: string, identity = Number(sender)
 const callbackUpdate = (updateId: number, id: string, identity = Number(sender), code = "a") => ({ update_id: updateId, callback_query: { id: `callback-${updateId}`, from: { id: identity, is_bot: false }, message: { message_id: 10, chat: { id: identity, type: "private" } }, data: `${code}:${id}` } });
 const deliver = (body: unknown) => POST(new Request("http://localhost/api/telegram/webhook", { method: "POST", headers: { "x-telegram-bot-api-secret-token": environment.TELEGRAM_WEBHOOK_SECRET }, body: JSON.stringify(body) }));
 
+describe("long-lived Telegram planning, drafts and safeguards", () => {
+  let sequence = 6200;
+  const send = async (text: string, identity = sender) => {
+    const response = await deliver(messageUpdate(++sequence, text, Number(identity)));
+    expect(response.status).toBe(200);
+    return vi.mocked(sendMessage).mock.calls.at(-1)![1];
+  };
+  const pending = async () => (await telegram.getPendingAction(alice, sender))!;
+  const press = async (id: string, code = "a", identity = sender) => {
+    expect((await deliver(callbackUpdate(++sequence, id, Number(identity), code))).status).toBe(200);
+  };
+  const remember = async (text: string) => {
+    expect(await send(text)).toContain("Memori selepas pengesahan");
+    await press((await pending()).id);
+  };
+
+  it("requires confirmation, survives /cancel, supports selective erasure and isolates links", async () => {
+    await connect();
+    await db.prisma.telegramConnection.create({ data: { userId: bob, telegramUserId: foreignSender } });
+    await send("Aku nak kumpul RM5,000 untuk kahwin.");
+    const id = (await pending()).id;
+    await press(id, "a", foreignSender);
+    expect(await send("/memori")).toContain("Tiada memori");
+    await press(id);
+    await send("/cancel");
+    expect(await send("/memori")).toContain("Sasaran kahwin · RM 5,000.00");
+    expect(await send("/memori", foreignSender)).toContain("Tiada memori");
+    await remember("Gaji aku masuk setiap 25 hari bulan");
+    await remember("Lupakan gaji");
+    const view = await send("/memori");
+    expect(view).not.toContain("Hari gaji · 25");
+    expect(view).toContain("Sasaran kahwin");
+    await send("Padam semua memori");
+    await press((await pending()).id);
+    expect(await send("/memori")).toContain("Tiada memori");
+    expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
+  it("projects a goal from the confirmed monthly amount and current savings", async () => {
+    await connect();
+    await remember("Sasaran simpanan RM5000 untuk kahwin");
+    expect(await send("Bila boleh capai sasaran?")).toContain("Simpan RM300 sebulan");
+    await remember("Dah simpan RM800");
+    await remember("Simpan RM300 sebulan");
+    const forecast = await send("Bila aku boleh capai sasaran?");
+    expect(forecast).toContain("14 bulan");
+    expect(forecast).toContain(shiftMonth(todayInMalaysia().slice(0, 7), 14));
+    expect(await send("Bila boleh capai simpanan RM10,000?")).toContain("31 bulan");
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+    await telegram.unlinkTelegram(alice);
+    await connect();
+    expect(await send("/memori")).toContain("Tiada memori");
+  });
+
+  it("checks editable drafts and expires the old confirmation before saving the revision", async () => {
+    await connect();
+    await send("Tadi aku makan RM20");
+    const id = (await pending()).id;
+    await press(id, "e");
+    expect(vi.mocked(sendMessage).mock.calls.at(-1)![1]).toContain("Edit tarikh");
+    expect(await send("Eh silap, RM25 sebenarnya.")).toContain("RM 25.00");
+    const next = (await pending()).id;
+    expect(next).not.toEqual(id);
+    await press(id);
+    expect(await db.prisma.transaction.count()).toBe(0);
+    await press(next);
+    await press(next);
+    expect(await db.prisma.transaction.count({ where: { amount: "25", userId: alice } })).toBe(1);
+    expect(await send("/undo")).toContain("Padam transaksi");
+    await press((await pending()).id);
+    expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
+  it("asks which draft item, supports field edits and never changes a different item", async () => {
+    await connect();
+    await send("Makan RM20 dan minyak RM60");
+    const id = (await pending()).id;
+    expect(await send("Eh silap RM25")).toContain("Item mana");
+    expect((await pending()).id).toBe(id);
+    await send("Edit 2 RM55.45");
+    await send("Edit 2 nama Tambang");
+    await send("Edit 1 kategori Pengangkutan");
+    await send("Edit 2 tarikh semalam");
+    expect((await pending()).payload).toMatchObject({ transactions: [{ amount: "20.00" }, { amount: "55.45", description: "Tambang" }] });
+    await send("Buang item 1");
+    await press((await pending()).id);
+    expect(await db.prisma.transaction.count()).toBe(1);
+    expect((await db.prisma.transaction.findFirstOrThrow()).description).toBe("Tambang");
+  });
+
+  it("requires explicit duplicate approval even for a match that appeared after preview", async () => {
+    await connect();
+    await send("Makan RM12");
+    const id = (await pending()).id;
+    const match = { categoryId: food, amount: "12", description: "makan", occurredOn: parseDate(todayInMalaysia()), type: "EXPENSE" as const, userId: alice };
+    await db.prisma.transaction.create({ data: match });
+    await press(id);
+    const warning = vi.mocked(sendMessage).mock.calls.at(-1)!;
+    expect(warning[1]).toContain("mungkin berganda");
+    expect(warning[2]?.inline_keyboard[0][0].callback_data).toBe("d:" + id);
+    await press(id);
+    expect(await db.prisma.transaction.count()).toBe(1);
+    await press(id, "d");
+    await press(id, "d");
+    expect(await db.prisma.transaction.count()).toBe(2);
+    expect(await send("Makan RM12")).toContain("mungkin berganda");
+    expect(await send("Edit RM15")).not.toContain("mungkin berganda");
+    await press((await pending()).id, "d");
+    expect(await db.prisma.transaction.count()).toBe(2);
+  });
+
+  it("detects duplicate entries in the same batch but ignores an identical foreign transaction", async () => {
+    await connect();
+    await db.prisma.transaction.create({ data: { categoryId: foreignCategory, amount: "12", description: "Makan", occurredOn: parseDate(todayInMalaysia()), type: "EXPENSE", userId: bob } });
+    expect(await send("Makan RM12")).not.toContain("mungkin berganda");
+    expect(await send("Makan RM12 dan makan RM12")).toContain("Item 2 mungkin berganda");
+    await press((await pending()).id, "d");
+    expect(await db.prisma.transaction.count({ where: { userId: alice } })).toBe(2);
+  });
+
+  it("uses only the linked owner's pay cycle and scheduled occurrences without posting a purchase", async () => {
+    await connect();
+    const today = parseDate(todayInMalaysia());
+    await remember("Gaji masuk setiap " + today.getUTCDate() + " haribulan");
+    await db.prisma.transaction.create({ data: { categoryId: income, userId: alice, type: "INCOME", amount: "1000.50", description: "Synthetic", occurredOn: today } });
+    for (const [userId, categoryId] of [[alice, food], [bob, foreignCategory]]) {
+      await db.prisma.recurringBill.create({ data: { userId, categoryId, name: "Synthetic TV", amount: "100.25", cadence: "MONTHLY", paymentLimit: 3, dayOfMonth: today.getUTCDate(), nextDueOn: today } });
+    }
+    expect(await send("/ramal")).toContain("Tinggal RM 900.25");
+    expect(await send("Kalau aku beli iPhone RM300, cukup tak sampai gaji?")).toContain("Tinggal RM 600.25");
+    expect(await send("Kalau beli RM901 sampai gaji?")).toContain("Kekurangan RM 0.75");
+    expect(await send("Kalau aku berhenti langgan Synthetic TV, berapa boleh jimat setahun?")).toContain("RM 300.75");
+    expect(await db.prisma.transaction.count()).toBe(1);
+    expect(await db.prisma.recurringBill.count({ where: { active: true } })).toBe(2);
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+  });
+});
+
 describe("complete secret-authenticated webhook to Prisma flow", () => {
   it("links, clarifies an amount, rejects casual approval, saves once and handles redelivery", async () => {
     const issued = await telegram.createLinkToken(alice);

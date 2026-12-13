@@ -8,6 +8,44 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Telegram planning and transaction drafts — 13 December 2026, local checkout
+
+- [x] Added confirmed planning preferences, one savings goal, selective
+  deletion and `/memori`. Unlink removes the profile. A saved language
+  style can accompany free chat, with disclosure in the proposal.
+- [x] Added pay-cycle daily limits, purchase and subscription comparisons
+  and savings timelines. Use current scoped records and actual bill schedules.
+- [x] Added the Edit button and draft revisions, including multi-item choices.
+  Matching transactions require a distinct confirmation. The approval path
+  checks for a new match after preview. `/undo` previews deletion of the
+  latest recorded transaction.
+- [x] Prisma validation, lint, typecheck, production build, 472 tests in
+  21 suites and 36 desktop/mobile Chromium checks passed locally.
+  Integration tests used synthetic data and mocked external services.
+- [ ] Apply `20261213000002_telegram_planning_memory` before publishing this
+  update. Production remains on the free chat release below.
+
+## Production release — 13 December 2026
+
+- [x] Vercel built GitHub main commit `de027bf34a4cffb18ef658c3a2b3e1e069f05475`
+  for production. The protected build returned HTTP 200 with database connected
+  before promotion. Verified that [DuitFlow](https://duitflow-lyart.vercel.app)
+  resolves to READY deployment `dpl_BVx7YeFLjy7iNZ3oMmedyQXP6GSE`.
+- [x] Applied the two reviewed December migrations through the direct connection.
+  Prisma reported all 11 migrations current. Verified both default-off columns,
+  both consent constraints, three memory columns and the expiry index.
+- [x] Public landing, demo, sign-in and uncached health returned 200. Dashboard
+  and Settings redirected to sign-in. Anonymous profile returned 401.
+  Hosted browser verification passed with zero browser runtime errors.
+- [x] Telegram confirmed the canonical webhook for messages and callbacks,
+  zero pending updates and no recent delivery error. Empty webhook probes
+  returned 401 without the secret and 200 with the secret. No message sent.
+- Two runtime error-level entries observed in the five-minute window ending
+  at 12:32 UTC were PostgreSQL driver SSL mode compatibility warnings on
+  health checks. The checks passed. No credential or environment change.
+- [ ] Live consent, private chat delivery and DeepSeek response quality remain
+  unverified. No GitHub Actions run was returned for this SHA during release.
+
 ## Free Telegram chat — 13 December 2026, local checkout
 
 - [x] Added distinct consent for free text, general answers, conversational
@@ -19,9 +57,8 @@ The hosted release offers DeepSeek Flash with per-user opt-in.
 - [x] Local schema validation, lint, typecheck and production build passed.
   458 tests across 20 suites and 36 desktop/mobile Chromium checks passed.
   DeepSeek and Telegram were mocked. No live inference or provider changes.
-- [ ] Both December migrations are pending for production. Apply the consent
-  migration followed by `20261213000001_telegram_dialogue` before deploying.
-  Real private-chat behavior remains unverified for this release.
+- [x] Production applied the consent migration followed by
+  `20261213000001_telegram_dialogue` before the domain switched.
 
 ## Optional Telegram conversation mode — 13 December 2026, local checkout
 
@@ -37,9 +74,8 @@ The hosted release offers DeepSeek Flash with per-user opt-in.
   across 19 suites and 36 Chromium desktop/mobile checks passed. Tests used
   synthetic data, local PostgreSQL-compatible fixtures and mocked DeepSeek.
   See the [Malay Notepad guide](DUITFLOW_TELEGRAM.txt).
-- [ ] Apply `20261213000000_telegram_assistant_consent` before deploying this
-  checkout. Hosted behavior and live DeepSeek interpretation remain unverified
-  for the December changes. No live data or provider settings changed.
+- [x] Production applied `20261213000000_telegram_assistant_consent`.
+  Existing accounts retain their original permissions.
 
 ## Telegram account conversations — 13 December 2026, local checkout
 
@@ -58,8 +94,8 @@ The hosted release offers DeepSeek Flash with per-user opt-in.
 
 The webhook suite used disposable PostgreSQL, synthetic sessions and mocked
 Telegram and DeepSeek transport. No new schema, credentials or service were
-required. Live model accuracy, Telegram delivery and deployment of this
-revision remain unverified.
+required. These changes shipped in the 13 December release above. Live
+model accuracy and Telegram delivery remain unverified.
 
 ## Monthly review — 13 December 2026, local checkout
 

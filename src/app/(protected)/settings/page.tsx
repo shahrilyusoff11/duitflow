@@ -27,6 +27,8 @@ export default async function SettingsPage() {
         <details className="settings-guide">
           <summary>Cara menggunakan Telegram</summary>
           <p>Hantar <code>Makan RM12</code> atau <code>Gaji RM2500</code>. Bot meminta butiran yang kurang dan memaparkan cadangan sebelum menyimpan.</p>
+          <p>Untuk betulkan draf sebelum disahkan, tekan <strong>Edit</strong> atau balas <code>Eh silap, RM25 sebenarnya</code>. Untuk beberapa item, taip <code>Edit 2 RM25</code>. Semak amaran transaksi berganda sebelum tekan <strong>Sahkan juga</strong>.</p>
+          <p>Taip <code>/memori</code> untuk lihat pilihan perancangan. Cuba <code>Gaji aku masuk setiap 25 hari bulan</code> dan <code>/ramal</code> untuk anggaran harian. Memori yang disahkan kekal pada sambungan ini sehingga anda padam atau putuskan sambungan. Taip <code>Padam semua memori</code> untuk memadam pilihan perancangan.</p>
           <p>Cuba <code>Macam mana kewangan saya?</code> untuk semak bulan ini dan bil terdekat. Taip <code>Cari transaksi Grab minggu lepas</code>, kemudian tanya <code>Yang paling mahal?</code></p>
           <p>Gunakan nombor dalam senarai terkini. Contohnya <code>Ubah tarikh transaksi 1 ke semalam</code> atau <code>Padam transaksi 1</code>. Taip <code>/kategori</code> untuk semak kategori dan <code>/help</code> untuk contoh pengurusan bajet dan bil.</p>
           <p>Rujukan nombor rekod sah selama 10 minit. Topik terakhir diingati selama 10 minit atau sehingga 24 jam dalam mod perbualan. Gunakan <code>/cancel</code> untuk mengosongkan konteks.</p>
@@ -61,7 +63,7 @@ export default async function SettingsPage() {
         <h3>Sembang bebas</h3>
         <p>Tanya soalan umum, minta idea atau sambung dalam BM, English atau rojak. Cuba “Kenapa langit biru?” kemudian “Terangkan macam saya umur lima tahun”. AI boleh tersilap dan tiada carian web langsung.</p>
         <p>Pilihan ini turut menghidupkan mod perbualan. DeepSeek boleh menerima teks sebenar mesej bebas, termasuk nama atau maklumat yang anda taip, serta sehingga empat pasang soalan dan jawapan umum terakhir. Penapis cuba menyekat rahsia dan menyamarkan amaun. Jangan masukkan maklumat peribadi.</p>
-        <p>DuitFlow menyimpan ingatan sembang secara disulitkan sehingga 24 jam. Taip <code>/cancel</code> atau matikan sembang bebas untuk memadam ingatan ini. Salinan Telegram dan cache DeepSeek berada di luar kawalan DuitFlow. Mematikan sembang bebas sahaja mengekalkan mod perbualan.</p>
+        <p>DuitFlow menyimpan ingatan sembang secara disulitkan sehingga 24 jam. Taip <code>/cancel</code> atau matikan sembang bebas untuk memadam ingatan sembang sementara. Memori perancangan diurus berasingan melalui <code>/memori</code>. Jika ditetapkan, gaya bahasa turut dihantar kepada DeepSeek. Salinan Telegram dan cache DeepSeek berada di luar kawalan DuitFlow. Mematikan sembang bebas sahaja mengekalkan mod perbualan.</p>
         {ai.deepseekChatEnabled && <AiSettingsForm key="free" mode="free" enabled={ai.deepseekFreeChatEnabled} isDemo={ai.isDemo} />}
       </section>
     </div>
