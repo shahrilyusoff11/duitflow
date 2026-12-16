@@ -1,12 +1,12 @@
 import "server-only";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { Prisma, type PendingTelegramAction } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { requireUser, AccessError } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { dialogueLimits } from "@/lib/config/ai";
 import { getTelegramConfig } from "@/lib/config/telegram";
-import { monthRange, parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
+import { matchedMonthRanges, monthRange, parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { Decimal } from "@/lib/finance/money";
 import { idSchema, monthSchema, transactionSchema } from "@/lib/finance/validation";
 import { pendingClarificationSchema, pendingProposalSchema, type Proposal } from "./schemas";
@@ -169,6 +169,7 @@ export async function setTelegramFinanceTopic(userId: string, sender: string, co
   await getDatabase().$transaction(async (tx) => {
     const connection = await authorizeTelegram(tx, userId, sender);
     if (connection.id !== connectionId) throw new TelegramAccessError();
+    if (topic.query === null) return clearTemporaryContext(tx, userId, { connectionId, updateId }, now);
     const existing = await tx.telegramConnection.findFirst({
       where: { id: connectionId, userId, financeTopicExpiresAt: { gt: now } },
       select: { financeTopic: true },
@@ -176,11 +177,7 @@ export async function setTelegramFinanceTopic(userId: string, sender: string, co
     const previous = financeTopicSchema.safeParse(existing?.financeTopic);
     if (previous.success && previous.data.updateId >= updateId) return;
     const owner = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { deepseekAssistantEnabled: true } });
-    const lifetime = topic.query && owner.deepseekAssistantEnabled ? 86_400_000 : ttl;
-    if (topic.query === null) await tx.telegramConnection.updateMany({
-      where: { id: connectionId, userId, OR: [{ dialogueUpdateId: null }, { dialogueUpdateId: { lt: BigInt(updateId) } }, { dialogueExpiresAt: { lte: now } }] },
-      data: { dialogue: null, dialogueExpiresAt: new Date(now.getTime() + ttl), dialogueUpdateId: BigInt(updateId) },
-    });
+    const lifetime = owner.deepseekAssistantEnabled ? 86_400_000 : ttl;
     await tx.telegramConnection.update({
       where: { id: connectionId, userId },
       data: { financeTopic: topic, financeTopicExpiresAt: new Date(now.getTime() + lifetime) },
@@ -223,17 +220,16 @@ async function readMonthlyAnalysis(tx: Tx, userId: string, month: string, today:
     LIMIT 3`;
   const monthToDate = month === today.slice(0, 7);
   const previousMonth = shiftMonth(month, -1);
+  const matched = monthToDate ? matchedMonthRanges(today) : null;
   let previousExpense: Decimal | null = null;
+  let comparableExpense = expense;
   if (previousMonth >= "2000-01") {
-    const previous = monthRange(previousMonth);
-    const matchingEnd = new Date(previous.start);
-    matchingEnd.setUTCDate(matchingEnd.getUTCDate() + Number(today.slice(-2)));
-    const previousEnd = monthToDate && matchingEnd < previous.end ? matchingEnd : previous.end;
-    const result = await tx.transaction.aggregate({
-      where: { userId, type: "EXPENSE", occurredOn: { gte: previous.start, lt: previousEnd } },
+    const sumExpense = async (range: { start: Date; end: Date }) => (await tx.transaction.aggregate({
+      where: { userId, type: "EXPENSE", occurredOn: { gte: range.start, lt: range.end } },
       _sum: { amount: true },
-    });
-    previousExpense = result._sum.amount;
+    }))._sum.amount;
+    previousExpense = await sumExpense(matched?.previous ?? monthRange(previousMonth));
+    if (matched && matched.current.end < end) comparableExpense = await sumExpense(matched.current) ?? new Decimal(0);
   }
   return {
     monthToDate, hasRecords: totals.length > 0,
@@ -245,7 +241,8 @@ async function readMonthlyAnalysis(tx: Tx, userId: string, month: string, today:
     })),
     previousMonth,
     previousExpense: previousExpense?.toFixed(2) ?? null,
-    change: previousExpense === null ? null : expense.minus(previousExpense).toFixed(2),
+    comparisonDays: matched?.days,
+    change: previousExpense === null ? null : comparableExpense.minus(previousExpense).toFixed(2),
   };
 }
 
@@ -429,34 +426,73 @@ async function duplicateItems(tx: Tx, userId: string, items: Proposal["transacti
   return duplicates;
 }
 
-type AiProposalGuard = { connectionId: string; pendingId: string | null };
-export function replacePendingAction(userId: string, sender: string, kind: "PROPOSAL" | "CLARIFICATION", input: unknown, updateId?: number): Promise<PendingTelegramAction>;
-export function replacePendingAction(userId: string, sender: string, kind: "PROPOSAL" | "CLARIFICATION", input: unknown, updateId: number, clarificationId: string | undefined, aiGuard?: AiProposalGuard): Promise<PendingTelegramAction | null>;
-export async function replacePendingAction(userId: string, sender: string, kind: "PROPOSAL" | "CLARIFICATION", input: unknown, updateId?: number, clarificationId?: string, aiGuard?: AiProposalGuard) {
+type PendingTurn = { connectionId: string; updateId: number };
+type PendingGuard = { pendingId: string | null; revision?: boolean } | { clarificationId: string };
+
+// Each kind of temporary context can be newer than the last proposal. Clear
+// them with /cancel under the same link lock, preserving later replies.
+async function clearTemporaryContext(tx: Tx, userId: string, { connectionId, updateId }: PendingTurn, now: Date) {
+  const where = { id: connectionId, userId };
+  const state = await tx.telegramConnection.findUniqueOrThrow({
+    where, select: {
+      financeTopic: true, financeTopicExpiresAt: true, dialogueUpdateId: true, dialogueExpiresAt: true,
+      recordContextUpdateId: true, recordContextExpiresAt: true,
+    },
+  });
+  const topic = financeTopicSchema.safeParse(state.financeTopic);
+  const id = BigInt(updateId);
+  const expiresAt = new Date(now.getTime() + ttl);
+  const clearTopic = !topic.success || topic.data.updateId < updateId || !state.financeTopicExpiresAt || state.financeTopicExpiresAt <= now;
+  const clearDialogue = state.dialogueUpdateId === null || state.dialogueUpdateId < id || !state.dialogueExpiresAt || state.dialogueExpiresAt <= now;
+  const clearRecords = state.recordContextUpdateId === null || state.recordContextUpdateId < id ||
+    (state.recordContextExpiresAt && state.recordContextExpiresAt.getTime() <= expiresAt.getTime() - 7 * 86_400_000);
+  await tx.telegramConnection.update({ where, data: {
+    ...(clearTopic && { financeTopic: { updateId, query: null }, financeTopicExpiresAt: expiresAt }),
+    ...(clearDialogue && { dialogue: null, dialogueUpdateId: id, dialogueExpiresAt: expiresAt }),
+    ...(clearRecords && { recordContext: Prisma.DbNull, recordContextUpdateId: id, recordContextExpiresAt: expiresAt }),
+  } });
+}
+
+// Called under the live connection lock, in the same transaction as the
+// mutation. Equal IDs may retry delivery; after a week Telegram can reseed IDs.
+async function claimPendingTurn(tx: Tx, userId: string, turn: PendingTurn, now: Date) {
+  const updateId = BigInt(z.number().int().nonnegative().parse(turn.updateId));
+  const result = await tx.telegramConnection.updateMany({
+    where: { id: turn.connectionId, userId, OR: [
+      { pendingUpdateId: null }, { pendingUpdateId: { lte: updateId } },
+      { pendingUpdatedAt: { lte: new Date(now.getTime() - 7 * 86_400_000) } },
+    ] },
+    data: { pendingUpdateId: updateId, pendingUpdatedAt: now },
+  });
+  return result.count === 1;
+}
+
+export async function replacePendingAction(userId: string, sender: string, kind: "PROPOSAL" | "CLARIFICATION", input: unknown, turn: PendingTurn, guard?: PendingGuard) {
   const payload = kind === "PROPOSAL" ? pendingProposalSchema.parse(input) : pendingClarificationSchema.parse(input);
-  if (clarificationId) actionId.parse(clarificationId);
-  const id = updateId === undefined ? undefined : pendingIdForUpdate(sender, updateId);
+  const id = pendingIdForUpdate(sender, turn.updateId);
   return getDatabase().$transaction(async (tx) => {
     const connection = await authorizeTelegram(tx, userId, sender);
-    if (aiGuard && connection.id !== aiGuard.connectionId) throw new TelegramAccessError();
-    if (id) {
-      const existing = await tx.pendingTelegramAction.findFirst({ where: { id, userId, telegramUserId: sender } });
-      if (existing) return existing;
-    }
+    if (connection.id !== turn.connectionId) throw new TelegramAccessError();
+    const existing = await tx.pendingTelegramAction.findFirst({ where: { id, userId, telegramUserId: sender } });
+    if (existing) return existing;
     const now = new Date();
-    if (aiGuard && updateId !== undefined) {
-      // A slow interpretation must not replace a newer action or outlive /cancel.
+    let expiresAt = new Date(now.getTime() + ttl);
+    if (guard) {
       const active = await tx.pendingTelegramAction.findFirst({
-        where: { userId, telegramUserId: sender, consumedAt: null, expiresAt: { gt: now } }, select: { id: true },
+        where: { userId, telegramUserId: sender, consumedAt: null, expiresAt: { gt: now } },
+        select: { id: true, kind: true, expiresAt: true },
       });
-      if ((active?.id ?? null) !== aiGuard.pendingId) return null;
-      const state = await tx.telegramConnection.findUniqueOrThrow({
-        where: { id: connection.id, userId }, select: { financeTopic: true, financeTopicExpiresAt: true },
-      });
-      const topic = financeTopicSchema.safeParse(state.financeTopic);
-      if (state.financeTopicExpiresAt && state.financeTopicExpiresAt > now && topic.success &&
-          topic.data.query === null && topic.data.updateId > updateId) return null;
+      if ("clarificationId" in guard) {
+        if (active?.kind !== "CLARIFICATION" || active.id !== guard.clarificationId) return null;
+      } else {
+        if ((active?.id ?? null) !== guard.pendingId) return null;
+        if (guard.revision) {
+          if (active?.kind !== "PROPOSAL") return null;
+          expiresAt = active.expiresAt;
+        }
+      }
     }
+    if (!await claimPendingTurn(tx, userId, turn, now)) return null;
     if (kind === "PROPOSAL" && "transactions" in payload) {
       const draft = pendingProposalSchema.parse(payload);
       if ("transactions" in draft) {
@@ -465,20 +501,22 @@ export async function replacePendingAction(userId: string, sender: string, kind:
         if (duplicates.length) Object.assign(payload, { duplicates });
       }
     }
-    if (clarificationId && !await tx.pendingTelegramAction.findFirst({
-      where: { id: clarificationId, userId, telegramUserId: sender, kind: "CLARIFICATION", consumedAt: null, expiresAt: { gt: now } },
-      select: { id: true },
-    })) return null;
     await tx.pendingTelegramAction.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: now, payload: Prisma.JsonNull } });
-    return tx.pendingTelegramAction.create({ data: { ...(id ? { id } : {}), userId, telegramUserId: sender, kind, payload, expiresAt: new Date(now.getTime() + ttl) } });
+    return tx.pendingTelegramAction.create({ data: { id, userId, telegramUserId: sender, kind, payload, expiresAt } });
   });
 }
 
-export async function cancelPendingAction(userId: string, sender: string, id?: string) {
+export async function cancelPendingAction(userId: string, sender: string, turn: PendingTurn, id?: string) {
   if (id !== undefined) actionId.parse(id);
   return getDatabase().$transaction(async (tx) => {
-    await authorizeTelegram(tx, userId, sender);
-    return tx.pendingTelegramAction.updateMany({ where: { userId, telegramUserId: sender, consumedAt: null, ...(id ? { id, expiresAt: { gt: new Date() } } : {}) }, data: { consumedAt: new Date(), payload: Prisma.JsonNull } });
+    const connection = await authorizeTelegram(tx, userId, sender);
+    if (connection.id !== turn.connectionId) throw new TelegramAccessError();
+    const now = new Date();
+    const where = { userId, telegramUserId: sender, consumedAt: null, ...(id ? { id, expiresAt: { gt: now } } : {}) };
+    if (id && !await tx.pendingTelegramAction.findFirst({ where, select: { id: true } })) return { count: 0 };
+    if (!await claimPendingTurn(tx, userId, turn, now)) return { count: 0, stale: true };
+    if (!id) await clearTemporaryContext(tx, userId, turn, now);
+    return tx.pendingTelegramAction.updateMany({ where, data: { consumedAt: now, payload: Prisma.JsonNull } });
   });
 }
 
@@ -491,16 +529,24 @@ async function insertTelegramTransaction(tx: Tx, userId: string, proposed: z.out
   return { id: record.id, categoryName: record.category.name, amount: record.amount.toFixed(2), type: record.type, description: record.description, occurredOn: record.occurredOn.toISOString().slice(0, 10) };
 }
 
-export async function approvePendingAction(userId: string, sender: string, id: string, allowDuplicates = false) {
+// Keep the intake UUID stable for webhook replays. The short action code binds
+// a duplicate override to the exact (monotonically growing) warning set shown.
+export function duplicateApprovalCode(id: string, duplicates: number[]) {
+  return "d" + createHash("sha256").update(`${id}:${duplicates.join(",")}`).digest("hex").slice(0, 16);
+}
+
+export async function approvePendingAction(userId: string, sender: string, turn: PendingTurn, id: string, duplicateCode?: string) {
   actionId.parse(id);
   return getDatabase().$transaction(async (tx) => {
     const connection = await authorizeTelegram(tx, userId, sender);
+    if (connection.id !== turn.connectionId) throw new TelegramAccessError();
     const now = new Date();
     const where = { id, userId, telegramUserId: sender, kind: "PROPOSAL" as const, consumedAt: null, expiresAt: { gt: now } };
     const row = await tx.pendingTelegramAction.findFirst({ where });
     if (!row) return null;
     const payload = pendingProposalSchema.parse(row.payload);
-    if (allowDuplicates && (!("transactions" in payload) || !payload.duplicates?.length)) return null;
+    if (duplicateCode !== undefined && (!("transactions" in payload) || !payload.duplicates?.length)) return null;
+    if (!await claimPendingTurn(tx, userId, turn, now)) return null;
     if ("transactions" in payload) {
       const categories = await tx.category.findMany({
         where: { userId, id: { in: payload.transactions.map((item) => item.categoryId) } },
@@ -511,11 +557,15 @@ export async function approvePendingAction(userId: string, sender: string, id: s
       }
       const current = await duplicateItems(tx, userId, payload.transactions);
       const flagged = [...new Set([...(payload.duplicates ?? []), ...current])];
-      if (flagged.length && (!allowDuplicates || current.some((item) => !payload.duplicates?.includes(item)))) {
+      if (flagged.length > (payload.duplicates?.length ?? 0)) {
         const pending = await tx.pendingTelegramAction.update({
           where: { id, userId, telegramUserId: sender }, data: { payload: { ...payload, duplicates: flagged } },
         });
         return { kind: "DUPLICATE_REVIEW" as const, pending };
+      }
+      if (flagged.length && duplicateCode !== duplicateApprovalCode(id, flagged)) {
+        // A failed delivery can retry the old callback after the warning changed.
+        return { kind: "DUPLICATE_REVIEW" as const, pending: row };
       }
     }
     const claimed = await tx.pendingTelegramAction.updateMany({ where, data: { consumedAt: now, payload: Prisma.JsonNull } });

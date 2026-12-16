@@ -202,6 +202,8 @@ model TelegramConnection {
   recordContext         Json?
   recordContextExpiresAt DateTime? @db.Timestamptz(3)
   recordContextUpdateId BigInt?
+  pendingUpdateId       BigInt?
+  pendingUpdatedAt      DateTime? @db.Timestamptz(3)
   billReminderDays      Int?
   budgetReminderPercent Int?
   weeklyDigestDay      Int?

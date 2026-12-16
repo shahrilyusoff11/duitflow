@@ -1,4 +1,4 @@
-# Implementation status — 13 December 2026
+# Implementation status — 16 December 2026
 
 **Phases 1–5 are complete.** The approved Vercel Hobby release and public demo
 are live. Local/CI tests, automated hosted readiness and official Telegram
@@ -7,6 +7,29 @@ requested real OAuth, synthetic web CRUD, Telegram link/approval and replay
 smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
+
+## Review corrections — 16 December 2026, local checkout
+
+- [x] Reproduced and fixed all 13 review findings. Duplicate overrides now
+  match the displayed warning set. Actual bill payments reject future dates.
+  Stale web edits and deletes fail, and bill list positions stay separate
+  from payment amounts.
+- [x] Recognized personal finance questions require a local calculation or
+  clarification. Mocked free-chat responses and review greetings cannot
+  supply the affordability verdict in the reported cases.
+- [x] Pending Telegram changes check the current link and update order.
+  Covered cancellation retries, delayed messages, callbacks, a reset sequence,
+  invalid month follow-ups, the original draft expiry and saved-record edits.
+- [x] Checked sen and quantity parsing, matched-day comparisons after February,
+  daily recorded net and reminders and digests for overdue recurring schedules.
+- [x] Prisma validation, ESLint, typecheck, **488 unit/integration tests in
+  21 suites**, production build and **36 desktop/mobile Chromium tests** passed.
+  The browser suite ran the migrations on disposable PostgreSQL and exercised
+  two-tab edit conflicts and payment date limits. External services were mocked.
+- [ ] Before release, apply `20261213000002_telegram_planning_memory` then
+  `20261216000000_telegram_pending_order`. The latter adds nullable ordering
+  fields to `TelegramConnection`. No production migration, deployment, live
+  Telegram delivery or live inference was performed for this change.
 
 ## Telegram planning and transaction drafts — 13 December 2026, local checkout
 

@@ -195,6 +195,19 @@ describe("free chat with a second, explicit text-sharing permission", () => {
     expect((await link()).dialogue).toBeNull();
   });
 
+  it("requires a local affordability calculation even if free chat asserts a verdict", async () => {
+    await enable();
+    context.parse.mockResolvedValueOnce(answer("You have enough to cover all your bills."))
+      .mockResolvedValueOnce(answer("Absolutely, go ahead!"));
+    await deliver(message(1234, "Can I afford rent?"));
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("Berapa amaun"), undefined);
+    await deliver(message(1235, "Can I afford RM500?"));
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("kurang RM 500.00"), undefined);
+    expect(context.parse).toHaveBeenCalledTimes(2);
+    expect((await link()).dialogue).toBeNull();
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+  });
+
   it("retains finite PostgreSQL caps for free chat and basic commands after exhaustion", async () => {
     await enable();
     const id = (await link()).id;

@@ -44,7 +44,8 @@ export function reviseDraft(text: string, payload: unknown, categories: Telegram
   const correction = /^(?:(?:eh|oops|sorry|maaf)[, ]+)?(?:silap|salah|tersilap|sepatutnya|actually|maksud (?:aku|saya)|i meant|betulkan draf)(?:[, ]+(?:sepatutnya|jadi|actually))?[, ]+(.+)$/i.exec(body);
   const edit = /^edit(?: (?:draf|draft))?(?: (.*))?$/i.exec(body);
   const amountOnly = /^rm\s*[\d.,]+k?(?: sebenarnya)?$/i.test(body);
-  if (!remove && !correction && !amountOnly && (!edit || /^(?:transaksi|transaction|bill|bil|budget|bajet)\b|\b(?:kepada|jadi|to)\b/i.test(edit[1] ?? ""))) return null;
+  const savedTarget = /^(?:(?:amaun|amount|kategori|category|date|tarikh|nama|description|keterangan)\s+(?:of\s+)?)?(?:transaksi|transaction|catatan|bill|bil|budget|bajet)\b/i;
+  if (!remove && !correction && !amountOnly && (!edit || savedTarget.test(edit[1] ?? "") || /\b(?:kepada|jadi|to)\b/i.test(edit[1] ?? ""))) return null;
   const parsed = pendingProposalSchema.safeParse(payload);
   if (!parsed.success) return amountOnly && !payload ? null : { error: "Tiada draf aktif. Untuk ubah rekod disimpan, taip /report kemudian ‘Tukar transaksi 1 kepada RM25’." };
   const draft = parsed.data;

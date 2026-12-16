@@ -22,13 +22,13 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
       case "updateCategory": await updateCategory(user.id, id, fields(["name", "transactionType"])); break;
       case "deleteCategory": await deleteCategory(user.id, id); break;
       case "createTransaction": await createTransaction(user.id, fields(["amount", "type", "categoryId", "description", "occurredOn"])); break;
-      case "updateTransaction": await updateTransaction(user.id, id, fields(["amount", "type", "categoryId", "description", "occurredOn"])); break;
+      case "updateTransaction": await updateTransaction(user.id, id, form.get("version"), fields(["amount", "type", "categoryId", "description", "occurredOn"])); break;
       case "deleteTransaction": {
         const query = z.string().max(2400).parse(form.get("ledgerQuery") ?? "");
         const filters = readLedgerFilters(Object.fromEntries(new URLSearchParams(query)));
         // Rebuild the local destination from allowed filters only.
         redirectTo = query && filters.success ? ledgerHref(filters.data) : "/transactions";
-        await deleteTransaction(user.id, id);
+        await deleteTransaction(user.id, id, form.get("version"));
         break;
       }
       case "createBudget": await createBudget(user.id, fields(["categoryId", "period", "limitAmount", "warningAt"])); break;
@@ -59,6 +59,7 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
         DEMO_READ_ONLY: "Akaun demo hanya boleh dibaca.",
         NOT_FOUND: "Rekod tidak ditemui atau tidak tersedia.",
         BILL_CHANGED: "Bil ini sudah dikemas kini atau tidak tersedia. Muat semula sebelum mencuba lagi.",
+        TRANSACTION_CHANGED: "Transaksi ini sudah berubah. Muat semula dan semak rekod terkini dahulu.",
       };
       return { ok: false, message: messages[error.code] };
     }

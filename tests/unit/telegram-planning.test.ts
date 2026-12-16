@@ -26,6 +26,15 @@ describe("planning boundaries", () => {
     expect(planRequest("Aku nak kumpul RM1000 untuk OTP")).toMatchObject({ kind: "help" });
     expect(planRequest("Kalau beli RM20 atau RM30, cukup sampai gaji?")).toMatchObject({ kind: "help" });
   });
+  it("uses complete monetary units and asks about quantities instead of pricing them", () => {
+    expect(planRequest("Kalau beli 50 sen, cukup sampai gaji?")).toEqual({ kind: "purchase", amount: "0.50" });
+    expect(planRequest("Bila boleh kumpul 50 sen?")).toEqual({ kind: "goal", target: "0.50" });
+    expect(planRequest("Kalau beli 12 ringgit 50 sen, cukup sampai gaji?")).toEqual({ kind: "purchase", amount: "12.50" });
+    expect(planRequest("Aku nak kumpul 50 sen untuk bas")).toMatchObject({ change: { goal: { name: "bas", target: "0.50" } } });
+    for (const value of ["2 kasut", "RM-40", "−RM20", "RM30 atau RM40"]) {
+      expect(planRequest(`Kalau beli ${value}, cukup sampai gaji?`)).toMatchObject({ kind: "help" });
+    }
+  });
   it("rounds up partial saving months without rounding currency through floats", () => {
     expect(savingsProjection({ monthly: "0.10", saved: "0.10" }, "2026-12-31", "0.31")).toContain("3 bulan · sekitar 2027-03");
     expect(savingsProjection({ saved: "20.00" }, "2026-12-31", "10")).toContain("sudah dicapai");

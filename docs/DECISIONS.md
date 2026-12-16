@@ -1,5 +1,25 @@
 # Decisions
 
+## 2026-12-16 — Review fixes
+
+- Keep the message UUID stable for retries. Bind **Sahkan juga** to that UUID
+  and the warning list. A wider list needs a new tap. Draft revisions get
+  a new UUID but retain their original deadline.
+- Record the latest pending-action update ID and timestamp under the same
+  connection lock as the mutation. A cancellation sets the order even with
+  no pending action and clears older temporary context atomically. Allow a
+  lower ID after seven days of inactivity to accommodate Telegram reseeding.
+- Check the transaction's `updatedAt` under the ledger row lock on web edits
+  and deletion. Web and Telegram edits advance it by at least one millisecond.
+  Actual bill payments cannot move beyond today's Malaysian date.
+- Compare only calendar days present in both months for current-month
+  spending changes. Keep the full month-to-date net for forecasts. Historical
+  comparisons use whole months. Project reminder and weekly summary dates
+  from the same schedule rules as the dashboard.
+- Route recognized financial questions to local calculations or clarification.
+  Financial review greetings come from a fixed list. Require a monetary unit
+  for prices embedded in scenarios so item counts cannot be priced as MYR.
+
 ## 2026-12-13 — Planning memory, forecasts and Telegram corrections
 
 Store a small validated profile on the private Telegram connection. Each

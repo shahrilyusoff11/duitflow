@@ -1,5 +1,5 @@
 import { formatMyr } from "@/lib/finance/money";
-import { parseChatAmount, sensitiveInput } from "./text";
+import { explicitChatAmount, sensitiveInput } from "./text";
 import { planningSchema, type PlanningMemory } from "./schemas";
 
 export const memoryGuide = [
@@ -60,19 +60,15 @@ export function planRequest(message: string): PlanRequest | null {
     return name && name.length <= 80 && !sensitiveInput.test(name) ? { kind: "subscription", name } : invalid("Sebut nama bil. Contoh ‘Kalau berhenti langgan Netflix, berapa jimat setahun?’");
   }
   if (/\b(?:bila|berapa lama|how long|when)\b/i.test(text) && /\b(?:capai|kumpul|sasaran|simpanan|matlamat|reach|save|goal)\b/i.test(text)) {
-    const match = /(?:rm\s*)?\d[\d,.]*k?/ig;
-    if (/[-−]\s*(?:rm\s*)?\d/i.test(text)) return invalid("Sebut sasaran positif.");
-    const amounts = text.match(match);
-    if (!amounts) return { kind: "goal" };
-    const target = amounts.length === 1 && parseChatAmount(amounts[0]);
+    if (!/\d/.test(text)) return { kind: "goal" };
+    const target = explicitChatAmount(text);
     return target ? { kind: "goal", target } : invalid("Sebut satu sasaran sahaja, contohnya ‘Bila boleh kumpul RM5000?’");
   }
   if (/\b(?:sampai|hingga|sebelum|until|till|before) (?:hari |next |my )?(?:gaji|payday)\b/i.test(text)
     || (/\b(?:sehari|harian|per day|each day|daily)\b/i.test(text) && /\b(?:boleh belanja|belanja sehari|had belanja|daily spending|can i spend)\b/i.test(text))) {
     if (/\b(?:beli|buy|spend|belanja|kalau|if)\b/i.test(text) && /\d/.test(text)) {
-      const amounts = text.match(/(?:rm\s*)?\d[\d,.]*k?/ig);
-      const amount = !/[-−]\s*(?:rm\s*)?\d/i.test(text) && amounts?.length === 1 && parseChatAmount(amounts[0]);
-      return amount ? { kind: "purchase", amount } : invalid("Sebut satu harga belian sahaja.");
+      const amount = explicitChatAmount(text);
+      return amount ? { kind: "purchase", amount } : invalid("Sebut satu harga belian sahaja, contohnya RM30 atau 50 sen.");
     }
     if (/\b(?:beli|buy)\b/i.test(text)) return invalid("Berapa harga belian? Cuba ‘Kalau beli kasut RM300, cukup sampai gaji?’");
     return { kind: "daily" };
@@ -80,7 +76,7 @@ export function planRequest(message: string): PlanRequest | null {
   const phrase = text.replace(/^(?:ingat(?:kan)?|remember|simpan memori)[,:]?\s+/i, "").replace(/^(?:aku|saya) /i, "");
   const payday = /^(?:(?:tarikh |hari )?gaji(?: aku| saya)?(?: masuk)?(?: setiap| pada)?|(?:my )?payday(?: is)?(?: on)?)\s+(\d{1,2})(?: hari ?bulan|hb|th|st|nd|rd)?(?: setiap bulan| monthly)?$/i.exec(phrase);
   if (payday && !/^gaji(?: aku| saya)?(?: masuk)? \d+$/i.test(phrase)) return change("payday", { payday: Number(payday[1]) });
-  const goal = /^(?:(?:nak|mahu) (?:kumpul|simpan)|sasaran(?: simpanan)?|matlamat|(?:my )?goal(?: is)?|i want to save)\s+((?:rm\s*)?[\d,.]+k?)(?: (?:untuk|for) (.+))?$/i.exec(phrase);
+  const goal = /^(?:(?:nak|mahu) (?:kumpul|simpan)|sasaran(?: simpanan)?|matlamat|(?:my )?goal(?: is)?|i want to save)\s+((?:rm\s*)?\d.*?)(?: (?:untuk|for) (.+))?$/i.exec(phrase);
   if (goal) {
     const name = goal[2] ?? "simpanan";
     if (sensitiveInput.test(name) || /\d|[\r\n]/.test(name)) return invalid("Pilih nama sasaran ringkas tanpa maklumat sensitif.");

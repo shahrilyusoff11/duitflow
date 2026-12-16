@@ -29,8 +29,8 @@ export default async function TransactionPage({ params, searchParams }: { params
     <section className="account-card"><h2>{transaction.description}</h2><p>{formatMyr(transaction.amount)} · {displayDate(transaction.occurredOn)} · {transaction.categoryName}</p>
       <p>Sumber: {transaction.source === "WEB" ? "Web" : "Telegram"}</p>
       <p>Dicipta: <time dateTime={transaction.createdAt}>{new Intl.DateTimeFormat("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" }).format(new Date(transaction.createdAt))}</time></p>
-      <MutationForm operation="updateTransaction" id={transaction.id} label="Simpan transaksi"><TransactionFields categories={categories} value={transaction} /></MutationForm>
-      <MutationForm operation="deleteTransaction" id={transaction.id} label="Padam transaksi" destructive ledgerQuery={query} />
+      <MutationForm operation="updateTransaction" id={transaction.id} version={transaction.updatedAt} label="Simpan transaksi"><TransactionFields categories={categories} value={transaction} /></MutationForm>
+      <MutationForm operation="deleteTransaction" id={transaction.id} version={transaction.updatedAt} label="Padam transaksi" destructive ledgerQuery={query} />
     </section>
   </>;
 }

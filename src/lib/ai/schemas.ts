@@ -34,6 +34,7 @@ export type FinanceTopicQuery = z.infer<typeof financeTopicQuerySchema>;
 const historyOrder = z.enum(["LATEST", "LARGEST", "SMALLEST"]);
 export const historySchema = z.object({
   operation: z.literal("search_records"), from: dateSchema, to: dateSchema,
+  view: z.literal("NET").optional(),
   type: typeSchema.optional(), order: historyOrder, keyword: categoryName.optional(), categoryName: categoryName.optional(),
 }).strict().refine((query) => query.from <= query.to && !(query.keyword && query.categoryName));
 export type HistoryQuery = z.output<typeof historySchema>;

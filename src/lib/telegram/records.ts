@@ -1,10 +1,12 @@
 import "server-only";
 import { Prisma, type Transaction } from "@/generated/prisma/client";
 import { getDatabase } from "@/lib/db";
-import { getBillRestoration, lockLedgerRecord, restoreBillPayment } from "@/lib/finance/bill-payments";
+import { getBillRestoration, lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment } from "@/lib/finance/bill-payments";
+import { paymentDateSchema } from "@/lib/finance/validation";
 import { monthRange, parseDate } from "@/lib/finance/dates";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { historySchema, type HistoryQuery } from "@/lib/ai/schemas";
+import { renderRecordedNet } from "@/lib/ai/render";
 import { authorizeTelegram, TelegramAccessError } from "./access";
 import { notificationSettingsSchema, recordContextSchema, type FinanceMutation, type NotificationSettings, type RecordContext } from "./schemas";
 
@@ -71,6 +73,13 @@ export async function searchHistory(userId: string, sender: string, input: Histo
     const groups = await tx.transaction.groupBy({ by: ["type"], where, _sum: { amount: true }, _count: { _all: true } });
     const count = groups.reduce((sum, group) => sum + group._count._all, 0);
     const range = query.from === query.to ? query.from : `${query.from} hingga ${query.to}`;
+    if (query.view === "NET") {
+      const sum = (type: "INCOME" | "EXPENSE") => groups.find((row) => row.type === type)?._sum.amount ?? new Decimal(0);
+      const income = sum("INCOME"), expense = sum("EXPENSE");
+      return { text: renderRecordedNet(range, {
+        income: income.toFixed(2), expense: expense.toFixed(2), net: income.minus(expense).toFixed(2),
+      }), ids: [] };
+    }
     const filter = query.keyword ? ` · keterangan “${query.keyword}”` : query.categoryName ? ` · ${query.categoryName}` : "";
     const label = query.type === "INCOME" ? "Pendapatan" : query.type === "EXPENSE" ? "Belanja" : "Transaksi";
     const title = `${label} · ${range}${filter}`;
@@ -119,6 +128,9 @@ export async function proposeLedgerChange(userId: string, sender: string, id: st
     await authorizeTelegram(tx, userId, sender);
     const row = await tx.transaction.findFirst({ where: { id, userId }, include: { category: { select: { name: true } } } });
     if (!row) return { error: "Transaksi itu sudah tiada. Pilih rekod lain." };
+    if (row.billId && change.mode === "date" && !paymentDateSchema.safeParse(change.occurredOn).success) {
+      return { error: "Tarikh bayaran tidak boleh selepas hari ini." };
+    }
     if (change.mode === "category" && !await tx.category.findFirst({
       where: { userId, id: change.categoryId, transactionType: row.type, name: change.categoryName }, select: { id: true },
     })) return { error: "Kategori mesti sepadan dengan jenis transaksi. Taip /kategori untuk melihat pilihan." };
@@ -270,11 +282,12 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
   const where = { userId, id: record.id };
   if (!await lockCategory(tx, userId, record.categoryId, record.categoryName, record.type)) return stale;
   if (change.mode !== "undo") {
+    if (current.billId && change.mode === "date" && !paymentDateSchema.safeParse(change.occurredOn).success) return stale;
     if (change.mode === "category" && !await lockCategory(tx, userId, change.categoryId, change.categoryName, record.type)) return stale;
     const data = change.mode === "edit" ? { amount: new Decimal(change.amount) }
       : change.mode === "date" ? { occurredOn: parseDate(change.occurredOn) }
       : change.mode === "rename" ? { description: change.description } : { categoryId: change.categoryId };
-    const saved = await tx.transaction.update({ where, data, include: { category: { select: { name: true } } } });
+    const saved = await tx.transaction.update({ where, data: { ...data, updatedAt: nextLedgerTimestamp(current.updatedAt) }, include: { category: { select: { name: true } } } });
     return { kind: "TRANSACTION_EDITED" as const, ...serializeLedgerRecord(saved) };
   }
   if (current.billPaidVersion !== (payload.restore?.version ?? null)

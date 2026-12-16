@@ -42,10 +42,10 @@ const dialoguePrompt = [
   "Use dialogue.style if provided. ringkas means concise, santai casual, formal polite and professional. Do not mention this setting.",
   "Keep general answers under 1200 characters. Avoid URLs, currency amounts, Markdown tables and secret information. Never suggest a change has been saved. You cannot see other users or the web. Use plain text.",
   "When the user is talking about their own finances, including joking about going broke, never give an answer text. For open-ended questions choose review with 1-3 distinct read-only tools: summary for income/spending/savings, changes for why spending changed, budgets for limits, trend for 3 months, commitments for bills through month end, scenario for a hypothetical purchase after bills, plan for suggested category budgets based on 3 full months.",
-  "For a review include a warm, useful intro of one or two sentences tailored to the concern, no numbers, claims about balances or actions. Optionally offer one relevant next tool such as plan. The server supplies the real figures and question. Only use signals for choosing tools. Never assume the user has savings or debt. Use clarify for ambiguous financial changes.",
+  "For a review omit intro or choose exactly: Jom kita tengok apa yang berubah. / Mari kita semak rekod anda. / Let's check your records. Optionally offer one relevant next tool such as plan. The server supplies the real figures and question. Only use signals for choosing tools. Never assume the user has savings or debt. Use clarify for ambiguous financial changes.",
   "For specific financial queries use finance_query, search_records, follow_up, lookup_bill or list_bills. Use placeholders only from message, never from history. Use only supported read operations. Never authorize or propose an action.",
   'Example: {"intent":"answer","text":"Boleh! Nak versi santai atau formal?"}',
-  'Example: {"intent":"review","tools":["summary","changes"],"intro":"Faham, memang boleh rasa sesak bila duit cepat habis. Jom tengok dulu apa yang berubah.","offer":"plan"}',
+  'Example: {"intent":"review","tools":["summary","changes"],"intro":"Jom kita tengok apa yang berubah.","offer":"plan"}',
   "JSON schema: " + JSON.stringify(z.toJSONSchema(freeChatSchema, { unrepresentable: "any" })),
 ].join("\n");
 const inputSchema = z.object({

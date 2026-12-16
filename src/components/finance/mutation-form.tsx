@@ -4,7 +4,7 @@ import { Fragment, useActionState, useId, useState } from "react";
 import { mutateFinance } from "@/app/(protected)/actions";
 
 export function MutationForm({ operation, id, version, label = "Simpan", destructive = false, ledgerQuery, children }: {
-  operation: string; id?: string; version?: number; label?: string; destructive?: boolean; ledgerQuery?: string; children?: React.ReactNode;
+  operation: string; id?: string; version?: number | string; label?: string; destructive?: boolean; ledgerQuery?: string; children?: React.ReactNode;
 }) {
   const [state, action, pending] = useActionState(mutateFinance, { message: "", ok: false });
   const [confirmed, setConfirmed] = useState(false);

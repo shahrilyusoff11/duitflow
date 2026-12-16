@@ -86,6 +86,9 @@ Untuk pilih kategori dan amaun sendiri, cuba salah satu baris ini.
 
 Gunakan "Bil yang tadi sudah dibayar" hanya selepas anda bayar sendiri.
 Bot boleh merekod bayaran dan mengemas kini jadual selepas anda sahkan.
+Selepas /bills, "Dah bayar bil 2" merujuk kepada bil kedua dalam senarai.
+Jika amaun sebenar berbeza, nyatakan contohnya "Dah bayar bil 2 RM85".
+Tarikh bayaran tidak boleh selepas hari ini.
 
    /kategori
    Tambah kategori belanja Sukan
@@ -207,7 +210,8 @@ Untuk buang kedua-duanya, sahkan "Padam semua memori" kemudian /cancel.
 
 Hantar "Makan RM20". Sebelum menyimpan, tekan Edit atau terus balas
 "Eh silap, RM25 sebenarnya". Semak draf baharu dan tekan Sahkan.
-Butang lama tidak boleh digunakan selepas draf berubah.
+Butang lama tidak boleh digunakan selepas draf berubah. Tempoh 10 minit
+dikira daripada draf asal.
 
 Untuk draf dengan beberapa transaksi, pilih nombor item.
 
@@ -219,6 +223,7 @@ Untuk draf dengan beberapa transaksi, pilih nombor item.
 
 Jika jenis, tarikh, amaun dan keterangan sepadan dengan transaksi lain,
 bot menunjukkan amaran. Tekan Sahkan juga hanya jika kedua-duanya sah.
+Jika senarai amaran berubah, semak dan sahkan pratonton baharu.
 Untuk membatalkan draf, tekan Batal. Untuk memadam transaksi terakhir
 yang telah disimpan, taip /undo dan semak rekod dahulu.
 

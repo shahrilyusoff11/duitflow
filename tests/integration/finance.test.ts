@@ -12,6 +12,7 @@ vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
 vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));
 
 import * as finance from "../../src/lib/finance/dal";
+import { todayInMalaysia } from "../../src/lib/finance/dates";
 import { mutateFinance } from "../../src/app/(protected)/actions";
 
 const environment = {
@@ -82,6 +83,19 @@ describe("finance CRUD through real sessions and Prisma", () => {
     expect((await finance.listTransactions(alice)).total).toBe(2);
   });
 
+  it("rejects future actual payments and rescheduling a tracked expense into the future", async () => {
+    const today = todayInMalaysia();
+    const { id } = await finance.createBill(alice, bill(expense, today, "500"));
+    const payment = { amount: "500", description: "Payment", occurredOn: "2100-12-31" };
+    await expect(finance.recordBillPayment(alice, id, "0", payment)).rejects.toThrow(/Tarikh bayaran/);
+    expect(await finance.getBill(alice, id)).toMatchObject({ version: 0, nextDueOn: today });
+    expect(await db.prisma.transaction.count()).toBe(0);
+    await finance.recordBillPayment(alice, id, "0", { ...payment, occurredOn: today });
+    const [row] = (await finance.listTransactions(alice)).rows;
+    await expect(finance.updateTransaction(alice, row.id, row.updatedAt, transaction(expense, "500", payment.occurredOn))).rejects.toThrow(/Tarikh bayaran/);
+    expect(await finance.getTransaction(alice, row.id)).toMatchObject({ occurredOn: today, isBillPayment: true });
+  });
+
   it("scopes bill access and enforces the expense category and read-only boundary", async () => {
     const { id } = await finance.createBill(alice, bill(expense, "2026-11-18"));
     for (const categoryId of [income, foreignCategory]) {
@@ -106,20 +120,29 @@ describe("finance CRUD through real sessions and Prisma", () => {
     expect(await finance.listCategories(alice)).toContainEqual({ id: category.id, name: "Renamed", transactionType: "EXPENSE" });
     const row = await finance.createTransaction(alice, transaction(category.id, "12 ringgit 50 sen"));
     expect(row).toMatchObject({ amount: "12.50", source: "WEB", occurredOn: "2026-11-01" });
-    await finance.updateTransaction(alice, row.id, { ...transaction(category.id, "RM0.30", "2026-10-31"), description: "Changed" });
+    await finance.updateTransaction(alice, row.id, row.updatedAt, { ...transaction(category.id, "RM0.30", "2026-10-31"), description: "Changed" });
     expect(await finance.getTransaction(alice, row.id)).toMatchObject({ amount: "0.30", description: "Changed", occurredOn: "2026-10-31" });
     await expect(finance.deleteCategory(alice, category.id)).rejects.toMatchObject({ code: "P2003" });
     await expect(finance.updateCategory(alice, category.id, { name: "Renamed", transactionType: "INCOME" })).rejects.toMatchObject({ code: "P2003" });
-    await finance.deleteTransaction(alice, row.id);
+    await finance.deleteTransaction(alice, row.id, (await finance.getTransaction(alice, row.id)).updatedAt);
     await expect(finance.getTransaction(alice, row.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await finance.deleteCategory(alice, category.id);
+  });
+
+  it("refuses edits and deletion from a stale transaction form", async () => {
+    const row = await finance.createTransaction(alice, transaction(expense, "12"));
+    await finance.updateTransaction(alice, row.id, row.updatedAt, transaction(expense, "42"));
+    const stale = { ...transaction(expense, "12"), description: "Description only" };
+    await expect(finance.updateTransaction(alice, row.id, row.updatedAt, stale)).rejects.toMatchObject({ code: "TRANSACTION_CHANGED" });
+    await expect(finance.deleteTransaction(alice, row.id, row.updatedAt)).rejects.toMatchObject({ code: "TRANSACTION_CHANGED" });
+    expect(await finance.getTransaction(alice, row.id)).toMatchObject({ amount: "42.00", description: row.description });
   });
 
   it("rejects category/type mismatches and cross-user category references for create and edit", async () => {
     const row = await finance.createTransaction(alice, transaction(expense));
     for (const category of [income, foreignCategory]) {
       await expect(finance.createTransaction(alice, transaction(category))).rejects.toMatchObject({ code: "CATEGORY_MISMATCH" });
-      await expect(finance.updateTransaction(alice, row.id, transaction(category))).rejects.toMatchObject({ code: "CATEGORY_MISMATCH" });
+      await expect(finance.updateTransaction(alice, row.id, row.updatedAt, transaction(category))).rejects.toMatchObject({ code: "CATEGORY_MISMATCH" });
       await expect(finance.createBudget(alice, { categoryId: category, period: "2026-11", limitAmount: "100", warningAt: 80 })).rejects.toMatchObject({ code: "CATEGORY_MISMATCH" });
     }
     expect((await finance.getTransaction(alice, row.id)).categoryId).toBe(expense);
@@ -136,15 +159,15 @@ describe("finance CRUD through real sessions and Prisma", () => {
     expect(await finance.listBudgets(alice, "2026-11")).toEqual([]);
     expect((await finance.getDashboard(alice, "2026-11")).expense).toBe("0.00");
     await expect(finance.getTransaction(alice, row.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(finance.updateTransaction(alice, row.id, transaction(expense))).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(finance.deleteTransaction(alice, row.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(finance.updateTransaction(alice, row.id, row.updatedAt, transaction(expense))).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(finance.deleteTransaction(alice, row.id, row.updatedAt)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(finance.updateCategory(alice, foreignCategory, { name: "Stolen", transactionType: "EXPENSE" })).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(finance.deleteCategory(alice, foreignCategory)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(finance.updateBudget(alice, budget.id, { categoryId: expense, period: "2026-11", limitAmount: "1", warningAt: 80 })).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(finance.deleteBudget(alice, budget.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     const entries = [
       () => finance.listCategories(bob), () => finance.createCategory(bob, {}), () => finance.updateCategory(bob, foreignCategory, {}), () => finance.deleteCategory(bob, foreignCategory),
-      () => finance.listTransactions(bob), () => finance.getTransaction(bob, row.id), () => finance.createTransaction(bob, {}), () => finance.updateTransaction(bob, row.id, {}), () => finance.deleteTransaction(bob, row.id),
+      () => finance.listTransactions(bob), () => finance.getTransaction(bob, row.id), () => finance.createTransaction(bob, {}), () => finance.updateTransaction(bob, row.id, row.updatedAt, {}), () => finance.deleteTransaction(bob, row.id, row.updatedAt),
       () => finance.listBudgets(bob, "2026-11"), () => finance.createBudget(bob, {}), () => finance.updateBudget(bob, budget.id, {}), () => finance.deleteBudget(bob, budget.id), () => finance.getDashboard(bob, "2026-11"),
     ];
     for (const entry of entries) await expect(entry()).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -232,7 +255,7 @@ describe("finance CRUD through real sessions and Prisma", () => {
     await finance.updateBudget(alice, budget.id, { ...input, limitAmount: "50", warningAt: 60 });
     expect((await finance.listBudgets(alice, "2026-11"))[0]).toMatchObject({ remaining: "-30.00", status: "EXCEEDED", percent: "160.0" });
     await expect(finance.deleteCategory(alice, expense)).rejects.toMatchObject({ code: "P2003" });
-    await finance.deleteTransaction(alice, expenseRow.id);
+    await finance.deleteTransaction(alice, expenseRow.id, expenseRow.updatedAt);
     expect((await finance.listBudgets(alice, "2026-11"))[0]).toMatchObject({ spent: "0.00", remaining: "50.00", status: "OK" });
     await finance.deleteBudget(alice, budget.id);
     expect(await finance.listBudgets(alice, "2026-11")).toEqual([]);

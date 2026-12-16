@@ -1,8 +1,12 @@
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import type { getTelegramReport, queryTelegramFinance } from "@/lib/telegram/dal";
 
+export function renderRecordedNet(period: string, report: { income: string; expense: string; net: string }) {
+  return `${period}\nPendapatan: ${formatMyr(report.income)}\nBelanja: ${formatMyr(report.expense)}\nBersih direkod (pendapatan − belanja): ${formatMyr(report.net)}`;
+}
+
 export function renderMonthlyReport(report: Awaited<ReturnType<typeof getTelegramReport>>, month: string, view: "BALANCE" | "EXPENSE" | "FULL") {
-  const base = `${month}\nPendapatan: ${formatMyr(report.income)}\nBelanja: ${formatMyr(report.expense)}\nBersih direkod (pendapatan − belanja): ${formatMyr(report.net)}`;
+  const base = renderRecordedNet(month, report);
   if (view === "BALANCE") return base;
   const breakdown = report.breakdown.map((row) => `${row.categoryName}: ${formatMyr(row.amount)}`).join("\n") || "Tiada belanja.";
   if (view === "EXPENSE") {
@@ -26,7 +30,7 @@ function renderAnalysis(result: Extract<FinanceAnswer, { kind: "ANALYSIS" }>) {
   ];
   if (result.change !== null && result.previousExpense !== null) {
     const change = new Decimal(result.change);
-    const baseline = `${result.monthToDate ? "tempoh sepadan pada " : "bulan "}${result.previousMonth} (${formatMyr(result.previousExpense)})`;
+    const baseline = `${result.monthToDate ? `tempoh sepadan (hari 1–${result.comparisonDays}) pada ` : "bulan "}${result.previousMonth} (${formatMyr(result.previousExpense)})`;
     lines.push(change.isZero() ? `Belanja sama dengan ${baseline}.`
       : `Belanja ${change.isNegative() ? "turun" : "naik"} ${formatMyr(change.abs().toFixed(2))} berbanding ${baseline}.`);
   }
@@ -60,7 +64,7 @@ export function renderFinanceAnswer(result: FinanceAnswer) {
     case "PURCHASE": return renderPurchaseCheck(result);
     case "PURCHASE_DETAILS": return "Sebut amaun dan satu kategori bajet supaya saya boleh kira kesannya. Contoh ‘Boleh spend RM100 untuk makan?’";
     case "UNKNOWN_CATEGORY": return "Kategori tidak jelas. Hantar semula soalan dengan nama kategori tepat daripada senarai web anda, atau gunakan /report atau /budget.";
-    case "NET": return `${result.month}\nPendapatan: ${formatMyr(result.income)}\nBelanja: ${formatMyr(result.expense)}\nBersih direkod (pendapatan − belanja): ${formatMyr(result.net)}`;
+    case "NET": return renderRecordedNet(result.month, result);
     case "SPEND": return `${result.month} · ${result.categoryName}: ${formatMyr(result.amount)}`;
     case "TOTAL": return `Jumlah ${result.type === "EXPENSE" ? "belanja" : "pendapatan"} yang direkod untuk ${result.month} ialah ${formatMyr(result.amount)}.`;
     case "REPORT": return renderMonthlyReport(result.report, result.month, result.view);

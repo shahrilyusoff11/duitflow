@@ -3,7 +3,7 @@ import { answerSchema, reviewIntro } from "./dialogue";
 import { Decimal } from "@/lib/finance/money";
 import type { FinanceAnswer } from "./render";
 import { aiChatSchema, MAX_AI_OUTPUT_BYTES, reviewTool } from "./schemas";
-import { findChatAmounts, parseChatAmount } from "@/lib/telegram/text";
+import { explicitChatAmount, findChatAmounts, parseChatAmount } from "@/lib/telegram/text";
 
 export type Analysis = Extract<FinanceAnswer, { kind: "ANALYSIS" }>;
 export type Tool = z.infer<typeof reviewTool>;
@@ -83,7 +83,7 @@ export function parseReview(raw: string, text: string, freeChat = false): Review
   const extra = freeChat ? conversationalReview.parse(result.data) : undefined;
   const intro = reviewIntro.safeParse(extra?.intro);
   return { tools, question: safeQuestion(question), ...(intro.success ? { intro: intro.data } : {}),
-    ...(extra?.offer && !tools.includes(extra.offer) ? { offer: extra.offer } : {}), amount: tools.includes("scenario") ? scenarioAmount(text) : undefined };
+    ...(extra?.offer && !tools.includes(extra.offer) ? { offer: extra.offer } : {}), amount: tools.includes("scenario") ? explicitChatAmount(text) : undefined };
 }
 
 // Also available when the provider is offline or the quota is spent.
@@ -92,9 +92,12 @@ export function localReview(text: string): Review | null {
   if (/\b(?:bajet|budget)\b/i.test(text) && /\b(?:susun|cadang(?:an|kan)?|rancang|suggest|build|plan|based on|purata)\b/i.test(text)
     && /\b(?:tiga|three|3) (?:bulan|months)\b/i.test(text)) return { tools: ["plan"] };
   if (/\b(?:bulan (?:depan|lepas)|next month|last month|semalam|yesterday|weeks?|minggu|tahun|years?|\d{4}-\d{2})\b/i.test(text)) return null;
+  if (/\b(?:(?:can|could) i (?:afford|cover)|do i have enough (?:for|to (?:buy|pay))|mampu tak|(?:aku|saya) mampu|cukup tak (?:duit|wang))\b/i.test(text)) {
+    return { tools: ["scenario"], amount: explicitChatAmount(text) };
+  }
   if (/\b(?:hujung bulan|akhir bulan|month[ -]?end|end of (?:the |this )?month|lepas bil|after bills)\b/i.test(text)) {
     if (/\b(?:afford|mampu|kalau|jika|if|cukup|enough|boleh|can i|could i)\b/i.test(text) && findChatAmounts(text).length)
-      return { tools: ["scenario"], amount: scenarioAmount(text) };
+      return { tools: ["scenario"], amount: explicitChatAmount(text) };
     if (/\b(?:baki|tinggal|left|remaining|cukup|enough)\b/i.test(text)) return { tools: ["commitments"] };
   }
   if (/\b(?:miskin|pokai|broke|duit (?:selalu |cepat )?habis|duit tak cukup)\b/i.test(text) && /\b(?:aku|saya|i|i'm|my|rasa|bulan ni|bulan ini)\b/i.test(text))

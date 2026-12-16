@@ -37,6 +37,12 @@ export async function lockLedgerRecord(tx: Tx, userId: string, id: string) {
   return rows.length ? tx.transaction.findFirst({ where: { userId, id } }) : null;
 }
 
+// updatedAt is also the web form's revision. Even two edits in the same
+// millisecond must produce distinct revisions while the row is locked.
+export function nextLedgerTimestamp(previous: Date) {
+  return new Date(Math.max(Date.now(), previous.getTime() + 1));
+}
+
 export async function getBillRestoration(tx: Tx, userId: string, record: Receipt) {
   if (!record.paymentTrackingKnown) return { kind: "LEGACY" as const };
   if (!record.billId || !record.billDueOn || record.billPaidVersion === null) return { kind: "ORDINARY" as const };

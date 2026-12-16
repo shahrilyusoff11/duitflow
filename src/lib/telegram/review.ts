@@ -108,7 +108,7 @@ export async function buildReview(userId: string, sender: string, request: Revie
       case "scenario": {
         if (tool === "commitments" && request.tools.includes("scenario")) break;
         if (tool === "scenario" && !request.amount) {
-          blocks.push("Berapa harga belian itu? Cuba ‘Kalau RM150 pula?’");
+          blocks.push("Berapa amaun yang hendak disemak? Cuba ‘Kalau RM150 pula?’");
           break;
         }
         snapshot ??= await monthlyAnalysis(userId, sender, now);

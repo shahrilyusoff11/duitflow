@@ -26,6 +26,7 @@ import * as updateState from "../../src/lib/telegram/state";
 import { parseDate, shiftMonth, todayInMalaysia } from "../../src/lib/finance/dates";
 import { listBills, recordBillPayment } from "../../src/lib/finance/dal";
 import { runTelegramNotifications } from "../../src/lib/telegram/notifications";
+import { buildReview } from "../../src/lib/telegram/review";
 
 const environment = {
   BETTER_AUTH_URL: "http://localhost:3000", BETTER_AUTH_SECRET: "synthetic-telegram-secret-at-least-32-characters",
@@ -42,6 +43,11 @@ async function signIn(userId: string) {
   context.requestHeaders = new Headers({ cookie: fixtureSessionCookie(session.token, environment.BETTER_AUTH_SECRET) });
 }
 const proposal = (categoryId: string, amount = "12.50") => ({ transactions: [{ categoryId, amount, occurredOn: "2026-11-01", type: "EXPENSE", description: "Synthetic meal" }] });
+async function directTurns(userId = alice) {
+  const { id: connectionId } = await db.prisma.telegramConnection.findUniqueOrThrow({ where: { userId } });
+  let updateId = 0;
+  return () => ({ connectionId, updateId: ++updateId });
+}
 async function connect() {
   const issued = await telegram.createLinkToken(alice);
   const challenge = await telegram.redeemLinkToken(issued.token, sender);
@@ -84,6 +90,12 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     return vi.mocked(sendMessage).mock.calls.at(-1)![1];
   };
   const pending = async () => (await telegram.getPendingAction(alice, sender))!;
+  const duplicateButton = () => {
+    const button = vi.mocked(sendMessage).mock.lastCall![2]!.inline_keyboard[0][0];
+    expect(button.text).toBe("Sahkan juga");
+    expect(Buffer.byteLength(button.callback_data)).toBeLessThanOrEqual(64);
+    return button.callback_data.split(":")[0];
+  };
   const press = async (id: string, code = "a", identity = sender) => {
     expect((await deliver(callbackUpdate(++sequence, id, Number(identity), code))).status).toBe(200);
   };
@@ -134,11 +146,15 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     await connect();
     await send("Tadi aku makan RM20");
     const id = (await pending()).id;
+    const deadline = new Date(Date.now() + 60_000);
+    await db.prisma.pendingTelegramAction.update({ where: { id }, data: { expiresAt: deadline } });
     await press(id, "e");
     expect(vi.mocked(sendMessage).mock.calls.at(-1)![1]).toContain("Edit tarikh");
     expect(await send("Eh silap, RM25 sebenarnya.")).toContain("RM 25.00");
     const next = (await pending()).id;
     expect(next).not.toEqual(id);
+    expect((await pending()).expiresAt).toEqual(deadline);
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Luput dalam 1 minit");
     await press(id);
     expect(await db.prisma.transaction.count()).toBe(0);
     await press(next);
@@ -175,16 +191,39 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     await press(id);
     const warning = vi.mocked(sendMessage).mock.calls.at(-1)!;
     expect(warning[1]).toContain("mungkin berganda");
-    expect(warning[2]?.inline_keyboard[0][0].callback_data).toBe("d:" + id);
+    const code = duplicateButton();
     await press(id);
+    await press(id, "d");
     expect(await db.prisma.transaction.count()).toBe(1);
-    await press(id, "d");
-    await press(id, "d");
+    await press(id, code);
+    await press(id, code);
     expect(await db.prisma.transaction.count()).toBe(2);
     expect(await send("Makan RM12")).toContain("mungkin berganda");
     expect(await send("Edit RM15")).not.toContain("mungkin berganda");
-    await press((await pending()).id, "d");
+    await press((await pending()).id, code);
     expect(await db.prisma.transaction.count()).toBe(2);
+  });
+
+  it("replays a failed expanded duplicate warning without accepting the previous button", async () => {
+    await connect();
+    const record = { userId: alice, categoryId: food, occurredOn: parseDate(todayInMalaysia()), type: "EXPENSE" as const };
+    await db.prisma.transaction.create({ data: { ...record, description: "Makan", amount: "12" } });
+    expect(await send("Makan RM12 dan kopi RM5")).toContain("Item 1 mungkin berganda");
+    const id = (await pending()).id;
+    const original = duplicateButton();
+    await db.prisma.transaction.create({ data: { ...record, description: "Kopi", amount: "5" } });
+    const tap = callbackUpdate(++sequence, id, Number(sender), original);
+    vi.mocked(sendMessage).mockRejectedValueOnce(new TelegramTransportError(true));
+    expect((await deliver(tap)).status).toBe(503);
+    expect((await deliver(tap)).status).toBe(200);
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Item 1, 2 mungkin berganda");
+    const revised = duplicateButton();
+    expect(revised).not.toBe(original);
+    await press(id, original);
+    expect(await db.prisma.transaction.count()).toBe(2);
+    await press(id, revised);
+    await press(id, revised);
+    expect(await db.prisma.transaction.count()).toBe(4);
   });
 
   it("detects duplicate entries in the same batch but ignores an identical foreign transaction", async () => {
@@ -192,8 +231,34 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     await db.prisma.transaction.create({ data: { categoryId: foreignCategory, amount: "12", description: "Makan", occurredOn: parseDate(todayInMalaysia()), type: "EXPENSE", userId: bob } });
     expect(await send("Makan RM12")).not.toContain("mungkin berganda");
     expect(await send("Makan RM12 dan makan RM12")).toContain("Item 2 mungkin berganda");
-    await press((await pending()).id, "d");
+    await press((await pending()).id, duplicateButton());
     expect(await db.prisma.transaction.count({ where: { userId: alice } })).toBe(2);
+  });
+
+  it("corrects invalid month follow-ups without retries or losing the review topic", async () => {
+    await connect();
+    await send("Susun bajet ikut tiga bulan lepas");
+    expect(await send("2026-13")).toContain("Bulan tidak sah");
+    expect(await send("1999-11")).toContain("Bulan tidak sah");
+    expect(await send("2026-11")).toContain("2026-11");
+    expect(await db.prisma.telegramUpdate.count({ where: { status: "FAILED" } })).toBe(0);
+  });
+
+  it("treats a bill number as a reference, keeping an explicit payment amount separate", async () => {
+    await connect();
+    const today = parseDate(todayInMalaysia());
+    for (const [name, amount] of [["Synthetic A", "40"], ["Synthetic B", "90"]]) {
+      await db.prisma.recurringBill.create({ data: { userId: alice, categoryId: food, name, amount, cadence: "MONTHLY", nextDueOn: today, dayOfMonth: today.getUTCDate() } });
+    }
+    expect(await send("/bills")).toContain("2. Synthetic B");
+    expect(await send("Dah bayar bil 2")).toContain("Bayaran RM 90.00");
+    expect(await send("Dah bayar bil 2 RM85")).toContain("Bayaran RM 85.00");
+    await send("/cancel");
+    expect(await send("Dah bayar bil 2")).toContain("Bil mana");
+    expect(await send("2")).toContain("Bayaran RM 90.00");
+    await press((await pending()).id);
+    expect(await send("Ubah tarikh transaksi 1 ke 2100-12-31")).toContain("Tarikh bayaran");
+    expect((await db.prisma.transaction.findFirstOrThrow()).amount.toFixed(2)).toBe("90.00");
   });
 
   it("uses only the linked owner's pay cycle and scheduled occurrences without posting a purchase", async () => {
@@ -243,6 +308,52 @@ describe("complete secret-authenticated webhook to Prisma flow", () => {
     expect(await db.prisma.telegramUpdate.findMany({ where: { status: "DONE" } })).toHaveLength(6);
   });
 
+  it("orders cancellations, proposals and callbacks even when delivery fails or messages arrive late", async () => {
+    await connect();
+    await deliver(messageUpdate(1, "Makan RM12"));
+    const cancel = messageUpdate(2, "/cancel");
+    vi.mocked(sendMessage).mockRejectedValueOnce(new TelegramTransportError(true));
+    expect((await deliver(cancel)).status).toBe(503);
+    await deliver(messageUpdate(3, "Makan RM20"));
+    const newer = await telegram.getPendingAction(alice, sender);
+    expect(newer).toBeTruthy();
+    expect((await deliver(cancel)).status).toBe(200);
+    expect((await telegram.getPendingAction(alice, sender))?.id).toBe(newer!.id);
+    await deliver(messageUpdate(5, "/cancel"));
+    await deliver(messageUpdate(4, "Makan RM30"));
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+    await deliver(messageUpdate(8, "Makan RM40"));
+    const latest = await telegram.getPendingAction(alice, sender);
+    await deliver(messageUpdate(6, "Makan RM50"));
+    await deliver(callbackUpdate(7, latest!.id));
+    expect((await telegram.getPendingAction(alice, sender))?.id).toBe(latest!.id);
+    expect(await db.prisma.transaction.count()).toBe(0);
+    await deliver(callbackUpdate(10, latest!.id));
+    await deliver(messageUpdate(9, "Makan RM60"));
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+    expect((await db.prisma.transaction.findFirstOrThrow()).amount.toFixed(2)).toBe("40.00");
+  });
+
+  it("accepts a reseeded Telegram sequence after a week of inactivity", async () => {
+    await connect();
+    await deliver(messageUpdate(500, "/cancel"));
+    await db.prisma.telegramConnection.update({ where: { userId: alice }, data: { pendingUpdatedAt: new Date(Date.now() - 8 * 86_400_000) } });
+    await deliver(messageUpdate(10, "Makan RM12"));
+    expect((await telegram.getPendingAction(alice, sender))?.kind).toBe("PROPOSAL");
+  });
+
+  it("clears only the temporary contexts that predate a delayed cancellation", async () => {
+    await connect();
+    await deliver(messageUpdate(35, "Makan RM12"));
+    await deliver(messageUpdate(40, "Berapa baki hari ini?"));
+    await deliver(messageUpdate(38, "/cancel"));
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+    const link = await db.prisma.telegramConnection.findUniqueOrThrow({ where: { userId: alice } });
+    expect(link.financeTopic).toMatchObject({ updateId: 40, query: { view: "NET" } });
+    expect(link.recordContextUpdateId).toBe(BigInt(40));
+    expect(link.dialogueUpdateId).toBe(BigInt(38));
+  });
+
   it("retries a network timeout without losing the intake and keeps a committed approval idempotent", async () => {
     await connect();
     vi.mocked(sendMessage).mockRejectedValueOnce(new TelegramTransportError(true));
@@ -289,8 +400,9 @@ describe("complete secret-authenticated webhook to Prisma flow", () => {
 
   it("queries only stored owner records and cancels an existing clarification on a command", async () => {
     await connect();
-    const pending = await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food));
-    await telegram.approvePendingAction(alice, sender, pending.id);
+    const turn = await directTurns();
+    const pending = await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food), turn());
+    await telegram.approvePendingAction(alice, sender, turn(), pending!.id);
     await deliver(messageUpdate(400, "Makan"));
     expect((await telegram.getPendingAction(alice, sender))?.kind).toBe("CLARIFICATION");
     await deliver(messageUpdate(401, "/balance 2026-11"));
@@ -368,9 +480,9 @@ describe("complete secret-authenticated webhook to Prisma flow", () => {
   it("clarifies, lists, creates and records payment for a bill with separate approvals", async () => {
     await connect();
     await db.prisma.recurringBill.create({ data: { userId: bob, categoryId: foreignCategory, name: "ShopeePay", amount: "999.99", cadence: "MONTHLY", nextDueOn: parseDate(todayInMalaysia()), dayOfMonth: 1 } });
-    await deliver(messageUpdate(710, "Ada bil kena bayar tak?"));
+    await deliver(messageUpdate(709, "Ada bil kena bayar tak?"));
     expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("Tiada bil"), undefined);
-    await deliver(messageUpdate(723, "Aku ada bil kena bayar"));
+    await deliver(messageUpdate(710, "Aku ada bil kena bayar"));
     expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("Bil apa"), undefined);
     await deliver(messageUpdate(711, "Bil ShopeePay kena bayar"));
     expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("Berapa amaun bil ShopeePay"), undefined);
@@ -485,6 +597,38 @@ describe("Telegram record tools through the webhook", () => {
   function expense(description: string, amount: string, occurredOn = todayInMalaysia(), userId = alice, categoryId = food) {
     return db.prisma.transaction.create({ data: { userId, categoryId, type: "EXPENSE", description, amount, occurredOn: parseDate(occurredOn) } });
   }
+
+  it("separates daily net from monthly totals and supports a previous-day follow-up", async () => {
+    await connect();
+    const today = todayInMalaysia();
+    const yesterday = parseDate(today);
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    await expense("Today", "1", today);
+    await expense("Yesterday", "80", yesterday.toISOString().slice(0, 10));
+    await expense("Not mine", "125", today, bob, foreignCategory);
+    const daily = await say(1000, "Berapa bersih hari ini?");
+    expect(daily).toContain(today);
+    expect(daily).toContain("−RM 1.00");
+    expect(await say(1001, "Berapa baki hari ini?")).toBe(daily);
+    expect(await say(1002, "Semalam pula?")).toContain("−RM 80.00");
+    expect(await say(1003, "What's my net today?")).toBe(daily);
+  });
+
+  it("routes an explicit saved-record rename past a live draft and requires fresh approval", async () => {
+    await connect();
+    const row = await expense("Original", "15");
+    await say(1010, "/report");
+    await say(1011, "Makan RM20");
+    const draft = await pendingId();
+    await say(1012, "Edit nama transaksi 1 ke Tambang");
+    const edit = await telegram.getPendingAction(alice, sender);
+    expect(edit).toMatchObject({ payload: { operation: "change_transaction", record: { id: row.id }, change: { mode: "rename", description: "Tambang" } } });
+    await confirm(1013, draft);
+    expect((await db.prisma.transaction.findFirstOrThrow()).description).toBe("Original");
+    await confirm(1014, edit!.id);
+    expect(await db.prisma.transaction.count()).toBe(1);
+    expect((await db.prisma.transaction.findFirstOrThrow()).description).toBe("Tambang");
+  });
 
   it("answers a filtered history question, follows a new range and ranks all matches before editing by number", async () => {
     await connect();
@@ -758,6 +902,22 @@ describe("Telegram record tools through the webhook", () => {
     expect(await say(1505, "bil yang tadi")).toContain("Saya perlukan rekod");
   });
 
+  it("matches comparison days after February while keeping the full current net", async () => {
+    await connect();
+    await expense("February", "100", "2026-02-26");
+    await expense("March", "20", "2026-03-26");
+    await expense("After cutoff", "200", "2026-03-30");
+    const now = new Date("2026-03-31T04:00:00Z");
+    const { text } = await buildReview(alice, sender, { tools: ["summary", "changes"] }, now);
+    expect(text).toContain("Bersih direkod −RM 220.00");
+    expect(text).toContain("2026-03-01 hingga 2026-03-28");
+    expect(text.match(/Belanja turun RM 80\.00/g)).toHaveLength(2);
+    expect(text).not.toContain("Belanja naik");
+    const historical = await telegram.queryTelegramFinance(alice, sender,
+      { operation: "analyze_for_period", period: "2026-03", focus: "OVERVIEW" }, new Date("2026-04-02T00:00:00Z"));
+    expect(historical).toMatchObject({ change: "120.00" });
+  });
+
   it("explains the largest change using matched calendar days, real examples and separately worded suggestions", async () => {
     await connect();
     const current = todayInMalaysia().slice(0, 7);
@@ -842,6 +1002,25 @@ describe("Telegram record tools through the webhook", () => {
     expect(allMessages).toContain("Makanan & Minuman: RM 14.90");
     expect(allMessages).not.toContain("999");
     expect((await runTelegramNotifications(new Date("2026-11-30T03:00:00Z"))).sent).toBe(0);
+  });
+
+  it("expands overdue schedules for reminders and weekly digests, respecting finite schedules and dedupe", async () => {
+    await connect();
+    await db.prisma.telegramConnection.update({ where: { userId: alice }, data: { billReminderDays: 3, weeklyDigestDay: 1 } });
+    const schedule = { userId: alice, categoryId: food, amount: "200", cadence: "MONTHLY" as const, nextDueOn: parseDate("2026-11-19"), dayOfMonth: 19 };
+    await db.prisma.recurringBill.createMany({ data: [
+      { ...schedule, name: "Recurring" }, { ...schedule, name: "One off", paymentLimit: 1 },
+      { ...schedule, name: "Ended", endsOn: parseDate("2026-12-01") }, { ...schedule, name: "Paused", active: false },
+      { ...schedule, name: "Digest only", dayOfMonth: 21, nextDueOn: parseDate("2026-11-21") },
+    ] });
+    const now = new Date("2026-12-16T01:00:00Z");
+    expect((await runTelegramNotifications(now)).sent).toBe(2);
+    const [alert, digest] = vi.mocked(sendMessage).mock.calls.map((call) => call[1]);
+    expect(alert).toContain("Recurring · RM 200.00 · matang 2026-12-19");
+    expect(digest).toContain("Recurring · RM 200.00 · 2026-12-19");
+    expect(digest).toContain("Digest only · RM 200.00 · 2026-12-21");
+    expect(digest).not.toMatch(/Paused|Ended|One off/);
+    expect((await runTelegramNotifications(now)).sent).toBe(0);
   });
 
   it("retries explicit rate limits after the delay and never repeats delivery after an uncertain response", async () => {
@@ -938,15 +1117,18 @@ describe("Telegram linking with real signed web sessions and PostgreSQL", () => 
 
   it("unlinks, invalidates actions and old tokens, and denies old callbacks even after relinking", async () => {
     await connect();
-    const pending = await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food));
+    const turn = await directTurns();
+    const pending = (await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food), turn()))!;
     await telegram.unlinkTelegram(alice);
     expect(await telegram.resolveTelegramUser(sender)).toBeNull();
     expect(await db.prisma.pendingTelegramAction.count({ where: { userId: alice, consumedAt: null } })).toBe(0);
     expect((await db.prisma.pendingTelegramAction.findUniqueOrThrow({ where: { id: pending.id } })).payload).toBeNull();
     expect(await db.prisma.telegramLinkToken.count({ where: { userId: alice, consumedAt: null } })).toBe(0);
-    await expect(telegram.approvePendingAction(alice, sender, pending.id)).rejects.toBeInstanceOf(telegram.TelegramAccessError);
+    await expect(telegram.approvePendingAction(alice, sender, turn(), pending.id)).rejects.toBeInstanceOf(telegram.TelegramAccessError);
     await connect();
-    expect(await telegram.approvePendingAction(alice, sender, pending.id)).toBeNull();
+    await expect(telegram.approvePendingAction(alice, sender, turn(), pending.id)).rejects.toBeInstanceOf(telegram.TelegramAccessError);
+    const newTurn = await directTurns();
+    expect(await telegram.approvePendingAction(alice, sender, newTurn(), pending.id)).toBeNull();
     expect((await db.prisma.pendingTelegramAction.findUniqueOrThrow({ where: { id: pending.id } })).payload).toBeNull();
     expect(await db.prisma.transaction.count()).toBe(0);
   });
@@ -955,12 +1137,13 @@ describe("Telegram linking with real signed web sessions and PostgreSQL", () => 
 describe("atomic and scoped Telegram proposals", () => {
   it("stores a pending proposal without writing finance, and double-tap/replay saves only once", async () => {
     await connect();
-    const pending = await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food));
+    const turn = await directTurns();
+    const pending = (await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food), turn()))!;
     expect(await db.prisma.transaction.count()).toBe(0);
-    const results = await Promise.all([telegram.approvePendingAction(alice, sender, pending.id), telegram.approvePendingAction(alice, sender, pending.id)]);
+    const results = await Promise.all([telegram.approvePendingAction(alice, sender, turn(), pending.id), telegram.approvePendingAction(alice, sender, turn(), pending.id)]);
     expect(results.filter(Boolean)).toHaveLength(1);
     expect(results.find(Boolean)).toMatchObject([{ amount: "12.50", occurredOn: "2026-11-01", categoryName: "Makanan & Minuman" }]);
-    expect(await telegram.approvePendingAction(alice, sender, pending.id)).toBeNull();
+    expect(await telegram.approvePendingAction(alice, sender, turn(), pending.id)).toBeNull();
     const rows = await db.prisma.transaction.findMany();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ userId: alice, source: "TELEGRAM" });
@@ -968,31 +1151,34 @@ describe("atomic and scoped Telegram proposals", () => {
 
   it("rejects expired, cancelled, superseded and cross-account callbacks", async () => {
     await connect();
-    const first = await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food));
-    const second = await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food));
-    expect(await telegram.approvePendingAction(alice, sender, first.id)).toBeNull();
-    expect((await telegram.cancelPendingAction(alice, sender, first.id)).count).toBe(0);
+    const turn = await directTurns();
+    const first = (await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food), turn()))!;
+    const second = (await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food), turn()))!;
+    expect(await telegram.approvePendingAction(alice, sender, turn(), first.id)).toBeNull();
+    expect((await telegram.cancelPendingAction(alice, sender, turn(), first.id)).count).toBe(0);
     expect((await telegram.getPendingAction(alice, sender))?.id).toBe(second.id);
     await db.prisma.pendingTelegramAction.update({ where: { id: second.id }, data: { expiresAt: new Date(Date.now() - 1) } });
-    expect(await telegram.approvePendingAction(alice, sender, second.id)).toBeNull();
+    expect(await telegram.approvePendingAction(alice, sender, turn(), second.id)).toBeNull();
     await signIn(bob);
     const issued = await telegram.createLinkToken(bob);
     const challenge = await telegram.redeemLinkToken(issued.token, foreignSender);
     if (typeof challenge === "string") throw new Error(challenge);
     expect(await telegram.confirmTelegramLink(bob, challenge.code)).toBe(true);
-    const active = await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food));
-    expect(await telegram.approvePendingAction(bob, foreignSender, active.id)).toBeNull();
-    await expect(telegram.approvePendingAction(alice, foreignSender, active.id)).rejects.toBeInstanceOf(telegram.TelegramAccessError);
-    await telegram.cancelPendingAction(alice, sender, active.id);
-    expect(await telegram.approvePendingAction(alice, sender, active.id)).toBeNull();
+    const active = (await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food), turn()))!;
+    const otherTurn = await directTurns(bob);
+    expect(await telegram.approvePendingAction(bob, foreignSender, otherTurn(), active.id)).toBeNull();
+    await expect(telegram.approvePendingAction(alice, foreignSender, turn(), active.id)).rejects.toBeInstanceOf(telegram.TelegramAccessError);
+    await telegram.cancelPendingAction(alice, sender, turn(), active.id);
+    expect(await telegram.approvePendingAction(alice, sender, turn(), active.id)).toBeNull();
     expect(await db.prisma.transaction.count()).toBe(0);
   });
 
   it("rolls back consumption and every inserted row on a foreign category or type mismatch", async () => {
     await connect();
+    const turn = await directTurns();
     for (const categoryId of [foreignCategory, income]) {
-      const pending = await telegram.replacePendingAction(alice, sender, "PROPOSAL", { transactions: [...proposal(food).transactions, ...proposal(categoryId).transactions] });
-      await expect(telegram.approvePendingAction(alice, sender, pending.id)).rejects.toBeInstanceOf(telegram.TelegramAccessError);
+      const pending = (await telegram.replacePendingAction(alice, sender, "PROPOSAL", { transactions: [...proposal(food).transactions, ...proposal(categoryId).transactions] }, turn()))!;
+      await expect(telegram.approvePendingAction(alice, sender, turn(), pending.id)).rejects.toBeInstanceOf(telegram.TelegramAccessError);
       expect(await db.prisma.transaction.count()).toBe(0);
       expect((await db.prisma.pendingTelegramAction.findUniqueOrThrow({ where: { id: pending.id } })).consumedAt).toBeNull();
     }
@@ -1000,11 +1186,12 @@ describe("atomic and scoped Telegram proposals", () => {
 
   it("never approves clarification or malformed persisted payloads", async () => {
     await connect();
-    const pending = await telegram.replacePendingAction(alice, sender, "CLARIFICATION", { transactions: [{ type: "EXPENSE", description: "Synthetic meal", occurredOn: "2026-11-01", categoryId: food }], index: 0, field: "amount" });
-    expect(await telegram.approvePendingAction(alice, sender, pending.id)).toBeNull();
-    const invalid = await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food));
+    const turn = await directTurns();
+    const pending = await telegram.replacePendingAction(alice, sender, "CLARIFICATION", { transactions: [{ type: "EXPENSE", description: "Synthetic meal", occurredOn: "2026-11-01", categoryId: food }], index: 0, field: "amount" }, turn());
+    expect(await telegram.approvePendingAction(alice, sender, turn(), pending!.id)).toBeNull();
+    const invalid = (await telegram.replacePendingAction(alice, sender, "PROPOSAL", proposal(food), turn()))!;
     await db.prisma.pendingTelegramAction.update({ where: { id: invalid.id }, data: { payload: { transactions: [{ amount: "-1", userId: bob }] } } });
-    await expect(telegram.approvePendingAction(alice, sender, invalid.id)).rejects.toThrow();
+    await expect(telegram.approvePendingAction(alice, sender, turn(), invalid.id)).rejects.toThrow();
     expect(await db.prisma.transaction.count()).toBe(0);
     expect((await db.prisma.pendingTelegramAction.findUniqueOrThrow({ where: { id: invalid.id } })).consumedAt).toBeNull();
   });
@@ -1012,13 +1199,14 @@ describe("atomic and scoped Telegram proposals", () => {
   it("supports all-or-nothing multiple transactions and exact database-backed monthly reports/budgets", async () => {
     await connect();
     const items = [{ ...proposal(food, "0.10").transactions[0] }, { ...proposal(food, "0.20").transactions[0] }, { ...proposal(income, "1000").transactions[0], type: "INCOME" }];
-    const pending = await telegram.replacePendingAction(alice, sender, "PROPOSAL", { transactions: items });
-    expect(await telegram.approvePendingAction(alice, sender, pending.id)).toHaveLength(3);
+    const turn = await directTurns();
+    const pending = await telegram.replacePendingAction(alice, sender, "PROPOSAL", { transactions: items }, turn());
+    expect(await telegram.approvePendingAction(alice, sender, turn(), pending!.id)).toHaveLength(3);
     await db.prisma.budget.create({ data: { userId: alice, categoryId: food, year: 2026, month: 11, limitAmount: "100" } });
     await db.prisma.transaction.create({ data: { ...proposal(foreignCategory, "5000").transactions[0], type: "EXPENSE", userId: bob, occurredOn: new Date("2026-11-01") } });
     expect(await telegram.getTelegramReport(alice, sender, "2026-11")).toMatchObject({ income: "1000.00", expense: "0.30", net: "999.70", breakdown: [{ categoryName: "Makanan & Minuman", amount: "0.30" }] });
     expect(await telegram.getTelegramReport(alice, sender, "2026-10")).toMatchObject({ income: "0.00", expense: "0.00", net: "0.00" });
     expect(await telegram.getTelegramBudgets(alice, sender, "2026-11")).toMatchObject([{ categoryName: "Makanan & Minuman", spent: "0.30", remaining: "99.70" }]);
-    for (const operation of [() => telegram.getTelegramCategories(bob, sender), () => telegram.getPendingAction(bob, sender), () => telegram.getTelegramReport(bob, sender, "2026-11"), () => telegram.getTelegramBudgets(bob, sender, "2026-11"), () => telegram.cancelPendingAction(bob, sender), () => telegram.replacePendingAction(bob, sender, "PROPOSAL", proposal(food))]) await expect(operation()).rejects.toBeInstanceOf(telegram.TelegramAccessError);
+    for (const operation of [() => telegram.getTelegramCategories(bob, sender), () => telegram.getPendingAction(bob, sender), () => telegram.getTelegramReport(bob, sender, "2026-11"), () => telegram.getTelegramBudgets(bob, sender, "2026-11"), () => telegram.cancelPendingAction(bob, sender, turn()), () => telegram.replacePendingAction(bob, sender, "PROPOSAL", proposal(food), turn())]) await expect(operation()).rejects.toBeInstanceOf(telegram.TelegramAccessError);
   });
 });

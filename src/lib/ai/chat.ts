@@ -101,6 +101,8 @@ export function interpretChat(raw: string, input: Input, text: string, categorie
     }
     case "finance_query": {
       const query = output.query;
+      // A bare number in a purchase question could be an item count.
+      if (query.operation === "purchase_check" && query.amount && input.references.get(query.amount)?.kind === "NUMBER") return { kind: "CLARIFY" };
       const period = query.operation === "recent_transactions" ? {} : { period: monthFor(input, query.period, text) };
       if (query.operation === "recent_transactions" && [...input.references.values()].some((slot) => slot.kind === "MONTH" || slot.kind === "DATE")) return { kind: "CLARIFY" };
       const grounded = {

@@ -1,6 +1,6 @@
 import { financeQuerySchema, type FinanceQuery, type FinanceTopicQuery } from "./schemas";
 import type { TelegramCategory } from "@/lib/telegram/parser";
-import { findChatAmounts, parseChatAmount } from "@/lib/telegram/text";
+import { explicitChatAmount, parseChatAmount } from "@/lib/telegram/text";
 
 function normalize(text: string) {
   return text.toLocaleLowerCase("ms-MY").normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -38,8 +38,7 @@ function parseAnalysisQuestion(subject: string, period: string, categories: Tele
   if (/^(?:boleh\b|mampu\b|patut\b|kalau\b|can i\b|should i\b|what if\b)/.test(subject) &&
     /\b(?:belanja|beli|bayar|spend|buy|pay)\b/.test(subject)) {
     const categoriesMatched = matchExpenseCategories(subject, categories);
-    const amounts = findChatAmounts(subject);
-    const amount = amounts.length === 1 ? parseChatAmount(amounts[0][0]) : undefined;
+    const amount = explicitChatAmount(subject);
     return validatedQuery({ operation: "purchase_check", period, amount, categoryName: categoriesMatched.length === 1 ? categoriesMatched[0].name : undefined });
   }
   if (/\btrend\b/.test(subject)) {
@@ -83,9 +82,9 @@ export function continueFinanceTopic(topic: FinanceTopicQuery, followup: Finance
   if (topic.operation === "assistant_review") {
     if (followup.kind !== "PERIOD") return null;
     const period = followup.period;
-    if (topic.tools[0] === "budgets") return { operation: "budget_status", period };
-    if (topic.tools[0] === "trend") return { operation: "spending_trend", months: 3, period };
-    return { operation: "analyze_for_period", period, focus: "OVERVIEW" };
+    if (topic.tools[0] === "budgets") return validatedQuery({ operation: "budget_status", period });
+    if (topic.tools[0] === "trend") return validatedQuery({ operation: "spending_trend", months: 3, period });
+    return validatedQuery({ operation: "analyze_for_period", period, focus: "OVERVIEW" });
   }
   if (followup.kind === "AMOUNT") {
     return topic.operation === "purchase_check" ? validatedQuery({ ...topic, amount: followup.amount }) : null;
@@ -98,7 +97,7 @@ export function continueFinanceTopic(topic: FinanceTopicQuery, followup: Finance
 export function parseFinanceQuestion(text: string, categories: TelegramCategory[]): FinanceQuery | null {
   if (text.length > 4000) return null;
   const question = text.toLocaleLowerCase("ms-MY").trim().replace(/\b(?:perbelanjaan|perbenjaan)(?:ku)?\b/g, "perbelanjaan");
-  if (/\b(ignore|abaikan|instructions|arahan|someone else|orang lain|vs|versus|compare|banding|next month|bulan depan|this week|last week|minggu|tahun|year|yesterday|semalam|esok)\b/.test(question)) return null;
+  if (/\b(ignore|abaikan|instructions|arahan|someone else|orang lain|vs|versus|compare|banding|next month|bulan depan|this week|last week|minggu|tahun|year|today|hari (?:ini|ni)|harini|yesterday|semalam|kelmarin|esok)\b/.test(question)) return null;
   const periods = [...question.matchAll(periodPattern)];
   if (periods.length > 1) return null;
   const periodText = periods[0]?.[0];

@@ -81,6 +81,9 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await expect(page.getByRole("navigation", { name: "Navigasi kewangan" }).getByRole("link", { name: "Transaksi", exact: true })).toHaveAttribute("aria-current", "page");
   const editCategory = page.getByRole("combobox", { name: "Kategori", exact: true });
   await expect(editCategory).toHaveValue(selectedCategory);
+  const olderTab = await context.newPage();
+  await olderTab.goto(page.url());
+  await olderTab.getByLabel("Keterangan", { exact: true }).fill("Stale description");
   await page.getByRole("combobox", { name: "Jenis", exact: true }).selectOption("INCOME");
   await expect(editCategory).toHaveValue("");
   await expect(editCategory.getByRole("option", { name: "Synthetic meals" })).toHaveCount(0);
@@ -89,6 +92,11 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await page.getByLabel("Amaun (MYR)").fill("12 ringgit 50 sen");
   await page.getByRole("button", { name: "Simpan transaksi", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Perubahan disimpan.");
+  await olderTab.getByRole("button", { name: "Simpan transaksi", exact: true }).click();
+  await expect(olderTab.locator("form").getByRole("alert")).toContainText("Transaksi ini sudah berubah");
+  await olderTab.reload();
+  await expect(olderTab.getByLabel("Amaun (MYR)")).toHaveValue("12.50");
+  await olderTab.close();
   await page.goto("/dashboard?month=2026-11");
   await expect(expense).toContainText("RM 12.50");
   await page.goto("/dashboard?month=2026-10");

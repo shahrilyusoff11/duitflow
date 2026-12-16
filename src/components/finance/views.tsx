@@ -16,19 +16,19 @@ export function CategorySelect({ categories, value, expenseOnly = false }: { cat
   </select></label>;
 }
 
-export function TransactionFields({ categories, value }: { categories: Categories; value?: { amount: string; type: Categories[number]["transactionType"]; categoryId: string; description: string; occurredOn: string } }) {
+export function TransactionFields({ categories, value }: { categories: Categories; value?: { amount: string; type: Categories[number]["transactionType"]; categoryId: string; description: string; occurredOn: string; isBillPayment: boolean } }) {
   const defaultType = categories.some((category) => category.transactionType === "EXPENSE") ? "EXPENSE" : "INCOME";
   return <>
     <TypeCategoryFields categories={categories} initialType={value?.type ?? defaultType} initialCategory={value?.categoryId} />
-    <TransactionDetailsFields value={value} />
+    <TransactionDetailsFields value={value} payment={value?.isBillPayment} />
   </>;
 }
 
-export function TransactionDetailsFields({ value }: { value?: { amount: string; description: string; occurredOn: string } }) {
+export function TransactionDetailsFields({ value, payment = false }: { value?: { amount: string; description: string; occurredOn: string }; payment?: boolean }) {
   return <>
     <label>Amaun (MYR)<input name="amount" type="text" inputMode="decimal" defaultValue={value?.amount} placeholder="RM12.50" maxLength={80} title="Amaun positif, maksimum dua tempat perpuluhan. Contoh: RM12.50 atau 12 ringgit 50 sen." required /></label>
     <label>Keterangan<input name="description" defaultValue={value?.description} placeholder="Contoh: Makan tengah hari" maxLength={500} required /></label>
-    <label>Tarikh<input name="occurredOn" type="date" defaultValue={value?.occurredOn ?? todayInMalaysia()} min="2000-01-01" max="2100-12-31" required /></label>
+    <label>Tarikh<input name="occurredOn" type="date" defaultValue={value?.occurredOn ?? todayInMalaysia()} min="2000-01-01" max={payment ? todayInMalaysia() : "2100-12-31"} required /></label>
   </>;
 }
 

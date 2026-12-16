@@ -77,12 +77,13 @@ export function continueHistory(topic: HistoryQuery | FinanceTopicQuery, next: N
     if (!range) return null;
     base = {
       operation: "search_records", order: "LATEST", ...range,
+      ...(topic.operation === "net_for_period" ? { view: "NET" as const } : {}),
       type: topic.operation === "total_for_period" ? topic.type : topic.operation === "net_for_period" ||
         (topic.operation === "report_for_period" && topic.view === "FULL") ? undefined : "EXPENSE",
       ...("categoryName" in topic && topic.categoryName ? { categoryName: topic.categoryName } : {}),
     };
   }
-  const parsed = historySchema.safeParse({ ...base, ...(next.order ? { order: next.order } : next.range) });
+  const parsed = historySchema.safeParse({ ...base, ...(next.order ? { order: next.order, view: undefined } : next.range) });
   return parsed.success ? { query: parsed.data } : { error: askDates };
 }
 
@@ -93,6 +94,14 @@ export function parseHistory(text: string, categories: TelegramCategory[], now: 
   const hasDate = [...text.matchAll(periodPattern)].length > 0;
   const read = /^(?:cari(?:kan)?|find|search|senarai(?:kan)?|tunjuk(?:kan)?|list|show|semak|check)\b/i.test(words);
   const question = /^(?:berapa(?:kah)?|apa|what|how|which|bila|when|jumlah|purata|average|top)\b/i.test(words) || /[?？]$/.test(text);
+  if (hasDate && (read || question || /^(?:baki|bersih|balance|net)\b/i.test(words)) &&
+      /\b(?:baki|bersih|balance|net)\b/i.test(words) &&
+      !/\b(?:bulan|month|\d{4}-\d{2}(?!-))\b/i.test(text)) {
+    const range = historyRange(text, now);
+    if (!range) return { error: askDates };
+    const parsed = historySchema.safeParse({ operation: "search_records", view: "NET", order: "LATEST", ...range });
+    return parsed.success ? { query: parsed.data } : { error: askDates };
+  }
   if (!read && !question) return null;
   const records = /\b(?:transaksi|transactions?|rekod|records?|catatan|entries|purchases?)\b/i.test(words);
   const expense = /\b(?:belanja|perbelanjaan|spend|spent|spending|expenses?|bayar|paid|beli|bought|purchases?)\b/i.test(words);

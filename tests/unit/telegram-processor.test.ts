@@ -16,6 +16,7 @@ import { processTelegramUpdate } from "../../src/lib/telegram/processor";
 import { TelegramTransportError } from "../../src/lib/telegram/transport";
 
 const pendingId = "dca888d0-ceb7-4aeb-8475-0c357353f93b";
+const turn = { connectionId: "synthetic-connection", updateId: 100 };
 const callback = (): TelegramUpdate => ({ update_id: 100, callback_query: { id: "synthetic-callback", from: { id: 12345, is_bot: false }, message: { message_id: 1, chat: { id: 12345, type: "private" } }, data: `a:${pendingId}` } });
 const message = (text = "Makan RM12"): TelegramUpdate => ({ update_id: 100, message: { message_id: 1, from: { id: 12345, is_bot: false }, chat: { id: 12345, type: "private" }, text } });
 const categories = [{ id: "food", name: "Makanan & Minuman", transactionType: "EXPENSE" }];
@@ -77,7 +78,7 @@ describe("message delivery effect idempotency", () => {
   it("binds new proposals to the update id and renders the DAL's persisted payload", async () => {
     mock.replacePendingAction.mockResolvedValue(stored());
     await processTelegramUpdate(message());
-    expect(mock.replacePendingAction).toHaveBeenCalledWith("synthetic-user", "12345", "PROPOSAL", expect.any(Object), 100, undefined);
+    expect(mock.replacePendingAction).toHaveBeenCalledWith("synthetic-user", "12345", "PROPOSAL", expect.any(Object), turn, undefined);
     expect(mock.sendMessage).toHaveBeenLastCalledWith("12345", expect.stringContaining("Original synthetic record"), expect.any(Object));
   });
 
@@ -96,7 +97,7 @@ describe("callback processing failure and acknowledgement", () => {
     mock.cancelPendingAction.mockResolvedValue({ count: 1 });
     await processTelegramUpdate(update);
     expect(mock.approvePendingAction).not.toHaveBeenCalled();
-    expect(mock.cancelPendingAction).toHaveBeenCalledWith("synthetic-user", "12345", pendingId);
+    expect(mock.cancelPendingAction).toHaveBeenCalledWith("synthetic-user", "12345", turn, pendingId);
     expect(mock.answerCallbackQuery).toHaveBeenCalledExactlyOnceWith("synthetic-callback", "Cadangan dibatalkan.");
   });
 
@@ -105,7 +106,7 @@ describe("callback processing failure and acknowledgement", () => {
     mock.approvePendingAction.mockRejectedValue(databaseFailure);
     mock.answerCallbackQuery.mockRejectedValue(new TelegramTransportError(false));
     await expect(processTelegramUpdate(callback())).rejects.toBe(databaseFailure);
-    expect(mock.approvePendingAction).toHaveBeenCalledWith("synthetic-user", "12345", pendingId);
+    expect(mock.approvePendingAction).toHaveBeenCalledWith("synthetic-user", "12345", turn, pendingId, undefined);
     expect(mock.answerCallbackQuery).toHaveBeenCalledExactlyOnceWith("synthetic-callback", expect.any(String));
     expect(mock.sendMessage).not.toHaveBeenCalled();
   });

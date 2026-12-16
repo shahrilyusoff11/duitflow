@@ -41,10 +41,12 @@ test("dashboard shows a recurring bill and confirmation records its actual payme
   await expect(page.getByLabel("Keterangan")).toHaveValue("Synthetic internet");
   await expect(page.getByLabel("Amaun (MYR)")).toHaveValue("129.00");
   await expect(page.getByLabel("Tarikh", { exact: true })).toHaveValue(dueOn);
+  await expect(page.getByLabel("Tarikh", { exact: true })).toHaveAttribute("max", dueOn);
   await page.getByLabel("Amaun (MYR)").fill("130.00");
   await page.getByRole("button", { name: "Sahkan bayaran" }).click();
   await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
   await expect(page.getByRole("heading", { name: "Synthetic internet", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Tarikh", { exact: true })).toHaveAttribute("max", dueOn);
   await expect(page.getByText(/RM 130\.00/)).toBeVisible();
   await expect(nav.getByRole("link", { name: "Transaksi" })).toHaveAttribute("aria-current", "page");
   const paymentUrl = page.url();

@@ -2,15 +2,15 @@ import "server-only";
 import { requireUser, AccessError } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import type { Prisma, Transaction } from "@/generated/prisma/client";
-import { billPaymentSchema, billSchema, billVersionSchema, budgetSchema, categorySchema, filterSchema, idSchema, monthSchema, transactionSchema } from "./validation";
+import { billPaymentSchema, billSchema, billVersionSchema, budgetSchema, categorySchema, filterSchema, idSchema, monthSchema, paymentDateSchema, transactionSchema } from "./validation";
 import { monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
 import { budgetProgress, Decimal } from "./money";
 import { billDueDate, billsDueBetween } from "./bill-schedule";
-import { lockLedgerRecord, restoreBillPayment, saveBillPayment } from "./bill-payments";
+import { lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment, saveBillPayment } from "./bill-payments";
 import type { z } from "zod";
 
 export class FinanceError extends Error {
-  constructor(public readonly code: "NOT_FOUND" | "CATEGORY_MISMATCH" | "DEMO_READ_ONLY" | "BILL_CHANGED") { super(code); }
+  constructor(public readonly code: "NOT_FOUND" | "CATEGORY_MISMATCH" | "DEMO_READ_ONLY" | "BILL_CHANGED" | "TRANSACTION_CHANGED") { super(code); }
 }
 
 async function authorize(userId: string, write = false) {
@@ -73,25 +73,33 @@ async function insertWebTransaction(tx: Prisma.TransactionClient, userId: string
   return serializeTransaction(row);
 }
 
-export async function updateTransaction(userId: string, transactionId: string, input: unknown) {
+async function lockWebTransaction(tx: Prisma.TransactionClient, userId: string, id: string, version: unknown) {
+  const record = await lockLedgerRecord(tx, userId, id);
+  if (!record) throw new FinanceError("NOT_FOUND");
+  if (record.updatedAt.toISOString() !== version) throw new FinanceError("TRANSACTION_CHANGED");
+  return record;
+}
+
+export async function updateTransaction(userId: string, transactionId: string, version: unknown, input: unknown) {
   await authorize(userId, true);
   const id = idSchema.parse(transactionId);
   const data = transactionSchema.parse(input);
   await getDatabase().$transaction(async (tx) => {
-    const existing = await lockLedgerRecord(tx, userId, id);
-    if (!existing) throw new FinanceError("NOT_FOUND");
+    const existing = await lockWebTransaction(tx, userId, id, version);
     if (existing.billId && data.type !== "EXPENSE") throw new FinanceError("BILL_CHANGED");
+    if (existing.billId) paymentDateSchema.parse(data.occurredOn);
     await checkCategory(tx, userId, data.categoryId, data.type);
-    found((await tx.transaction.updateMany({ where: { id, userId }, data: { ...data, amount: new Decimal(data.amount), occurredOn: parseDate(data.occurredOn) } })).count);
+    found((await tx.transaction.updateMany({ where: { id, userId }, data: {
+      ...data, amount: new Decimal(data.amount), occurredOn: parseDate(data.occurredOn), updatedAt: nextLedgerTimestamp(existing.updatedAt),
+    } })).count);
   });
 }
 
-export async function deleteTransaction(userId: string, transactionId: string) {
+export async function deleteTransaction(userId: string, transactionId: string, version: unknown) {
   await authorize(userId, true);
   const id = idSchema.parse(transactionId);
   await getDatabase().$transaction(async (tx) => {
-    const record = await lockLedgerRecord(tx, userId, id);
-    if (!record) throw new FinanceError("NOT_FOUND");
+    const record = await lockWebTransaction(tx, userId, id, version);
     if (record.billId && !await restoreBillPayment(tx, userId, record)) throw new FinanceError("BILL_CHANGED");
     found((await tx.transaction.deleteMany({ where: { id, userId } })).count);
   });
@@ -102,7 +110,7 @@ export async function getTransaction(userId: string, transactionId: string) {
   const id = idSchema.parse(transactionId);
   const row = await getDatabase().transaction.findFirst({ where: { id, userId }, include: { category: { select: { name: true } } } });
   if (!row) throw new FinanceError("NOT_FOUND");
-  return serializeTransaction(row);
+  return { ...serializeTransaction(row), isBillPayment: row.billId !== null };
 }
 
 export async function listTransactions(userId: string, input: unknown = {}) {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseMoney } from "./money";
-import { monthRange, parseDate } from "./dates";
+import { monthRange, parseDate, todayInMalaysia } from "./dates";
 
 export const idSchema = z.string().min(1).max(100);
 export const typeSchema = z.enum(["INCOME", "EXPENSE"]);
@@ -23,7 +23,8 @@ export const billDetailsSchema = z.object({
 export const billSchema = billDetailsSchema.extend({ active: z.enum(["yes", "no"]).transform((value) => value === "yes") });
 export const billVersionValueSchema = z.number().int().min(0).max(2_147_483_647);
 export const billVersionSchema = z.string().regex(/^\d{1,10}$/).transform(Number).pipe(billVersionValueSchema);
-export const billPaymentSchema = transactionSchema.omit({ type: true, categoryId: true });
+export const paymentDateSchema = dateSchema.refine((date) => date <= todayInMalaysia(), "Tarikh bayaran tidak boleh selepas hari ini.");
+export const billPaymentSchema = transactionSchema.omit({ type: true, categoryId: true }).extend({ occurredOn: paymentDateSchema });
 export const filterSchema = z.object({
   from: dateSchema.optional(), to: dateSchema.optional(), categoryId: idSchema.optional(), type: typeSchema.optional(),
   search: z.string().trim().max(100).optional(), page: z.coerce.number().int().min(1).max(10000).default(1),

@@ -26,7 +26,7 @@ export default async function BillPaymentPage({ params }: { params: Promise<{ id
       <p>Tarikh bil <time dateTime={bill.nextDueOn}>{displayDate(bill.nextDueOn)}</time> · {bill.categoryName} · {billScheduleLabel(bill)}</p>
       <p>Semak amaun dan tarikh bayaran sebenar. Pengesahan ini menambah satu perbelanjaan dan mengemas kini jadual bil.</p>
       <MutationForm operation="recordBillPayment" id={bill.id} version={bill.version} label="Sahkan bayaran">
-        <TransactionDetailsFields value={{ amount: bill.amount, description: bill.name, occurredOn: todayInMalaysia() }} />
+        <TransactionDetailsFields payment value={{ amount: bill.amount, description: bill.name, occurredOn: todayInMalaysia() }} />
       </MutationForm>
     </section>
   </>;

@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { getDatabase } from "@/lib/db";
+import { billsDueBetween } from "@/lib/finance/bill-schedule";
 import { monthRange, parseDate, todayInMalaysia } from "@/lib/finance/dates";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { authorizeTelegram, TelegramAccessError } from "./access";
@@ -39,12 +40,15 @@ async function readBudgetRows(tx: Tx, userId: string, month: string, today: Date
   return budgets.map((row) => ({ ...row, spent: spent.get(row.categoryId) ?? new Decimal(0) }));
 }
 
-async function readUpcomingBills(tx: Tx, userId: string, start: Date, end: Date, limit?: number) {
-  return tx.recurringBill.findMany({
-    where: { userId, active: true, nextDueOn: { gte: start, lt: end } },
-    select: { id: true, name: true, amount: true, nextDueOn: true },
-    orderBy: [{ nextDueOn: "asc" }, { id: "asc" }], take: limit,
+async function readUpcomingBills(tx: Tx, userId: string, start: Date, end: Date) {
+  const schedules = await tx.recurringBill.findMany({
+    where: { userId, active: true, completed: false, nextDueOn: { lt: end } },
+    select: { id: true, name: true, amount: true, nextDueOn: true, cadence: true,
+      dayOfMonth: true, paymentLimit: true, paymentsMade: true, endsOn: true },
   });
+  return schedules.flatMap((bill) => billsDueBetween(bill, start, end).map((nextDueOn) =>
+    ({ id: bill.id, name: bill.name, amount: bill.amount, nextDueOn })))
+    .sort((a, b) => a.nextDueOn.getTime() - b.nextDueOn.getTime() || a.id.localeCompare(b.id));
 }
 
 async function readWeeklySpending(tx: Tx, userId: string, start: Date, end: Date) {
@@ -64,9 +68,13 @@ async function collectEvents(tx: Tx, userId: string, settings: NotificationSetti
   const day = today.getUTCDay() || 7;
   const wantsDigest = settings.weeklyDigestDay !== null && day >= settings.weeklyDigestDay;
   const budgets = wantsDigest || settings.budgetReminderPercent !== null ? await readBudgetRows(tx, userId, month, today) : [];
+  const reminderDays = settings.billReminderDays === null ? 0 : settings.billReminderDays + 1;
+  const horizon = Math.max(reminderDays, wantsDigest ? 7 : 0);
+  const occurrences = horizon ? await readUpcomingBills(tx, userId, today, plusDays(today, horizon)) : [];
   if (settings.billReminderDays !== null) {
-    const bills = await readUpcomingBills(tx, userId, today, plusDays(today, settings.billReminderDays + 1));
-    for (const bill of bills) {
+    const end = plusDays(today, reminderDays);
+    for (const bill of occurrences) {
+      if (bill.nextDueOn >= end) break;
       const due = isoDate(bill.nextDueOn);
       events.push({ eventKey: `bill:${bill.id}:${due}`, expiresAt: plusDays(bill.nextDueOn, 31),
         text: `Peringatan bil\n${bill.name} · ${money(bill.amount)} · matang ${due}` });
@@ -84,7 +92,8 @@ async function collectEvents(tx: Tx, userId: string, settings: NotificationSetti
     const monday = plusDays(today, 1 - day);
     const start = plusDays(monday, -7);
     const spending = await readWeeklySpending(tx, userId, start, monday);
-    const upcoming = await readUpcomingBills(tx, userId, today, plusDays(today, 7), 11);
+    const end = plusDays(today, 7);
+    const upcoming = occurrences.filter((bill) => bill.nextDueOn < end);
     const remaining = budgets.slice(0, 10).map((row) => `• ${row.category.name}: ${money(row.limitAmount.minus(row.spent))}`);
     const bills = upcoming.slice(0, 10).map((bill) => `• ${bill.name} · ${money(bill.amount)} · ${isoDate(bill.nextDueOn)}`);
     events.push({

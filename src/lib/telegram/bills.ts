@@ -79,7 +79,8 @@ export function parseBillIntent(text: string, now: Date): BillIntent | null {
   const date = dates.length === 1 ? resolveBillDate(dates[0][0], now, isPayment) : undefined;
   const withoutDate = scheduleText.replace(new RegExp(duePattern, "gi"), " ").replace(cadencePattern, " ");
   if (/[;\n]|\b(?:dan|and)\s+(?:bil|bayar|beli|belanja)\b/i.test(withoutDate)) return { kind: "MESSAGE", message: "Hantar satu bil dalam satu mesej supaya saya boleh semak butiran setiap bil." };
-  const numbered = isPayment ? /^(?:yang\s+(?:ke[- ]?)?|ke[- ]?)(\d{1,2})(?=\s|$)/i.exec(withoutDate.trim()) : null;
+  // A bare list position after "bil" is a reference, unless it has a money unit.
+  const numbered = isPayment ? /^(?:yang\s+)?(?:no(?:mbor)?\.?\s*|ke[- ]?)?(\d{1,2})(?!\s+(?:ringgit|sen)\b)(?=\s|[.!]?$)/i.exec(withoutDate.trim()) : null;
   const paymentDetails = numbered ? withoutDate.trim().slice(numbered[0].length) : withoutDate;
   const amounts = findChatAmounts(paymentDetails);
   const amount = amounts.length === 1 ? parseChatAmount(amounts[0][0]) : undefined;

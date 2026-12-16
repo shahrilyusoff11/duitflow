@@ -63,8 +63,11 @@ currency amounts, custom category names, long numbers and credential patterns.
 It cannot guarantee anonymity. Avoid sending private information. Personal
 finance questions may include the same coarse signals described below.
 DuitFlow does not send profile data, ledger rows or the financial reports
-that it renders. A model-generated intro can accompany a server-calculated
-review. General knowledge replies have no live web search.
+that it renders. In the local checkout, reviews can select an introduction
+from a fixed list. Recognized financial subjects and masked amounts cannot
+receive general answer text. For example, an affordability check asks for
+the amount or simulates the purchase using the linked owner's records.
+General knowledge replies have no live web search.
 
 General dialogue memory uses AES-256-GCM with a per-connection key derived
 from the existing server auth secret. Only the four most recent eligible

@@ -121,7 +121,10 @@ Open the **Bil** tab to see overdue, scheduled, paused and completed bills. The 
 shows a 30-day forecast with a link to the bill list. **Rekod bayaran**
 prefills the bill's name, amount, and today's payment date. Confirming records
 the actual expense and advances or completes the schedule. Planned bills
-stay out of spending totals until a payment is confirmed.
+stay out of spending totals until a payment is confirmed. In this checkout,
+actual payments and edits to payment dates cannot be later than today in
+Malaysia. If a transaction changed in another tab or on Telegram, reload
+and review it before saving or deleting.
 
 Money accepts `RM12`, `RM1,200.50`, `12 ringgit 50 sen`, `1.2k` and `50 sen`.
 Zero, negatives, ambiguous precision and amounts above RM10,000,000 are rejected.
@@ -216,8 +219,9 @@ anonymous denial; it does not perform real OAuth consent or bot delivery.
 
 ## Telegram and optional AI
 
-**Local planning update.** Apply `20261213000002_telegram_planning_memory`
-before releasing this checkout. Use `/memori` to inspect or manage persistent
+**Local planning and reliability update.** Apply `20261213000002_telegram_planning_memory`
+then `20261216000000_telegram_pending_order` before releasing this checkout.
+Use `/memori` to inspect or manage persistent
 preferences and `/ramal` for a daily spending estimate. Try `Gaji aku masuk
 setiap 25 hari bulan`, `Aku nak kumpul RM5000 untuk kahwin`, `Dah simpan RM800`
 and `Simpan RM300 sebulan`, confirming each in turn. Then ask `Bila boleh
@@ -227,7 +231,9 @@ deletes both. Only the chosen style can accompany free chat as an additional
 saved preference.
 
 Before saving a draft, try `Eh silap, RM25 sebenarnya` or `Edit 2 RM25`.
-Review the new preview. Matching transactions require **Sahkan juga**.
+Review the new preview. Edits keep the original ten-minute deadline.
+Matching transactions require **Sahkan juga**. If the warning changes, use
+the button on the new preview. A late or retried `/cancel` cannot clear a newer proposal.
 Use `/undo` to preview deletion of the most recently entered transaction.
 
 [Open the Malay Notepad guide](docs/DUITFLOW_TELEGRAM.txt) for setup, examples
@@ -245,7 +251,11 @@ pending links and proposals. Only linked private-chat users can query records.
 ### Account conversations in the local checkout
 
 Ask `How am I doing?` for recorded income, spending, budget warnings and
-upcoming or overdue bills. To find and correct an entry, try this sequence.
+upcoming or overdue bills. `Berapa baki hari ini?` shows today's recorded net.
+After `/bills`, `Dah bayar bil 2` previews the listed amount for the second bill;
+`Dah bayar bil 2 RM85` specifies a different amount. Use a currency unit in
+planning questions, for example `Kalau beli 50 sen, cukup sampai gaji?`.
+To find and correct an entry, try this sequence.
 
 | Message | Result |
 | --- | --- |
@@ -398,10 +408,10 @@ sessions and explicitly override all three DB URL aliases and AI configuration.
 Provider HTTP is mocked; CI makes no live AI calls. The app contains no test
 login endpoint or session bypass.
 
-The 19 November 2026 local Telegram update passed Prisma validation, lint,
-typecheck, **379 unit and integration tests**, the production build and
+The 16 December 2026 local review fixes passed Prisma validation, lint,
+typecheck, **488 unit and integration tests**, the production build and
 **36 desktop and mobile Chromium tests**. Prisma applied the reviewed migrations
-to a disposable database for the browser suite. [Local test results](docs/STATUS.md#deepseek-telegram-message-interpretation--19-november-2026)
+to a disposable database for the browser suite. [Local test results](docs/STATUS.md#review-corrections--16-december-2026-local-checkout)
 
 [Release CI run 43702137694](https://github.com/shahrilyusoff11/duitflow/actions/runs/43702137694)
 passed on deployed source `9bd3995bc28f21530a440ea7f59d34048343598a`: install,
@@ -412,7 +422,7 @@ CI fixture failure, repair, local checks and hosted evidence separately.
 
 ## Deployment, privacy and limits
 
-The 19 November release is live on Vercel Hobby. The public landing,
+The latest documented release is 13 December on Vercel Hobby. The public landing,
 demo and sign-in return 200; anonymous profile access returns 401 and dashboard
 access redirects to sign-in. The hosted headless `verify:app` check passed
 browser → readiness handler → Prisma → existing Neon, with zero client errors.

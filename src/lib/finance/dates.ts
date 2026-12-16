@@ -23,6 +23,24 @@ export function shiftMonth(month: string, offset: number): string {
   return date.toISOString().slice(0, 7);
 }
 
+// For comparisons only. Keep month-to-date cash flow inclusive of today
+// even if the prior month has fewer calendar days.
+export function matchedMonthRanges(today: string) {
+  const current = monthRange(today.slice(0, 7));
+  const previousMonth = shiftMonth(today.slice(0, 7), -1);
+  if (previousMonth < "2000-01") return null;
+  const previous = monthRange(previousMonth);
+  const lastPrevious = new Date(previous.end);
+  lastPrevious.setUTCDate(0);
+  const days = Math.min(parseDate(today).getUTCDate(), lastPrevious.getUTCDate());
+  const through = (start: Date) => {
+    const end = new Date(start);
+    end.setUTCDate(days + 1);
+    return { start, end };
+  };
+  return { current: through(current.start), previous: through(previous.start), days };
+}
+
 export function resolveRelativeDate(expression: "today" | "semalam" | "kelmarin" | "minggu lepas", now = new Date()): string {
   const date = parseDate(todayInMalaysia(now));
   const days = { today: 0, semalam: 1, kelmarin: 2, "minggu lepas": 7 }[expression];
