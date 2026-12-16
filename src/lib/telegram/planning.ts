@@ -1,3 +1,4 @@
+import { fundRequest, progress, type FundRequest } from "./funds";
 import { formatMyr } from "@/lib/finance/money";
 import { explicitChatAmount, sensitiveInput } from "./text";
 import { planningSchema, type PlanningMemory } from "./schemas";
@@ -8,6 +9,7 @@ export const memoryGuide = [
   "• Aku nak kumpul RM5000 untuk kahwin",
   "• Dah simpan RM800",
   "• Simpan RM300 sebulan",
+  "• /tabung · Tambah RM50 ke tabung kahwin",
   "• Keutamaan aku simpanan / bil / hutang",
   "• Gaya bahasa santai / ringkas / formal",
   "Taip /memori untuk semak, ‘Lupakan gaji’ atau ‘Padam semua memori’ untuk buang.",
@@ -19,6 +21,8 @@ export function describeMemory(p: PlanningMemory) {
     p.goal && `Sasaran ${p.goal.name} · ${formatMyr(p.goal.target)}`,
     p.saved && `Sudah terkumpul · ${formatMyr(p.saved)}`,
     p.monthly && `Simpanan bulanan · ${formatMyr(p.monthly)}`,
+    ...(p.funds ?? []).map(progress),
+    p.extendedChat && "Sembang bebas · sehingga 8 pasang (24 jam)",
     p.priority && `Keutamaan · ${p.priority}`,
     p.style && `Gaya bahasa · ${p.style}`,
   ].filter(Boolean);
@@ -28,7 +32,8 @@ export function describeMemory(p: PlanningMemory) {
 export const memoryNotice = "Disimpan pada sambungan Telegram ini sehingga dipadam atau sambungan diputuskan. /cancel hanya mengosongkan konteks sementara.";
 type Field = keyof PlanningMemory;
 export type PlanRequest =
-  | { kind: "view" | "daily" }
+  | FundRequest
+  | { kind: "view" | "daily" | "funds" }
   | { kind: "purchase"; amount: string }
   | { kind: "goal"; target?: string }
   | { kind: "subscription"; name: string }
@@ -49,6 +54,10 @@ const change = (field: Field, patch: unknown): PlanRequest => {
 export function planRequest(message: string): PlanRequest | null {
   const text = message.trim().replace(/[!?.]+$/, "").replace(/\s+/g, " ");
   if (/^(?:(?:semak|tunjuk|lihat|apa|show) )?(?:memori|memory|my memory)(?: saya| aku)?$|^apa (?:yang )?(?:kau|awak) ingat (?:tentang|pasal) (?:aku|saya)$/i.test(text)) return { kind: "view" };
+  if (/^\/konteks (?:4|8)$/i.test(text)) return { kind: "change", field: "extendedChat", change: text.endsWith("8") ? { extendedChat: true } : null };
+  if (/^(?:(?:semak|tunjuk|senarai|lihat) )?(?:semua )?tabung(?: saya| aku)?$/i.test(text)) return { kind: "funds" };
+  const fund = fundRequest(text);
+  if (fund) return fund;
   const forget = /^(?:lupakan|padam memori|forget)(?: memori)? (.+)$|^padam (semua) memori$/i.exec(text);
   if (forget) {
     const key = (forget[1] ?? forget[2]).toLowerCase();
@@ -79,7 +88,7 @@ export function planRequest(message: string): PlanRequest | null {
   const goal = /^(?:(?:nak|mahu) (?:kumpul|simpan)|sasaran(?: simpanan)?|matlamat|(?:my )?goal(?: is)?|i want to save)\s+((?:rm\s*)?\d.*?)(?: (?:untuk|for) (.+))?$/i.exec(phrase);
   if (goal) {
     const name = goal[2] ?? "simpanan";
-    if (sensitiveInput.test(name) || /\d|[\r\n]/.test(name)) return invalid("Pilih nama sasaran ringkas tanpa maklumat sensitif.");
+    if (sensitiveInput.test(name) || /[\r\n]|\brm\s*\d/i.test(name) || !/\p{L}/u.test(name)) return invalid("Pilih nama sasaran ringkas tanpa maklumat sensitif.");
     return change("goal", { goal: { name, target: goal[1] } });
   }
   const saved = /^(?:dah simpan|sudah simpan|simpanan terkumpul|simpanan semasa|i have saved|already saved|saved)\s+(.+)$/i.exec(phrase);

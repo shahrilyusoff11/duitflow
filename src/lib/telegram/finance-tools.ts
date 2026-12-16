@@ -122,18 +122,20 @@ export function parseManagement(text: string, categories: TelegramCategory[]) {
     change: pair ? { mode: "rename", name: pair[2] } : { mode: "delete" } } satisfies FinanceMutation };
 }
 
-export const notificationHelp = "Tetapan Telegram\n• /peringatan bil 3 — ingatkan sehingga 3 hari sebelum matang (0–30)\n• /peringatan bajet 80 — ingatkan apabila belanja capai 80% had (1–100)\n• /peringatan bil off · /peringatan bajet off · /peringatan off\n• /mingguan Isnin — ringkasan pada hari pilihan, sekitar 9–10 pagi waktu Malaysia\n• /mingguan off — hentikan ringkasan";
+export const notificationHelp = "Tetapan Telegram\n• /peringatan bil 3 — ingatkan sehingga 3 hari sebelum matang (0–30)\n• /peringatan bajet 80 — ingatkan apabila belanja capai 80% had (1–100)\n• /peringatan bil off · /peringatan bajet off · /peringatan off\n• /mingguan Isnin — ringkasan pada hari pilihan, sekitar 9–10 pagi waktu Malaysia\n• /mingguan off — hentikan ringkasan\n• /amaran on atau /amaran off — kenaikan belanja ≥50% dan ≥RM50 berbanding hari yang sama bulan lepas, maksimum sekali sebulan";
 
 export function describeNotifications(settings: NotificationSettings) {
   return [
     `Bil: ${settings.billReminderDays === null ? "mati" : settings.billReminderDays === 0 ? "hari matang" : `${settings.billReminderDays} hari sebelum matang`}`,
     `Bajet: ${settings.budgetReminderPercent === null ? "mati" : `${settings.budgetReminderPercent}% daripada had`}`,
+    `Amaran belanja: ${settings.spendingAlerts ? "hidup (sekali sebulan jika naik sekurang-kurangnya 50% dan RM50)" : "mati"}`,
     `Ringkasan: ${settings.weeklyDigestDay === null ? "mati" : weekdayNames[settings.weeklyDigestDay - 1]}`,
   ].join("\n");
 }
 
 export function notificationChange(command: string, input: string) {
   const value = input.trim().toLowerCase();
+  if (command === "amaran") return value === "on" || value === "off" ? { spendingAlerts: value === "on" } : undefined;
   if (command === "mingguan") {
     const day = weekdayNames.findIndex((name) => name.toLowerCase() === value) + 1;
     if (value === "off" || day) return { weeklyDigestDay: day || null };
@@ -151,7 +153,16 @@ export function notificationChange(command: string, input: string) {
 
 export function describeFinanceMutation(proposal: FinanceMutation) {
   if (proposal.operation === "planning_memory") {
-    if (proposal.field === "all") return "Padam semua memori perancangan? Rekod transaksi, bil dan bajet kekal.";
+    if (proposal.field === "all") return "Padam semua memori perancangan, semua tabung dan sejarah sembang sementara? Rekod transaksi, bil dan bajet kekal.";
+    if (proposal.field === "extendedChat") return proposal.next.extendedChat
+      ? "Benarkan sehingga 8 pasang soalan dan jawapan umum (24 jam) disimpan secara tersulit dan dihantar kepada DeepSeek apabila Sembang bebas aktif? /konteks 4 untuk kembali."
+      : "Kembali kepada 4 pasang soalan dan jawapan umum dan kosongkan sejarah sembang sementara?";
+    if (proposal.field === "funds") {
+      const fund = proposal.fundChange;
+      const title = fund?.remove ? `Padam tabung “${fund.name}” bersama jumlah terkumpul dan kadar bulanannya?`
+        : `Kemas kini tabung ${fund?.name ?? "simpanan"}`;
+      return [title, "Memori selepas pengesahan", describeMemory(proposal.next), "Hanya catatan perancangan. Tiada wang dipindahkan.", memoryNotice].join("\n");
+    }
     const labels = { payday: "hari gaji", goal: "sasaran", saved: "jumlah terkumpul", monthly: "simpanan bulanan", priority: "keutamaan", style: "gaya bahasa" };
     const remove = !(proposal.field in proposal.next);
     const notice = proposal.field === "style" && !remove ? "\nDalam Sembang bebas, hanya pilihan gaya ini turut dihantar kepada DeepSeek." : "";

@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 const transport = vi.hoisted(() => ({ request: vi.fn(), end: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("node:https", () => ({ request: transport.request }));
-import { answerCallbackQuery, sendMessage, TelegramTransportError, TELEGRAM_FETCH_TIMEOUT_MS } from "../../src/lib/telegram/transport";
+import { answerCallbackQuery, sendMessage, sendPhoto, TelegramTransportError, TELEGRAM_FETCH_TIMEOUT_MS } from "../../src/lib/telegram/transport";
 
 function upstream(body: unknown, status = 200, error?: Error) {
   transport.request.mockImplementation((_options, respond) => {
@@ -35,6 +35,17 @@ describe("Telegram transport", () => {
     expect(options.headers["Cache-Control"]).toBe("no-store");
     expect(options.signal).toBeInstanceOf(AbortSignal);
     expect(JSON.parse(transport.end.mock.calls[0][0].toString())).toEqual({ chat_id: "12345", text: "Synthetic <b>text</b>", protect_content: true, link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[{ text: "Sahkan", callback_data: "c:00000000-0000-4000-8000-000000000000" }]] } });
+  });
+  it("uploads a protected multipart image and refuses arbitrary files", async () => {
+    await expect(sendPhoto("12345", Buffer.from("bad"), "Test")).rejects.toThrow();
+    expect(transport.request).not.toHaveBeenCalled();
+    await sendPhoto("12345", Buffer.from("89504e470d0a1a0a", "hex"), "Test");
+    const options = transport.request.mock.calls[0][0];
+    expect(options.headers["Content-Type"]).toContain("multipart/form-data; boundary=");
+    expect(options.path.endsWith("/sendPhoto")).toBe(true);
+    const body = transport.end.mock.calls[0][0].toString();
+    expect(body).toContain('name="protect_content"\r\n\r\ntrue');
+    expect(body).toContain('name="photo"; filename="duitflow.png"');
   });
   it("answers callback spinners", async () => {
     await answerCallbackQuery("synthetic-id", "Sudah diproses.");

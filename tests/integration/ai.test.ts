@@ -146,6 +146,22 @@ describe("free chat with a second, explicit text-sharing permission", () => {
     expect(await telegram.getPendingAction(alice, sender)).toBeNull();
   });
 
+  it("extends general context only after confirmation and clears it on opt-out", async () => {
+    await enable();
+    const id = (await link()).id;
+    await deliver(message(1300, "/konteks 8"));
+    const proposal = await telegram.getPendingAction(alice, sender);
+    expect((await link()).planningMemory).toBeNull();
+    await deliver(callback(1301, proposal!.id));
+    for (let n = 1; n <= 9; n++) await dialogueMemory(alice, sender, id, 1301 + n, now, { question: `Soalan ${n}`, answer: "Musytari." });
+    const history = await dialogueMemory(alice, sender, id, 1311, now);
+    expect(history).toHaveLength(8);
+    expect(history?.[0].question).toBe("Soalan 2");
+    await deliver(message(1312, "/konteks 4"));
+    await deliver(callback(1313, (await telegram.getPendingAction(alice, sender))!.id));
+    expect((await link()).dialogue).toBeNull();
+  });
+
   it("isolates chat per live link and refuses stale or expired turns", async () => {
     await enable();
     await connect(bob, bobSender);

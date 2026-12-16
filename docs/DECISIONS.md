@@ -20,6 +20,21 @@
   Financial review greetings come from a fixed list. Require a monetary unit
   for prices embedded in scenarios so item counts cannot be priced as MYR.
 
+## 2026-12-16 — Planning conversations, savings and alerts
+
+Keep the existing primary goal fields for compatibility and store up to
+seven additional goals on the versioned Telegram profile. Named changes
+are confirmed against that version. Purchases use expiring clarification
+state. Only confirmed plans become goals. Keep prices and goal data out
+of general chat history. Free chat defaults to four pairs. Extending the
+window to eight requires a separate confirmed choice on the connection.
+
+Use the existing daily notification job and delivery ledger. A false-by-default
+flag controls spending alerts separately from reminders. Compare equal day
+counts, require prior activity and both a relative and absolute increase,
+then send at most one alert per calendar month. Render charts locally with
+Next ImageResponse and upload the bytes directly to the private chat.
+
 ## 2026-12-13 — Planning memory, forecasts and Telegram corrections
 
 Store a small validated profile on the private Telegram connection. Each

@@ -14,7 +14,7 @@ type Tx = Prisma.TransactionClient;
 type LedgerChange = Extract<FinanceMutation, { operation: "change_transaction" }>;
 
 export const notificationFields = {
-  billReminderDays: true, budgetReminderPercent: true, weeklyDigestDay: true,
+  billReminderDays: true, budgetReminderPercent: true, weeklyDigestDay: true, spendingAlerts: true,
 } as const;
 
 export async function readRecordContext(userId: string, sender: string, connectionId: string, updateId: number, now: Date) {
@@ -174,7 +174,7 @@ export async function getNotificationSettings(userId: string, sender: string) {
       where: { id, userId }, select: { ...notificationFields, notificationVersion: true },
     });
     return { version: row.notificationVersion, settings: notificationSettingsSchema.parse({
-      billReminderDays: row.billReminderDays, budgetReminderPercent: row.budgetReminderPercent, weeklyDigestDay: row.weeklyDigestDay,
+      billReminderDays: row.billReminderDays, budgetReminderPercent: row.budgetReminderPercent, weeklyDigestDay: row.weeklyDigestDay, spendingAlerts: row.spendingAlerts,
     } satisfies NotificationSettings) };
   });
 }
@@ -214,7 +214,8 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
   if (payload.operation === "planning_memory") {
     const changed = await tx.telegramConnection.updateMany({
       where: { id: connectionId, userId, planningVersion: payload.version },
-      data: { planningMemory: Object.keys(payload.next).length ? payload.next : Prisma.DbNull, planningVersion: { increment: 1 } },
+      data: { planningMemory: Object.keys(payload.next).length ? payload.next : Prisma.DbNull, planningVersion: { increment: 1 },
+        ...((payload.field === "extendedChat" || payload.field === "all") && !payload.next.extendedChat ? { dialogue: null } : {}) },
     });
     return changed.count ? { kind: "MANAGED" as const, message: payload.field === "all"
       ? "Semua memori perancangan dipadam. Rekod kewangan dan bil kekal." : "Memori perancangan dikemas kini. Taip /memori untuk semak." } : stale;

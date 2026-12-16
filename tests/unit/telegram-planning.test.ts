@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
+import { manageFund, reservedSavings } from "../../src/lib/telegram/funds";
+import { purchaseTurn } from "../../src/lib/telegram/purchase";
 import { planRequest } from "../../src/lib/telegram/planning";
 import { payWindow, savingsProjection } from "../../src/lib/telegram/forecast";
 import { reviseDraft } from "../../src/lib/telegram/draft";
@@ -39,6 +41,32 @@ describe("planning boundaries", () => {
     expect(savingsProjection({ monthly: "0.10", saved: "0.10" }, "2026-12-31", "0.31")).toContain("3 bulan · sekitar 2027-03");
     expect(savingsProjection({ saved: "20.00" }, "2026-12-31", "10")).toContain("sudah dicapai");
   });
+  it("distinguishes future purchases and model numbers from real expenses", () => {
+    expect(purchaseTurn("Aku dah beli PS5 RM300")).toBeNull();
+    expect(purchaseTurn("Bro, aku nk beli iPhone 16 lah")).toEqual({ operation: "plan_purchase", item: "iPhone 16", months: 10 });
+    expect(purchaseTurn("Kalau aku beli PS5 RM2.3k, cukup tak duit sampai gaji?")).toMatchObject({ item: "PS5", amount: "2300.00" });
+    expect(purchaseTurn("Dalam 2.3k kot")).toBeNull();
+    expect(purchaseTurn("Kalau beli 50 sen, cukup sampai gaji?")).toBeNull();
+    expect(purchaseTurn("Nak beli buku 12 ringgit 50 sen")).toMatchObject({ item: "buku", amount: "12.50" });
+    const state = { operation: "plan_purchase", item: "PS5", months: 10 } as const;
+    expect(purchaseTurn("tak jadi", state)).toBe("cancel");
+    expect(purchaseTurn("0 bulan", state)).toContain("120");
+    expect(purchaseTurn("RM0", state)).toContain("positif");
+    expect(purchaseTurn("ya", state)).toContain("Berapa harga");
+    expect(purchaseTurn("Makan RM12", state)).toBeNull();
+  });
+
+  it("caps savings at the outstanding amount and protects duplicate and full plans", () => {
+    const memory = { goal: { name: "Study", target: "100.00" }, saved: "99.99", monthly: "30.00",
+      funds: Array.from({ length: 7 }, (_, n) => ({ name: `Goal ${n}`, target: "100.00", monthly: "1.00", saved: "100.00" })) };
+    expect(reservedSavings(memory).total.toFixed(2)).toBe("0.01");
+    const create = { kind: "fund", action: "create", name: "study", amount: "35.00" } as const;
+    expect(manageFund(memory, create)).toContain("sudah wujud");
+    expect(manageFund(memory, { ...create, name: "Travel" })).toContain("Had 8");
+    expect(manageFund(memory, { ...create, action: "remove", name: "unknown" })).toContain("tiada");
+    expect(memory.goal.target).toBe("100.00");
+  });
+
   it("does not mutate the caller's draft or guess a target", () => {
     const input = { transactions: [{ type: "EXPENSE", categoryId: "food", description: "Synthetic", amount: "9.00", occurredOn: "2026-12-13" }] };
     expect(reviseDraft("Eh silap RM0", input, [], new Date())).toHaveProperty("error");

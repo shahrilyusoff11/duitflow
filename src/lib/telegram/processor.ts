@@ -1,5 +1,7 @@
 import "server-only";
 import { editHint, reviseDraft } from "./draft";
+import { purchaseQuestion, purchaseTurn } from "./purchase";
+import { purchaseSchema } from "./schemas";
 import { planRequest } from "./planning";
 import { getPlanningMemory, planAnswer } from "./forecast";
 import { localReview, scenarioAmount, signalsFor, type Review } from "@/lib/ai/assistant";
@@ -8,12 +10,12 @@ import { dialogueMemory } from "./dialogue-memory";
 import { prepareAiInput } from "@/lib/ai/input";
 import { getAiConfig } from "@/lib/config/ai";
 import { budgetIdeas, buildReview, monthlyAnalysis, previousSignal } from "./review";
-import { resolveRelativeDate, todayInMalaysia } from "@/lib/finance/dates";
+import { resolveRelativeDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { formatMyr } from "@/lib/finance/money";
 import { monthSchema } from "@/lib/finance/validation";
 import { approvePendingAction, cancelPendingAction, duplicateApprovalCode, getActionForUpdate, getPendingAction, getTelegramBills, getTelegramBudgets, getTelegramCategories, getTelegramFinanceTopic, getTelegramReport, queryTelegramFinance, redeemLinkToken, replacePendingAction, resolveTelegramUser, setTelegramFinanceTopic, TelegramAccessError } from "./dal";
 import { clarificationQuestion, continueClarification, parseTelegramText, type TelegramCategory } from "./parser";
-import { answerCallbackQuery, sendMessage } from "./transport";
+import { answerCallbackQuery, sendMessage, sendPhoto, TelegramTransportError } from "./transport";
 import { billClarificationSchema, billPaymentClarificationSchema, pendingClarificationSchema, pendingProposalSchema, transactionSelectionSchema, type BillProposal, type FinanceMutation, type RecordContext } from "./schemas";
 import { billQuestion, continueBillDraft, describeBillProposal, parseBillIntent, prepareBillDraft, readBillNameReply, type BillIntent } from "./bills";
 import type { TelegramUpdate } from "./update";
@@ -35,7 +37,10 @@ Sembang bebas (pilihan di Tetapan)
 • Bro, rasa macam pokai bulan ni. Tolong tengok?
 
 Memori dan ramalan
-• /memori · /ramal
+• /memori · /ramal · /tabung
+• /konteks 8 atau /konteks 4 · sejarah Sembang bebas
+• Bro aku rasa nak beli PS5 lah
+• Tambah RM50 ke tabung kahwin
 • Gaji aku masuk setiap 25 hari bulan
 • Aku nak kumpul RM5000 untuk kahwin
 • Dah simpan RM800
@@ -83,7 +88,7 @@ Bil dan ansuran
 • Padam bil internet
 
 /balance · /budget · /report · /bills · /kategori
-/peringatan · /mingguan · /link
+/peringatan · /mingguan · /amaran · /carta · /link
 /cancel — batal cadangan dan kosongkan konteks
 
 Semak butiran dahulu. Hanya butang Sahkan menyimpan perubahan.`;
@@ -143,6 +148,10 @@ async function presentStored(chatId: string, pending: Pending, categories: Teleg
     }
     let question: string;
     if (!("operation" in payload.data)) question = clarificationQuestion(payload.data, categories);
+    else if (payload.data.operation === "plan_purchase") {
+      const forecast = payload.data.amount && await planAnswer(linked.id, chatId, linked.connectionId, { kind: "purchase", amount: payload.data.amount }, new Date());
+      question = purchaseQuestion(payload.data, typeof forecast === "string" ? forecast : undefined);
+    }
     else if (payload.data.operation === "create_bill") question = `${billQuestion(payload.data.bill, categories)} /cancel untuk batal.`;
     else if (payload.data.operation === "choose_transaction") {
       const ids = payload.data.choices;
@@ -180,9 +189,10 @@ async function presentStored(chatId: string, pending: Pending, categories: Teleg
 }
 
 type Proposed = { kind: "PROPOSAL" | "CLARIFICATION"; payload: unknown };
-async function present(user: LinkedUser, chatId: string, result: Proposed, categories: TelegramCategory[], updateId: number, clarificationId?: string) {
+async function present(user: LinkedUser, chatId: string, result: Proposed, categories: TelegramCategory[], updateId: number, clarificationId?: string, expectedPendingId?: string | null) {
+  const guard = clarificationId ? { clarificationId } : expectedPendingId === undefined ? undefined : { pendingId: expectedPendingId };
   const pending = await replacePendingAction(user.id, chatId, result.kind, result.payload,
-    { connectionId: user.connectionId, updateId }, clarificationId ? { clarificationId } : undefined);
+    { connectionId: user.connectionId, updateId }, guard);
   // The DAL can return an existing action for a replay. Render its persisted
   // values and status, never a newly parsed interpretation of the same update.
   if (!pending) { await reply(chatId, "Soalan tadi sudah berubah atau tamat tempoh. Hantar butiran penuh semula."); return; }
@@ -314,9 +324,13 @@ async function processMessage(update: TelegramUpdate) {
   const message = update.message;
   if (!message || message.from.is_bot || message.chat.type !== "private" || message.chat.id !== message.from.id || !message.text?.trim()) return;
   const chatId = String(message.chat.id), telegramUserId = String(message.from.id);
-  const shortcuts = new Map([["/memori", "memori saya"], ["/memory", "memori saya"], ["/ramal", "berapa boleh belanja sehari"], ["/forecast", "berapa boleh belanja sehari"], ["/undo", "undo transaksi terakhir"]]);
-  const text = shortcuts.get(message.text.trim().toLowerCase()) ?? message.text.trim();
-  const command = /^\/([a-z]+)(?:@\w+)?(?:\s+(.+))?$/i.exec(text);
+  const shortcuts = new Map([["/tabung", "semua tabung"], ["/memori", "memori saya"], ["/memory", "memori saya"], ["/ramal", "berapa boleh belanja sehari"], ["/forecast", "berapa boleh belanja sehari"], ["/undo", "undo transaksi terakhir"]]);
+  const raw = message.text.trim();
+  const chart = /^(?:(?:tolong |boleh )?(?:tunjuk(?:kan)?|bagi|lihat|buat|show) )?(?:carta|graf|chart)(?: (?:belanja|kewangan))?(?: (bulan (?:ini|ni|lepas|lalu)|\d{4}-\d{2}))?[?.!]*$/i.exec(raw);
+  const period = chart?.[1];
+  const chartPeriod = period && /lepas|lalu/i.test(period) ? shiftMonth(todayInMalaysia().slice(0, 7), -1) : period && /^\d/.test(period) ? period : "";
+  const text = chart ? `/carta ${chartPeriod}`.trim() : shortcuts.get(raw.toLowerCase()) ?? raw;
+  const command = /^\/konteks (?:4|8)$/i.test(text) ? null : /^\/([a-z]+)(?:@\w+)?(?:\s+(.+))?$/i.exec(text);
   if (command && command[1].toLowerCase() === "start" && command[2]) {
     const token = command[2].trim();
     const result = /^[A-Za-z0-9_-]{32,64}$/.test(token) ? await redeemLinkToken(token, telegramUserId) : "INVALID";
@@ -334,7 +348,7 @@ async function processMessage(update: TelegramUpdate) {
   const turn = { connectionId: user.connectionId, updateId: update.update_id };
   if (command) {
     const operation = command[1].toLowerCase();
-    if (operation === "peringatan" || operation === "mingguan") {
+    if (operation === "peringatan" || operation === "mingguan" || operation === "amaran") {
       const previous = await getActionForUpdate(user.id, telegramUserId, update.update_id);
       if (previous) { await presentStored(chatId, previous, [], user); return; }
       const setting = await getNotificationSettings(user.id, telegramUserId);
@@ -365,7 +379,7 @@ async function processMessage(update: TelegramUpdate) {
       await replyWithRecords(chatId, billList(bills, todayInMalaysia()), user, update.update_id, "bill", bills.slice(0, 10).map((bill) => bill.id));
       return;
     }
-    if (!["balance", "budget", "report"].includes(operation)) { await reply(chatId, help); return; }
+    if (!["balance", "budget", "report", "carta", "chart"].includes(operation)) { await reply(chatId, help); return; }
     const periodResult = monthSchema.safeParse(command[2]?.trim() ?? todayInMalaysia().slice(0, 7));
     if (!periodResult.success) { await reply(chatId, "Bulan tidak sah. Cuba /balance atau /balance 2026-11 (YYYY-MM, tahun 2000–2100)."); return; }
     const period = periodResult.data;
@@ -374,6 +388,21 @@ async function processMessage(update: TelegramUpdate) {
       await reply(chatId, budgets.length ? `Bajet ${period}:\n${budgets.map((row) => `${row.categoryName}: belanja ${formatMyr(row.spent)} / ${formatMyr(row.limitAmount)}; baki ${formatMyr(row.remaining)}`).join("\n")}` : `Tiada bajet untuk ${period}. Cuba ‘Bajet makan ${period} RM400’.`, undefined, user);
     } else {
       const report = await getTelegramReport(user.id, telegramUserId, period);
+      if (operation === "carta" || operation === "chart") {
+        const image = await import("./chart").then(({ renderChart }) => renderChart(report, period)).catch(() => null);
+        if (image) {
+          const current = await resolveTelegramUser(chatId);
+          if (current?.id !== user.id || current.connectionId !== user.connectionId) return;
+          const caption = [`DuitFlow · ${period}`, `Pendapatan ${formatMyr(report.income)} · Belanja ${formatMyr(report.expense)} · Bersih ${formatMyr(report.net)}`,
+            ...report.breakdown.slice(0, 5).map((item) => `${item.categoryName} · ${formatMyr(item.amount)}`), `/report ${period}`].join("\n");
+          try { await sendPhoto(chatId, image, caption); return; }
+          catch (error) {
+            if (!(error instanceof TelegramTransportError) || error.retryable) throw error;
+          }
+        }
+        await reply(chatId, renderMonthlyReport(report, period, "FULL"), undefined, user);
+        return;
+      }
       const content = renderMonthlyReport(report, period, operation === "balance" ? "BALANCE" : "FULL");
       if (operation === "report") await replyWithRecords(chatId, content, user, update.update_id, "transaction", report.recent.map((row) => row.id));
       else await reply(chatId, content, undefined, user);
@@ -419,13 +448,29 @@ async function processMessage(update: TelegramUpdate) {
       const hints = [];
       if (memory.priority === "bil") hints.push("Keutamaan anda ialah bil. Semak /bills sebelum belanja pilihan.");
       if (memory.priority === "hutang") hints.push("Keutamaan anda ialah hutang. Semak tarikh ansuran di /bills.");
-      if (memory.goal) hints.push(`Sasaran ${memory.goal.name} · ${formatMyr(memory.goal.target)}. Tanya ‘Bila boleh capai sasaran?’`);
+      if (memory.funds?.length) hints.push(`Anda ada ${memory.funds.length + 1} tabung. Semak kemajuan di /tabung.`);
+      else if (memory.goal) hints.push(`Sasaran ${memory.goal.name} · ${formatMyr(memory.goal.target)}. Tanya ‘Bila boleh capai sasaran?’`);
       else if (memory.priority === "simpanan") hints.push("Keutamaan anda ialah simpanan. Tetapkan sasaran melalui /memori.");
       if (hints.length) answer.text = hints.join("\n") + "\n\n" + answer.text;
     }
     await replyWithRecords(chatId, answer.text, user, updateId, "transaction", answer.ids);
     await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, answer.topic, now);
   };
+  const activePurchase = purchaseSchema.safeParse(clarification?.payload).data;
+  const purchase = purchaseTurn(greeted, activePurchase);
+  if (purchase) {
+    if (typeof purchase === "string") {
+      if (purchase === "cancel") await dismissClarification();
+      await reply(chatId, purchase === "cancel" ? "Simulasi dibatalkan." : purchase, undefined, user);
+    } else if ("operation" in purchase) {
+      await present(user, chatId, { kind: "CLARIFICATION", payload: purchase }, categories, updateId, clarification?.id, pending?.id ?? null);
+    } else {
+      const result = await planAnswer(user.id, chatId, user.connectionId, purchase, now);
+      if (typeof result === "string") await reply(chatId, result, undefined, user);
+      else await present(user, chatId, { kind: "PROPOSAL", payload: result }, categories, updateId, clarification?.id, pending?.id ?? null);
+    }
+    return;
+  }
   if (/^(?:(?:ha|haa|haah)[ ,]+)?(?:ya|yes|ok|okay|boleh|sahkan|go ahead)(?:[, ]+(?:buatlah|buat la|teruskan|please))?[.!]*$/i.test(chatText)) {
     if (!pending && user.assistant && !/^sahkan/i.test(chatText)) {
       const topic = await getTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, now);
@@ -467,8 +512,11 @@ async function processMessage(update: TelegramUpdate) {
   const planning = planRequest(request);
   if (planning) {
     const result = await planAnswer(user.id, telegramUserId, user.connectionId, planning, now);
-    if (typeof result === "string") await reply(chatId, result, undefined, user);
-    else await present(user, chatId, { kind: "PROPOSAL", payload: result }, categories, updateId);
+    if (typeof result === "string") {
+      if (activePurchase && clarification && (planning.kind === "purchase" || planning.kind === "subscription"))
+        await dismissClarification();
+      await reply(chatId, result, undefined, user);
+    } else await present(user, chatId, { kind: "PROPOSAL", payload: result }, categories, updateId, clarification?.id, pending?.id ?? null);
     return;
   }
   const management = parseManagement(request, categories);

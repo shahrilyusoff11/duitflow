@@ -127,6 +127,9 @@ Jangan taip nama penuh, maklumat bank, kata laluan atau rahsia. DuitFlow
 cuba menapis amaun dan corak sensitif. Sehingga empat pasang soalan dan
 jawapan umum disimpan secara disulitkan selama maksimum 24 jam setiap
 pasangan dan boleh dihantar semula untuk memahami soalan susulan.
+Untuk benarkan sehingga lapan pasang, taip /konteks 8 dan tekan Sahkan.
+Pilihan ini hanya berfungsi apabila Sembang bebas dihidupkan. Sahkan
+/konteks 4 untuk kembali kepada empat dan kosongkan sejarah sementara.
 
 Taip /cancel untuk kosongkan ingatan ini, atau matikan Sembang bebas
 di Tetapan. Ini tidak memadam chat Telegram atau cache DeepSeek.
@@ -170,8 +173,8 @@ Tekan Sahkan sebelum beralih ke tetapan seterusnya.
 
 "Dah simpan" menetapkan jumlah keseluruhan yang sudah terkumpul.
 "Simpan RM300 sebulan" menetapkan kadar untuk ramalan. Kedua-duanya
-tidak mencipta transaksi atau menggerakkan wang. Ada satu sasaran aktif.
-Jika menukar sasaran, semak semula jumlah terkumpul dan kadar bulanan.
+tidak mencipta transaksi atau menggerakkan wang. Jika ada beberapa
+tabung, sebut nama tabung setiap kali mengubah jumlah atau kadar.
 
    /memori
    Berapa aku boleh belanja sehari?
@@ -203,7 +206,9 @@ DeepSeek. Butiran sasaran dan tarikh gaji kekal dalam DuitFlow.
 
 Memori perancangan kekal pada sambungan Telegram sehingga anda padam
 atau putuskan sambungan. /cancel hanya mengosongkan konteks sementara.
-Untuk buang kedua-duanya, sahkan "Padam semua memori" kemudian /cancel.
+Sahkan "Padam semua memori" untuk memadam semua tabung, pilihan perancangan
+dan sejarah sembang sementara. Taip /cancel untuk turut membatalkan draf
+atau soalan semasa.
 
 
 9. EDIT DRAF DAN SEMAK REKOD BERGANDA
@@ -228,11 +233,66 @@ Untuk membatalkan draf, tekan Batal. Untuk memadam transaksi terakhir
 yang telah disimpan, taip /undo dan semak rekod dahulu.
 
 
+10. RANCANG BELIAN TANPA MENGGANGGU TABUNG LAIN
+
+Cuba satu baris pada satu masa dalam tempoh 10 minit setiap balasan.
+
+   Bro aku rasa nak beli PS5 lah
+   Dalam 2.3k kot
+   Kalau 12 bulan pula?
+   Ha buatlah tapi jangan kacau duit kahwin aku
+
+Bot tunjuk kesan belian RM2300 terhadap ruang belanja harian. Semak
+juga had jika simpanan bulanan masih perlu diasingkan. Pilihan asal
+ialah 10 bulan. Balas dengan tempoh 1 hingga 120 bulan untuk menukarnya.
+Semak draf tabung berasingan dan tekan Sahkan. Taip /cancel untuk batal.
+
+Anda boleh simpan sehingga lapan tabung. Nama sama mengubah sasaran,
+nama baharu menambah tabung. Contoh arahan untuk tabung berasingan.
+
+   Aku nak kumpul RM1200 untuk percutian
+   Simpan RM100 sebulan untuk percutian
+   Dah simpan RM200 untuk percutian
+   Tambah RM50 ke tabung percutian
+   Bila boleh capai sasaran percutian?
+   /tabung
+   Padam tabung percutian
+
+Selepas tambahan RM50, catatan percutian menjadi RM250. Semak dan
+sahkan setiap perubahan. Padam tabung turut memadam catatan jumlah
+terkumpul dan kadar bagi tabung itu sahaja.
+
+
+11. CARTA DAN AMARAN
+
+   /carta
+   /carta 2026-11
+   Tunjuk graf belanja bulan lepas
+
+Carta menunjukkan jumlah bersih, pendapatan, belanja dan sehingga lima
+kategori belanja tertinggi. Gunakan /report untuk versi teks.
+
+   /amaran on
+   /amaran off
+
+Amaran dimatikan pada awalnya. Selepas anda sahkan, bot menyemak sekali
+sehari dan menghantar paling banyak satu amaran sebulan. Bot membandingkan
+jumlah belanja mengikut keterangan atau kategori untuk bilangan hari yang
+sama bulan lepas. Contoh RM100 menjadi RM150. Kenaikan perlu mencapai
+kedua-dua had 50% dan RM50, dengan belanja bulan lepas melebihi sifar.
+Untuk peringatan bil, gunakan /peringatan bil 3 secara berasingan.
+
+
 RUJUKAN PANTAS
 
 /help             Contoh mesej dan arahan
 /memori           Lihat memori perancangan
 /ramal            Anggaran had belanja harian
+/tabung           Kemajuan setiap sasaran
+/carta            Graf bulanan
+/amaran           Semak tetapan amaran belanja
+/konteks 8        Benarkan lapan pasang soalan dan jawapan umum
+/konteks 4        Kembali ke empat dan kosongkan sejarah sementara
 /undo             Pratonton pemadaman transaksi terakhir
 /balance          Pendapatan tolak belanja direkod bulan ini
 /report           Ringkasan dan transaksi terkini

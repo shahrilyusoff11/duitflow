@@ -207,6 +207,7 @@ model TelegramConnection {
   billReminderDays      Int?
   budgetReminderPercent Int?
   weeklyDigestDay      Int?
+  spendingAlerts       Boolean   @default(false)
   notificationVersion  Int      @default(0)
   planningMemory       Json?
   planningVersion      Int      @default(0)

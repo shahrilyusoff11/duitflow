@@ -21,7 +21,7 @@ describe("bounded direct DeepSeek adapter (mock HTTP only)", () => {
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body.messages[0].content).toContain("dialogue.history");
     expect(JSON.parse(body.messages[1].content).dialogue).toEqual(dialogue);
-    await expect(provider.parse({ ...request, dialogue: { ...dialogue, history: Array(5).fill(dialogue.history[0]) } }, signal)).rejects.toThrow("AI_PROVIDER_UNAVAILABLE");
+    await expect(provider.parse({ ...request, dialogue: { ...dialogue, history: Array(9).fill(dialogue.history[0]) } }, signal)).rejects.toThrow("AI_PROVIDER_UNAVAILABLE");
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 

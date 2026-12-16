@@ -3,11 +3,12 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:cr
 import { z } from "zod";
 import { getDatabase } from "@/lib/db";
 import { financeTopicSchema } from "@/lib/ai/schemas";
+import { planningSchema } from "./schemas";
 import { dialoguePair, type Pair } from "@/lib/ai/dialogue";
 import { authorizeTelegram, TelegramAccessError } from "./access";
 
 const windowMs = 86_400_000;
-const turns = z.array(dialoguePair.extend({ at: z.number().int().positive() })).max(4);
+const turns = z.array(dialoguePair.extend({ at: z.number().int().positive() })).max(8);
 type Turns = z.infer<typeof turns>;
 
 // Bind ciphertext to one link. A rotated auth secret invalidates old context.
@@ -25,7 +26,7 @@ function encrypt(connectionId: string, rows: Turns) {
 }
 
 function decrypt(connectionId: string, value: string | null, now: Date): Turns {
-  if (!value || value.length > 100_000) return [];
+  if (!value || value.length > 260_000) return [];
   try {
     const data = Buffer.from(value, "base64");
     const cipher = createDecipheriv("aes-256-gcm", keyFor(connectionId), data.subarray(0, 12));
@@ -43,17 +44,18 @@ export async function dialogueMemory(userId: string, sender: string, connectionI
     if (link.id !== connectionId) throw new TelegramAccessError();
     const row = await tx.telegramConnection.findFirst({
       where: { userId, id: connectionId, user: { deepseekFreeChatEnabled: true } },
-      select: { dialogue: true, dialogueExpiresAt: true, dialogueUpdateId: true, financeTopic: true },
+      select: { planningMemory: true, dialogue: true, dialogueExpiresAt: true, dialogueUpdateId: true, financeTopic: true },
     });
     if (!row || (row.dialogueExpiresAt && row.dialogueExpiresAt > now &&
       row.dialogueUpdateId !== null && row.dialogueUpdateId >= BigInt(updateId))) return null;
-    const history = row.dialogueExpiresAt && row.dialogueExpiresAt > now ? decrypt(connectionId, row.dialogue, now) : [];
+    const limit = planningSchema.safeParse(row.planningMemory).data?.extendedChat ? 8 : 4;
+    const history = row.dialogueExpiresAt && row.dialogueExpiresAt > now ? decrypt(connectionId, row.dialogue, now).slice(-limit) : [];
     if (pair) {
       // A later "yes" belongs to the new conversation, not an old review offer.
       const topic = financeTopicSchema.safeParse(row.financeTopic);
       const review = topic.success && topic.data.updateId < updateId && topic.data.query?.operation === "assistant_review"
         ? topic.data.query : undefined;
-      const next = [...history.slice(-3), { ...dialoguePair.parse(pair), at: now.getTime() }];
+      const next = [...history.slice(1 - limit), { ...dialoguePair.parse(pair), at: now.getTime() }];
       await tx.telegramConnection.update({
         where: { id: connectionId, userId },
         data: { dialogue: encrypt(connectionId, next), dialogueUpdateId: BigInt(updateId),

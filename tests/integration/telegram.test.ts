@@ -14,11 +14,11 @@ vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
 vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));
 vi.mock("@/lib/telegram/transport", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../src/lib/telegram/transport")>(),
-  sendMessage: vi.fn(async () => undefined), answerCallbackQuery: vi.fn(async () => undefined),
+  sendPhoto: vi.fn(async () => undefined), sendMessage: vi.fn(async () => undefined), answerCallbackQuery: vi.fn(async () => undefined),
 }));
 
 import * as telegram from "../../src/lib/telegram/dal";
-import { sendMessage, answerCallbackQuery, TelegramTransportError } from "../../src/lib/telegram/transport";
+import { sendPhoto, sendMessage, answerCallbackQuery, TelegramTransportError } from "../../src/lib/telegram/transport";
 import { POST } from "../../src/app/api/telegram/webhook/route";
 import { GET as runCron } from "../../src/app/api/telegram/notifications/route";
 import { mutateTelegram } from "../../src/app/(protected)/settings/actions";
@@ -103,6 +103,88 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     expect(await send(text)).toContain("Memori selepas pengesahan");
     await press((await pending()).id);
   };
+
+  it("carries a purchase through price, term and protected goals before a single confirmed save", async () => {
+    await connect();
+    await remember("Aku nak kumpul RM5000 untuk kahwin");
+    await remember("Dah simpan RM800");
+    await remember("Simpan RM300 sebulan");
+    expect(await send("Bro aku rasa nak beli PS5 lah")).toContain("Berapa harga PS5");
+    const preview = await send("Dalam 2.3k kot");
+    expect(preview).toContain("Simulasi belian · RM 2,300.00");
+    expect(preview).toContain("RM 300.00 untuk kahwin");
+    expect(preview).toContain("RM 230.00 sebulan");
+    expect(await send("Kalau 12 bulan pula?")).toContain("RM 191.67 sebulan");
+    expect(await send("ha buatlah tapi jangan kacau duit kahwin aku")).toContain("Memori selepas pengesahan");
+    const id = (await pending()).id;
+    expect(await send("/tabung")).not.toContain("RM 191.67");
+    await press(id);
+    await press(id);
+    expect(await send("/tabung")).toContain("RM 191.67/bulan");
+    expect(await send("Dah simpan RM100")).toContain("Tabung mana");
+    expect(await send("Tabung kahwin")).toContain("RM 800.00 / RM 5,000.00");
+    expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
+  it("updates individual savings exactly, combines monthly reserves and preserves the remaining goal on removal", async () => {
+    await connect();
+    await remember("Aku nak kumpul RM5000 untuk kahwin");
+    await remember("Simpan RM300 sebulan");
+    await remember("Dah simpan RM800");
+    await remember("Aku nak kumpul RM2300 untuk PS5");
+    await remember("Simpan RM191.67 sebulan untuk PS5");
+    await remember("Tambah RM0.10 ke tabung PS5");
+    await remember("Tambah RM229.90 ke tabung ps5");
+    expect(await send("Bila boleh capai sasaran PS5?")).toContain("10%");
+    expect(await send("Tabung kahwin")).toContain("RM 800.00 / RM 5,000.00");
+    expect(await send("/ramal")).toContain("RM 491.67 untuk kahwin, PS5");
+    await remember("Padam tabung kahwin");
+    expect(await send("/tabung")).toContain("RM 230.00 / RM 2,300.00");
+    expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
+  it("sends a PNG for this account only and falls back to a report on permanent rejection", async () => {
+    await connect();
+    await db.prisma.transaction.createMany({ data: [
+      { userId: alice, categoryId: food, type: "EXPENSE", amount: "37.90", description: "Meal", occurredOn: parseDate("2026-11-05") },
+      { userId: bob, categoryId: foreignCategory, type: "EXPENSE", amount: "999.99", description: "Foreign", occurredOn: parseDate("2026-11-05") },
+    ] });
+    expect((await deliver(messageUpdate(++sequence, "/carta 2026-11"))).status).toBe(200);
+    expect(sendPhoto).toHaveBeenCalledOnce();
+    const [chat, png, caption] = vi.mocked(sendPhoto).mock.calls[0];
+    expect(chat).toBe(sender);
+    expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    expect(caption).toContain("Makanan & Minuman · RM 37.90");
+    expect(caption).not.toContain("999.99");
+    vi.mocked(sendPhoto).mockRejectedValueOnce(new TelegramTransportError(false));
+    expect(await send("Tunjuk graf belanja 2026-11")).toContain("37.90");
+    expect(await send("/carta 2026-13")).toContain("Bulan tidak sah");
+    expect(sendPhoto).toHaveBeenCalledTimes(2);
+  });
+
+  it("compares equal days in a short month and sends a confirmed spend alert at most once", async () => {
+    await connect();
+    const date = new Date("2026-03-31T01:00:00Z");
+    async function record(day: string, amount: string) {
+      await db.prisma.transaction.create({ data: { userId: alice, categoryId: food, type: "EXPENSE", amount,
+        description: "Synthetic delivery", occurredOn: parseDate(day) } });
+    }
+    await record("2026-02-28", "100.00");
+    await record("2026-03-28", "149.99");
+    await record("2026-03-31", "500.00");
+    expect(await send("/amaran on")).toContain("Amaran belanja: hidup");
+    expect((await runTelegramNotifications(date)).sent).toBe(0);
+    await press((await pending()).id);
+    expect((await runTelegramNotifications(date)).sent).toBe(0);
+    await record("2026-03-15", "0.01");
+    expect((await runTelegramNotifications(date)).sent).toBe(1);
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("RM 100.00 → RM 150.00"));
+    expect((await runTelegramNotifications(date)).sent).toBe(0);
+    await send("/amaran off");
+    await press((await pending()).id);
+    await record("2026-04-15", "1500.00");
+    expect((await runTelegramNotifications(new Date("2026-04-30T01:00:00Z"))).sent).toBe(0);
+  });
 
   it("requires confirmation, survives /cancel, supports selective erasure and isolates links", async () => {
     await connect();

@@ -62,6 +62,51 @@ async function readWeeklySpending(tx: Tx, userId: string, start: Date, end: Date
   return { total, top: top?._sum.amount && category ? `${category.name} · ${money(top._sum.amount)}` : "Tiada belanja direkod" };
 }
 
+// Compare the same number of Malaysian calendar days, even across February.
+// Prefer a specific recurring description when its increase ties the category.
+async function spendingSpike(tx: Tx, userId: string, month: string, today: Date): Promise<Event | undefined> {
+  const { start, end } = monthRange(month);
+  const previous = new Date(start);
+  previous.setUTCMonth(previous.getUTCMonth() - 1);
+  const days = Math.min(today.getUTCDate(), plusDays(start, -1).getUTCDate());
+  async function totals(from: Date) {
+    const rows = await tx.transaction.groupBy({
+      by: ["description", "categoryId"], where: expenses(userId, from, plusDays(from, days)), _sum: { amount: true },
+    });
+    const values = new Map<string, Decimal>();
+    for (const row of rows) {
+      const label = row.description.trim().replace(/\s+/g, " ").toLowerCase();
+      for (const key of [`item:${label}`, `category:${row.categoryId}`]) {
+        values.set(key, (values.get(key) ?? new Decimal(0)).plus(row._sum.amount ?? 0));
+      }
+    }
+    return values;
+  }
+  const prior = await totals(previous);
+  const current = await totals(start);
+  let top: { key: string; diff: Decimal; before: Decimal; amount: Decimal } | undefined;
+  for (const [key, amount] of current) {
+    const before = prior.get(key);
+    if (!before?.gt(0)) continue;
+    const diff = amount.minus(before);
+    if (diff.lt(50) || diff.times(2).lt(before)) continue;
+    if (!top || diff.gt(top.diff) || (diff.eq(top.diff) && key.startsWith("item:") && !top.key.startsWith("item:"))) {
+      top = { key, diff, before, amount };
+    }
+  }
+  if (!top) return;
+  const label = top.key.startsWith("item:") ? top.key.slice(5, 85)
+    : (await tx.category.findFirst({ where: { userId, id: top.key.slice(9) }, select: { name: true } }))?.name;
+  if (!label) return;
+  return {
+    eventKey: `spike:${month}`, expiresAt: plusDays(end, 14),
+    text: [`Belanja meningkat · ${label}`,
+      `Hari 1–${days} · ${isoDate(previous).slice(0, 7)} berbanding ${month}`,
+      `${money(top.before)} → ${money(top.amount)} · naik ${money(top.diff)} (${top.diff.times(100).div(top.before).toFixed(1)}%)`,
+      "Semak /carta atau hentikan amaran dengan /amaran off."].join("\n"),
+  };
+}
+
 async function collectEvents(tx: Tx, userId: string, settings: NotificationSettings, today: Date): Promise<Event[]> {
   const events: Event[] = [];
   const month = isoDate(today).slice(0, 7);
@@ -87,6 +132,10 @@ async function collectEvents(tx: Tx, userId: string, settings: NotificationSetti
       events.push({ eventKey: `budget:${budget.id}:${month}`, expiresAt: plusDays(monthRange(month).end, 14),
         text: `Peringatan bajet · ${month}\n${budget.category.name} · ${percent.toFixed(1)}% daripada had\n${money(budget.spent)} / ${money(budget.limitAmount)} · Baki ${money(budget.limitAmount.minus(budget.spent))}` });
     }
+  }
+  if (settings.spendingAlerts) {
+    const spike = await spendingSpike(tx, userId, month, today);
+    if (spike) events.push(spike);
   }
   if (wantsDigest) {
     const monday = plusDays(today, 1 - day);
@@ -172,7 +221,7 @@ export async function runTelegramNotifications(now = new Date()) {
     // delivery claims are read under the same connection authorization as chat.
     const connections = await db.telegramConnection.findMany({
       where: { id: { gt: cursor }, user: { isDemo: false }, OR: [
-        { billReminderDays: { not: null } }, { budgetReminderPercent: { not: null } }, { weeklyDigestDay: { not: null } },
+        { billReminderDays: { not: null } }, { budgetReminderPercent: { not: null } }, { weeklyDigestDay: { not: null } }, { spendingAlerts: true },
       ] },
       select: { id: true, userId: true, telegramUserId: true }, orderBy: { id: "asc" }, take: 50,
     });

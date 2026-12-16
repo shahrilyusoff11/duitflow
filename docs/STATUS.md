@@ -26,12 +26,36 @@ The hosted release offers DeepSeek Flash with per-user opt-in.
   21 suites**, production build and **36 desktop/mobile Chromium tests** passed.
   The browser suite ran the migrations on disposable PostgreSQL and exercised
   two-tab edit conflicts and payment date limits. External services were mocked.
-- [ ] Before release, apply `20261213000002_telegram_planning_memory` then
-  `20261216000000_telegram_pending_order`. The latter adds nullable ordering
-  fields to `TelegramConnection`. No production migration, deployment, live
-  Telegram delivery or live inference was performed for this change.
+- [x] Preserved the pending-update ordering checks while integrating the
+  new purchase, savings and notification flows. The planning migration
+  was already present on production during the 16 December preflight.
 
-## Telegram planning and transaction drafts — 13 December 2026, local checkout
+## Telegram conversations, savings, alerts and charts — 16 December 2026, release
+
+- [x] Added short-lived purchase conversations, adjustable savings terms
+  and confirmed independent plans for up to eight goals. The pay-cycle
+  projection now shows the remaining allowance after planned contributions.
+- [x] General free chat can retain eight encrypted pairs after confirmation
+  of `/konteks 8`. Four remains the default. Per-turn expiry is 24 hours.
+- [x] Added opt-in spending spikes via the existing delivery ledger and
+  daily job. Added `/carta` with protected multipart upload, a summary and
+  a text fallback for rendering failures or permanent upload rejection.
+- [x] Prisma validation, lint, typecheck, 496 unit and integration tests
+  across 21 files, production build and 36 desktop/mobile browser tests passed.
+- [x] Reviewed a synthetic five-category PNG locally. Verified the webhook
+  build includes the bundled font and rendering assets. Updated the Malay
+  Telegram guide and settings. All provider and transport calls in tests
+  used synthetic data and mocks.
+- [x] Pulled and integrated main `ad2bd5f` before release. Its existing
+  production deployment was `dpl_4mH6sxkGPQcc8WxV36MMxKc7zaQF`.
+- [x] Applied `20261216000000_telegram_pending_order` followed by
+  `20261216000001_spending_alerts` on the existing Neon production branch.
+  All 14 migration checksums match. Verified both ordering fields, the
+  validated constraint and the non-null alert flag defaulting to false.
+- [ ] Real private chat delivery, AI inference and the first opted-in alert
+  still require live user activity.
+
+## Telegram planning and transaction drafts — 13 December 2026, production
 
 - [x] Added confirmed planning preferences, one savings goal, selective
   deletion and `/memori`. Unlink removes the profile. A saved language
@@ -45,8 +69,22 @@ The hosted release offers DeepSeek Flash with per-user opt-in.
 - [x] Prisma validation, lint, typecheck, production build, 472 tests in
   21 suites and 36 desktop/mobile Chromium checks passed locally.
   Integration tests used synthetic data and mocked external services.
-- [ ] Apply `20261213000002_telegram_planning_memory` before publishing this
-  update. Production remains on the free chat release below.
+- [x] Applied `20261213000002_telegram_planning_memory` on Neon. Prisma
+  reported all 12 migrations current. Verified the two new columns and the
+  validated planning memory constraint.
+- [x] [Production](https://duitflow-lyart.vercel.app) resolves to READY
+  deployment `dpl_ChwekdCyjYkJUv5jn9x4uQibtYmc` from main commit
+  `c5761d2d07ea7d4057e3f5c43219ebf49e54ff88`.
+- [x] Landing, demo, sign-in and uncached database health returned 200.
+  Anonymous settings and dashboard redirected to sign-in, profile returned
+  401 and the browser check passed without runtime errors. A PostgreSQL SSL
+  mode compatibility warning appeared on the successful health check.
+- [x] Telegram reported the canonical webhook, message and callback updates,
+  no backlog and no recent delivery error. Empty requests returned 401
+  without the secret and 200 with it.
+- [ ] Private chat delivery and signed-in interactions remain unverified on
+  this release. No user messages or financial records were created in checks.
+  No GitHub Actions run was returned for the commit during verification.
 
 ## Production release — 13 December 2026
 

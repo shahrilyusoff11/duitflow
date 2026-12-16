@@ -5,6 +5,7 @@ import { billsDueBetween } from "@/lib/finance/bill-schedule";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { authorizeTelegram, TelegramAccessError } from "./access";
 import { planningSchema, type PlanningMemory } from "./schemas";
+import { funds, manageFund, progress, reservedSavings } from "./funds";
 import { describeMemory, memoryGuide, type PlanRequest } from "./planning";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -59,13 +60,29 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
   if (request.kind === "help") return request.message;
   const { memory, version } = await getPlanningMemory(userId, sender, connectionId);
   if (request.kind === "view") return [describeMemory(memory), "", memoryGuide, "Bil dan ansuran diambil daripada /bills. /cancel tidak memadam memori perancangan."].join("\n");
+  if (request.kind === "funds") return ["Tabung simpanan", ...funds(memory).map(progress),
+    "Contoh ‘Aku nak kumpul RM2300 untuk PS5’, ‘Simpan RM230 sebulan untuk PS5’, ‘Tambah RM50 ke tabung PS5’ atau ‘Padam tabung PS5’.",
+    "Anggaran ikut catatan anda. Tiada wang dipindahkan."].join("\n\n");
+  if (request.kind === "change" && request.field === "goal" && request.change?.goal) {
+    const { name, target } = request.change.goal;
+    request = { kind: "fund", action: "target", name, amount: target };
+  }
+  if (request.kind === "fund") {
+    const next = manageFund(memory, request);
+    if (typeof next === "string") return next;
+    return { operation: "planning_memory" as const, version, next, field: "funds" as const,
+      fundChange: { name: request.name, remove: request.action === "remove" } };
+  }
   if (request.kind === "change") {
+    if (memory.funds?.length && ["saved", "monthly", "goal"].includes(request.field))
+      return "Tabung mana? Contoh ‘Dah simpan RM100 untuk kahwin’, ‘Simpan RM30 sebulan untuk PS5’ atau ‘Padam tabung PS5’. Semak /tabung.";
     const next = request.field === "all" ? {} : { ...memory, ...request.change };
     if (!request.change && request.field !== "all") delete next[request.field];
-    if (JSON.stringify(memory) === JSON.stringify(next)) return "Tiada perubahan pada memori. Taip /memori untuk semak.";
+    if (request.field !== "extendedChat" && JSON.stringify(memory) === JSON.stringify(next)) return "Tiada perubahan pada memori. Taip /memori untuk semak.";
     return { operation: "planning_memory" as const, version, next, field: request.field };
   }
   const date = todayInMalaysia(now);
+  if (request.kind === "goal" && memory.funds?.length) return "Sebut nama tabung, contoh ‘Bila boleh capai sasaran PS5?’ atau lihat /tabung.";
   if (request.kind === "goal") return savingsProjection(memory, date, request.target);
   const today = parseDate(date);
   return getDatabase().$transaction(async (tx) => {
@@ -100,12 +117,19 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
       `Bersih direkod ${iso(start)} hingga ${date} · ${money(net)}`,
       `Bil belum dibayar termasuk tunggakan · ${money(due)}`,
     ];
-    if (purchase) lines.push(`Simulasi belian · ${formatMyr(purchase)}`);
+    if (purchase) {
+      lines.push(`Simulasi belian · ${formatMyr(purchase)}`);
+      const before = Decimal.max(net.minus(due), 0).div(days).toDecimalPlaces(2, Decimal.ROUND_FLOOR);
+      lines.push(`Had harian sebelum dan selepas belian · ${money(before)} → ${money(cap)}`);
+    }
     if (after.lt(0)) lines.push(`Tidak cukup mengikut rekod ini. Kekurangan ${money(after.abs())} sebelum belanja harian.`);
     else lines.push(`Tinggal ${money(after)} · sehingga ${money(cap)} sehari.`);
-    if (memory.monthly && after.gt(0)) {
-      const reserved = Decimal.max(after.minus(memory.monthly), 0).div(days).toDecimalPlaces(2, Decimal.ROUND_FLOOR);
-      lines.push(`Jika masih perlu asingkan ${formatMyr(memory.monthly)} untuk ${memory.goal?.name ?? "simpanan"}, had jadi ${money(reserved)} sehari.`);
+    const reserve = reservedSavings(memory);
+    if (reserve.total.gt(0)) {
+      const remaining = after.minus(reserve.total);
+      const reserved = Decimal.max(remaining, 0).div(days).toDecimalPlaces(2, Decimal.ROUND_FLOOR);
+      lines.push(`Jika masih perlu asingkan ${money(reserve.total)} untuk ${reserve.names}, had jadi ${money(reserved)} sehari.`);
+      if (remaining.lt(0)) lines.push(`Kurang ${money(remaining.abs())} untuk kekalkan rancangan ini.`);
     }
     if (!sum("INCOME").gt(0)) lines.push("Tiada pendapatan direkod dalam tempoh ini. Semak rekod gaji dahulu.");
     lines.push("Anggaran berdasarkan rekod DuitFlow sahaja. Baki awal, pendapatan akan datang dan belanja yang belum direkod tidak termasuk.");

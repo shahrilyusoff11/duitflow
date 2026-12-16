@@ -17,17 +17,18 @@ export class TelegramTransportError extends Error {
   constructor(public readonly retryable: boolean, public readonly retryAfterSeconds?: number) { super("TELEGRAM_DELIVERY_FAILED"); }
 }
 
-async function callTelegram(method: "sendMessage" | "answerCallbackQuery", payload: unknown): Promise<void> {
+async function callTelegram(method: "sendMessage" | "sendPhoto" | "answerCallbackQuery", payload: unknown): Promise<void> {
   const { botToken } = getTelegramConfig(process.env);
   try {
-    const body = Buffer.from(JSON.stringify(payload));
+    const multipart = payload instanceof FormData ? new Response(payload) : null;
+    const body = multipart ? Buffer.from(await multipart.arrayBuffer()) : Buffer.from(JSON.stringify(payload));
     // Avoid the Next.js fetch wrapper, which can record the entire URL in spans.
     const response = await new Promise<IncomingMessage>((resolve, reject) => {
       const outgoing = request({
         hostname: "api.telegram.org",
         path: `/bot${botToken}/${method}`,
         method: "POST",
-        headers: { "Content-Type": "application/json", "Content-Length": body.length, "Cache-Control": "no-store" },
+        headers: { "Content-Type": multipart?.headers.get("content-type") ?? "application/json", "Content-Length": body.length, "Cache-Control": "no-store" },
         signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS),
       }, resolve);
       outgoing.on("error", reject);
@@ -70,6 +71,18 @@ export async function sendMessage(chatId: string, text: string, replyMarkup?: Te
   z.string().min(1).max(4096).parse(text);
   if (replyMarkup) keyboardSchema.parse(replyMarkup);
   await callTelegram("sendMessage", { chat_id: chatId, text, protect_content: true, link_preview_options: { is_disabled: true }, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) });
+}
+
+export async function sendPhoto(chatId: string, photo: Buffer, caption: string) {
+  z.string().regex(/^\d{1,20}$/).parse(chatId);
+  z.string().min(1).max(1024).parse(caption);
+  if (photo.length > 2_000_000 || !photo.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) throw new TelegramTransportError(false);
+  const form = new FormData();
+  form.set("chat_id", chatId);
+  form.set("protect_content", "true");
+  form.set("caption", caption);
+  form.set("photo", new Blob([new Uint8Array(photo)], { type: "image/png" }), "duitflow.png");
+  await callTelegram("sendPhoto", form);
 }
 
 export async function answerCallbackQuery(id: string, text?: string): Promise<void> {

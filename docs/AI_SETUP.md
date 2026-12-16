@@ -58,7 +58,8 @@ filtered conversation mode on.
 
 With this permission, the provider can receive the user's current free
 text, including any personal details typed into it, and up to four recent
-general question/answer pairs. The message filter attempts to hide explicit
+general question/answer pairs by default (eight after separate confirmation).
+The message filter attempts to hide explicit
 currency amounts, custom category names, long numbers and credential patterns.
 It cannot guarantee anonymity. Avoid sending private information. Personal
 finance questions may include the same coarse signals described below.
@@ -70,8 +71,10 @@ the amount or simulates the purchase using the linked owner's records.
 General knowledge replies have no live web search.
 
 General dialogue memory uses AES-256-GCM with a per-connection key derived
-from the existing server auth secret. Only the four most recent eligible
-pairs are retained. A turn is excluded after 24 hours even if later turns
+from the existing server auth secret. By default, only the last four eligible
+pairs are retained. Confirming `/konteks 8` allows up to eight on this
+connection, with free chat still independently required. Confirming
+`/konteks 4` resets the limit and clears the encrypted conversation. A turn is excluded after 24 hours even if later turns
 remain active. Expired storage is lazily removed. Rotating the secret
 invalidates encrypted memories. Unlink, consent withdrawal and `/cancel`
 clear the local dialogue. Telegram and provider retention are independent.

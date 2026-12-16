@@ -22,7 +22,7 @@ export const dialogueAnswer = z.string().trim().min(1).max(1800)
     && !/(?:^|\s)\/(?:start|link|cancel|confirm|approve)\b|callback_data|\b(?:INSERT INTO|DELETE FROM|UPDATE .+ SET)\b/i.test(text)
     && !financialLanguage.test(text) && !(personalTotals.test(text) && /\d/.test(text)));
 export const dialoguePair = z.object({ question: dialogueText, answer: dialogueAnswer }).strict();
-export const dialogueSchema = z.object({ style: z.enum(["ringkas", "santai", "formal"]).optional(), text: dialogueText, history: z.array(dialoguePair).max(4) }).strict();
+export const dialogueSchema = z.object({ style: z.enum(["ringkas", "santai", "formal"]).optional(), text: dialogueText, history: z.array(dialoguePair).max(8) }).strict();
 export type Dialogue = z.infer<typeof dialogueSchema>;
 export type Pair = z.infer<typeof dialoguePair>;
 export const answerSchema = z.object({ intent: z.literal("answer"), text: dialogueAnswer }).strict();

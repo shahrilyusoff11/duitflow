@@ -219,9 +219,20 @@ anonymous denial; it does not perform real OAuth consent or bot delivery.
 
 ## Telegram and optional AI
 
-**Local planning and reliability update.** Apply `20261213000002_telegram_planning_memory`
-then `20261216000000_telegram_pending_order` before releasing this checkout.
-Use `/memori` to inspect or manage persistent
+**Telegram additions and reliability fixes, 16 December.** Apply
+`20261216000000_telegram_pending_order` and `20261216000001_spending_alerts`
+before deploying this checkout. `/amaran on` opts into the existing daily
+scan after confirmation. A recurring expense description or category must
+rise by both RM50 and 50% over the same number of days last month. The
+largest qualifying increase can trigger one alert per month. `/amaran off`
+stops it. `/carta YYYY-MM` sends a protected PNG and a text summary.
+
+Try `Bro aku rasa nak beli PS5 lah`, `Dalam 2.3k kot`, then `12 bulan`.
+The proposed plan keeps other savings goals separate. Review up to eight
+goals with `/tabung`. Use `Tambah RM50 ke tabung PS5` to add to the saved
+amount. `Dah simpan RM50 untuk PS5` sets the total. No funds move.
+
+**Telegram planning is live.** Use `/memori` to inspect or manage persistent
 preferences and `/ramal` for a daily spending estimate. Try `Gaji aku masuk
 setiap 25 hari bulan`, `Aku nak kumpul RM5000 untuk kahwin`, `Dah simpan RM800`
 and `Simpan RM300 sebulan`, confirming each in turn. Then ask `Bila boleh
@@ -367,7 +378,8 @@ For general conversation, enable **Sembang bebas** in **Tetapan** after the
 basic DeepSeek consent. It also enables the financial conversation mode.
 Try `Kenapa langit biru?`, then `Explain that in English`. The bot has no
 live web search. Free chat can send actual message text and up to four
-previous general question/answer pairs to DeepSeek. Names and personal details
+previous general question/answer pairs to DeepSeek by default. Confirm
+`/konteks 8` to allow eight or `/konteks 4` to reset to four and clear history. Names and personal details
 in free text may be visible. Avoid sensitive information. The app encrypts
 eligible pairs and excludes each after 24 hours. Use `/cancel` to clear the
 local memory. The free-text allowance is 10 calls/minute and 300/24 hours per
@@ -408,10 +420,10 @@ sessions and explicitly override all three DB URL aliases and AI configuration.
 Provider HTTP is mocked; CI makes no live AI calls. The app contains no test
 login endpoint or session bypass.
 
-The 16 December 2026 local review fixes passed Prisma validation, lint,
-typecheck, **488 unit and integration tests**, the production build and
+The 16 December 2026 merged Telegram release passed Prisma validation, lint,
+typecheck, **496 unit and integration tests**, the production build and
 **36 desktop and mobile Chromium tests**. Prisma applied the reviewed migrations
-to a disposable database for the browser suite. [Local test results](docs/STATUS.md#review-corrections--16-december-2026-local-checkout)
+to a disposable database for the browser suite. [Local test results](docs/STATUS.md#telegram-conversations-savings-alerts-and-charts--16-december-2026-release)
 
 [Release CI run 43702137694](https://github.com/shahrilyusoff11/duitflow/actions/runs/43702137694)
 passed on deployed source `9bd3995bc28f21530a440ea7f59d34048343598a`: install,
@@ -453,13 +465,13 @@ backup automation or CSV export. Do not keep the only copy of important records
 here. Telegram notifications use Vercel Cron and the existing
 PostgreSQL database.
 
-The 13 December production release includes both consent and dialogue
-migrations. The 11 migrations for the live release are applied. New permissions default to off.
+The 16 December production database includes all 14 migrations through
+`20261216000001_spending_alerts`. New permissions default to off.
 Vercel registered the daily Telegram notification job and uses a
 Production-only `CRON_SECRET`. The first scheduled delivery and the new
 signed-in Telegram flows still need live verification. Vercel does not
 automatically retry failed cron runs.
-[Production release](docs/STATUS.md#production-release--13-december-2026) · [Vercel cron management](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs#error-handling)
+[Production release](docs/STATUS.md#telegram-conversations-savings-alerts-and-charts--16-december-2026-release) · [Vercel cron management](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs#error-handling)
 
 Use synthetic portfolio data. Bot messages pass through Telegram. See the
 [optional AI disclosure](docs/AI_SETUP.md) for the provider payload. No credentials,

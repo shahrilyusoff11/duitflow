@@ -105,12 +105,14 @@ Notepad. The optional [conversation mode](AI_SETUP.md) extends topic memory to
 After basic AI consent, **Sembang bebas** in Settings enables open-ended
 general chat with separate text-sharing permission. Try `Kenapa langit biru?`,
 then `Terangkan dengan lebih ringkas`. Up to four recent general exchanges
-can be shared with DeepSeek for 24 hours. See the [privacy details](AI_SETUP.md)
+can be shared with DeepSeek for 24 hours by default. Confirm `/konteks 8`
+to raise this to eight or `/konteks 4` to restore the default and clear
+temporary history. See the [privacy details](AI_SETUP.md)
 before enabling this. Use `/cancel` to forget local context.
 
 ## Planning and editable previews in the local checkout
 
-Use the [Notepad guide](DUITFLOW_TELEGRAM.txt) sections 8 and 9. Planning
+Use the [Notepad guide](DUITFLOW_TELEGRAM.txt) sections 8 to 11. Planning
 preferences persist on the connection after approval. A confirmed
 `Lupakan gaji` removes the payday only. A confirmed `Padam semua memori`
 removes the entire planning profile. Unlink also deletes the profile.
@@ -120,6 +122,11 @@ The daily estimate uses recorded net since the last payday or the first
 of the month, less unpaid scheduled amounts due before the next cycle.
 It does not model an opening bank balance. For purchases, supply one price.
 The savings estimate uses a user-provided saved total and monthly amount.
+Use `/tabung` for up to eight plans. The forecast shows the effect of
+reserving one monthly contribution per open goal, capped at what remains.
+`/carta` sends a private PNG and caption without storing a public URL.
+`/amaran on` adds a monthly spike alert to the daily job. Apply
+`20261216000001_spending_alerts` before releasing this version.
 The subscription simulation uses an exact active bill name and honours the
 end date and installment limit.
 
