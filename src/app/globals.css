@@ -60,24 +60,6 @@ h1, h2 { text-wrap: balance; }
 .account-card p + p { margin-top: 8px; }
 .account-card > p, .account-title + p { font-size: 15px; line-height: 1.65; color: var(--muted); }
 .account-title + p { margin-top: 12px; }
-.summary-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; font-variant-numeric: tabular-nums; }
-.net-panel, .flow-totals { min-width: 0; border-radius: 18px; }
-.net-panel { position: relative; isolation: isolate; overflow: hidden; padding: clamp(23px, 2.5vw, 36px); color: #f8fff8; background: linear-gradient(115deg, #102e33, #21554f); }
-.net-panel::before { content: ""; position: absolute; z-index: -1; inset: 0; background: repeating-radial-gradient(ellipse at 110% -35%, transparent 0 10px, #ace2be45 10.5px 11.3px, transparent 12px 17px); mask-image: linear-gradient(105deg, transparent 33%, #000 95%); }
-.net-panel time { display: block; margin-bottom: 17px; color: #c4e3d5; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-.net-panel :is(h2, h3), .flow-label :is(h2, h3) { font: 650 16px/1.3 Arial, sans-serif; letter-spacing: -.025em; }
-.net-panel .metric-amount { margin-block: 5px 9px; font-size: clamp(34px, 3.8vw, 58px); line-height: 1.07; }
-.metric-amount { display: block; min-width: 0; overflow-wrap: anywhere; font-weight: 650; letter-spacing: -.055em; }
-.metric-amount small { font-size: .52em; font-weight: 550; letter-spacing: 0; }
-.net-panel p { color: #d2e1db; font-size: 13px; }
-.flow-totals { border: 1px solid var(--line); background: var(--surface); display: grid; padding-inline: clamp(18px, 2.3vw, 32px); }
-.flow-total { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); align-items: center; gap: clamp(9px, 1.2vw, 18px); padding-block: 16px; }
-.flow-total + .flow-total { border-top: 1px solid var(--line); }
-.flow-symbol { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #e1f0e7; color: #17674e; }
-.flow-expense .flow-symbol { background: #fce8db; color: #964c27; }
-.flow-total .metric-amount { font-size: clamp(22px, 2.25vw, 34px); text-align: right; }
-.flow-label p { margin-top: 4px; font-size: 12px; color: var(--muted); }
-.flow-label p span { display: inline-block; }
 .auth-screen { min-height: 100svh; display: grid; place-content: center; justify-items: center; gap: 24px; padding: 28px 20px; }
 .auth-card { width: min(100%, 480px); padding: clamp(24px, 4vw, 46px); }
 .auth-description { color: var(--muted); font-size: 16px; line-height: 1.7; margin-block: 18px 24px; }
@@ -89,21 +71,16 @@ h1, h2 { text-wrap: balance; }
 .form-feedback:empty { display: none; }
 .signout-control { text-align: right; }
 @media (max-width: 700px) {
-  .account-grid, .summary-grid { grid-template-columns: 1fr; }
+  .account-grid { grid-template-columns: 1fr; }
   .site-header { min-height: 68px; }
   .account-main { padding-block: 26px 42px; }
   .site-footer { flex-wrap: wrap; }
 }
 @media (max-width: 520px) {
   .header-nav .nav-link { display: none; }
-  .summary-grid { gap: 9px; }
-  .net-panel { padding: 21px 23px; }
-  .net-panel time { margin-bottom: 12px; }
-  .flow-total { grid-template-columns: auto 1fr auto; gap: 2px 10px; padding-block: 14px; }
-  .flow-symbol { grid-row: 1 / 3; width: 33px; height: 33px; }
-  .flow-label { display: contents; }
-  .flow-label p { grid-column: 2; grid-row: 2; margin: 0; }
-  .flow-total .metric-amount { grid-column: 3; grid-row: 1 / 3; max-width: 38vw; }
-  .flow-label :is(h2, h3) { font-size: 14px; }
+}
+@media (max-width: 360px) {
+  .site-header .brand { font-size: 22px; gap: 6px; }
+  .site-header .button { gap: 7px; padding-inline: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition-duration: 0s !important; } }

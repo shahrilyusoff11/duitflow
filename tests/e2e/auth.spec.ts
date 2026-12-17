@@ -11,7 +11,7 @@ test("a real database session opens only its owner's space and sign-out revokes 
   await expect(page.getByText(`Selamat datang, ${project === "desktop" ? "Desktop" : "Mobile"} Test.`)).toBeVisible();
   await expect(page.getByRole("link", { name: "Tetapkan bajet" })).toBeVisible();
   await expect(page.getByText(`${project}@example.test`, { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("dashboard.png"), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath("dashboard.png"), fullPage: true, scale: "css" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
   const nav = page.getByRole("navigation", { name: "Navigasi kewangan" });
   await nav.getByRole("link", { name: "Tetapan" }).press("Enter");

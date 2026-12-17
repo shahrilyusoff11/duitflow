@@ -226,7 +226,9 @@ describe("finance CRUD through real sessions and Prisma", () => {
     await finance.createTransaction(alice, transaction(expense, "200", "2026-10-31"));
     await finance.createTransaction(alice, transaction(expense, "300", "2026-12-01"));
     const result = await finance.getDashboard(alice, "2026-11");
-    expect(result).toMatchObject({ income: "1000.00", expense: "0.30", net: "999.70" });
+    expect(result).toMatchObject({ recordCount: 3, income: "1000.00", expense: "0.30", net: "999.70" });
+    expect(result.categories).toEqual(await finance.listCategories(alice));
+    expect(result.categories.map((category) => category.id)).not.toContain(foreignCategory);
     expect(result.breakdown[0].amount).toBe("0.30");
     expect(result.spendingDays).toEqual([
       { date: "2026-11-01", amount: "0.10", count: 1 },

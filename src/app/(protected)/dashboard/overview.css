@@ -1,0 +1,132 @@
+.workspace-main:has(.dashboard-page) { padding-top: clamp(20px, 2.4vw, 34px); }
+.dashboard-heading { margin-bottom: 20px; }
+.month-overview {
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 2px 4px #172e3408;
+}
+.month-overview .summary-grid {
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr);
+  gap: clamp(20px, 3vw, 48px);
+  align-items: center;
+  padding: 24px 32% 24px clamp(24px, 3vw, 44px);
+  background: #102f34;
+  color: #fffefa;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.month-overview:has(.dashboard-shortcuts) .summary-grid { border-radius: 20px 20px 0 0; }
+.month-overview .summary-grid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #102f34 0%, #153b3d 32%, #112e38f7 52%, #102b35d9 65%, transparent 85%),
+    url("/senja-kl.webp") right 13% / 67% auto no-repeat;
+}
+.month-overview .net-panel { padding: 0; background: none; border-radius: 0; }
+.month-overview .net-panel::before { content: none; }
+.month-overview .net-panel time { display: flex; gap: 9px; align-items: center; color: #ffd5b8; letter-spacing: .14em; margin-bottom: 17px; }
+.month-overview .net-panel time::before { content: ""; width: 22px; height: 2px; background: var(--peach); }
+.month-overview .net-panel h2 { font-weight: 500; color: #edf5ef; }
+.month-overview .net-panel .metric-amount { font-size: clamp(34px, 4.1vw, 58px); line-height: 1.1; }
+.month-overview .net-panel .metric-amount small { font-size: .45em; color: #e7f5f0; }
+.month-overview .flow-totals { display: grid; min-width: 0; }
+.month-overview .flow-total {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) 16px;
+  gap: 12px;
+  padding: 17px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.month-overview .flow-total + .flow-total { border-top: 1px solid #ffffff38; }
+.month-overview .flow-label { display: block; }
+.month-overview .flow-label h2 { font-size: 15px; }
+.month-overview .flow-label p { color: #c0d5d4; font-size: 12px; padding: 0; margin-top: 4px; }
+.month-overview .flow-total .metric-amount { grid-area: 1 / 3; font-size: clamp(20px, 2vw, 29px); text-align: right; }
+.month-overview .flow-symbol { color: #a4f0c6; background: #75d8ab26; border-radius: 50%; }
+.month-overview .flow-expense .flow-symbol { color: #ffbd91; background: #ffbc9226; }
+.month-overview .metric-link { border-radius: 9px; inset: 4px -8px; }
+.month-overview .metric-link svg { color: #d0dfd9; top: 50%; right: 8px; transform: translateY(-50%); }
+.month-overview .metric-link:hover { background: #ffffff0d; box-shadow: none; }
+.month-overview .metric-link:hover svg { color: var(--peach); }
+.month-overview .metric-link:focus-visible { outline: 2px solid var(--peach); outline-offset: 0; }
+.dashboard-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 7px 10px;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 20px 20px;
+}
+.dashboard-shortcuts a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #305952;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+  border-radius: 10px;
+}
+.dashboard-shortcuts a svg { flex: none; }
+.dashboard-shortcuts a svg:last-child { margin-left: 4px; opacity: .72; }
+.dashboard-shortcuts a:hover { background: #eaf1e9; }
+.dashboard-shortcuts a[data-alert="true"] { background: #fff0df; color: #91411d; }
+.dashboard-shortcuts a[data-alert="true"]:hover { background: #ffe4c9; }
+@media (max-width: 1120px) {
+  .month-overview .summary-grid { padding-right: 29%; gap: 18px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  .month-overview .summary-grid::before { background-size: 110% 100%, 60% auto; }
+  .month-overview .flow-total { gap: 8px; }
+  .month-overview .flow-label h2 { font-size: 14px; }
+  .month-overview .flow-label p { max-width: 100px; }
+}
+@media (max-width: 900px) {
+  .month-overview .summary-grid { grid-template-columns: minmax(0, 1fr); padding: 0; gap: 0; }
+  .month-overview .summary-grid::before { content: none; }
+  .month-overview .net-panel {
+    padding: 22px 24px;
+    background:
+      linear-gradient(90deg, #102f34 3%, #102f34f0 38%, #102f3477 66%, transparent 95%),
+      url("/senja-kl.webp") right 20% / 80% auto no-repeat;
+  }
+  .month-overview .flow-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px 0; }
+  .month-overview .flow-total { grid-template-columns: auto minmax(0, 1fr) auto; padding: 0 20px; gap: 6px 9px; }
+  .month-overview .flow-total + .flow-total { border: none; border-left: 1px solid #ffffff38; }
+  .month-overview .flow-label { display: contents; }
+  .month-overview .flow-label h2 { grid-column: 2; }
+  .month-overview .flow-label p { grid-column: 1 / -1; margin: 0; max-width: none; }
+  .month-overview .flow-total .metric-amount { grid-area: 2 / 1 / 3 / -1; text-align: left; font-size: 24px; }
+  .month-overview .flow-symbol { width: 24px; height: 24px; }
+  .month-overview .flow-symbol svg { width: 15px; height: 15px; }
+  .month-overview .metric-link { inset: -6px 5px; }
+  .month-overview .metric-link svg { top: 18px; width: 14px; }
+  .dashboard-shortcuts a { font-size: 13px; gap: 6px; }
+}
+@media (max-width: 700px) {
+  .dashboard-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 6px; }
+  .dashboard-shortcuts a { justify-content: start; padding: 4px 9px; }
+  .dashboard-shortcuts a svg:last-child { margin-left: auto; }
+  .month-overview .net-panel { padding: 20px; background-size: 100% 100%, cover; background-position: center, right 16%; }
+  .month-overview .net-panel time { margin-bottom: 14px; }
+  .month-overview .net-panel h2, .month-overview .net-panel p { text-shadow: 0 1px 4px #0c2029; }
+  .month-overview .net-panel h2 { font-size: 14px; }
+  .month-overview .net-panel p { font-size: 12px; }
+  .month-overview .flow-total { padding-inline: 14px; gap: 6px; }
+  .month-overview .flow-label h2 { font-size: 13px; }
+  .month-overview .flow-total .metric-amount { font-size: 22px; }
+}
+@media (max-width: 400px) {
+  .dashboard-shortcuts a { font-size: 12px; padding-inline: 6px; }
+  .dashboard-shortcuts a svg:last-child, .month-overview .metric-link svg { display: none; }
+  .month-overview .flow-total { padding-inline: 10px; }
+  .month-overview .flow-label h2 { grid-column: 2 / -1; font-size: 12px; }
+  .month-overview .flow-label p { font-size: 11px; }
+  .month-overview .flow-total .metric-amount { font-size: 20px; }
+}

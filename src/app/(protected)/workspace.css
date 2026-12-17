@@ -43,9 +43,51 @@
   margin-bottom: 22px;
 }
 .workspace-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
-.workspace-tools .filter-form { margin: 0; gap: 8px; }
-.workspace-tools .filter-form .button { background: var(--surface); color: var(--ink); border-color: #a9b8b6; }
-.workspace-tools .filter-form .button:hover { background: #e9eee6; }
+.month-picker {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  border: 1px solid #b6c3bc;
+  background: var(--surface);
+  border-radius: 10px;
+}
+.month-step, .month-picker summary, .month-options a {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  border-radius: 9px;
+}
+.month-step:first-child svg { transform: rotate(90deg); }
+.month-step:last-child svg { transform: rotate(-90deg); }
+span.month-step { opacity: .3; }
+.month-picker summary { gap: 9px; min-width: 184px; list-style: none; }
+.month-picker summary::-webkit-details-marker { display: none; }
+.month-picker summary svg:last-child { color: var(--muted); }
+.month-picker details[open] summary svg:last-child { transform: rotate(180deg); }
+.month-picker :is(a, summary):hover, .month-picker details[open] summary { background: #edf3eb; }
+.month-options {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 10px;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px #132e3426;
+  font-size: 14px;
+  font-weight: 600;
+}
+.month-options label { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 6px 8px; border-bottom: 1px solid var(--line); }
+.month-options select { min-height: 44px; padding-inline: 12px; font-size: 16px; border-radius: 8px; border: 1px solid var(--line); }
+.month-picker .month-options [aria-current] { color: white; background: var(--green); }
+.month-options .current-month { grid-column: 1 / -1; background: #edf3eb; color: var(--green); }
 .workspace-tools :is(.button, .quiet-button) { min-height: 46px; }
 .workspace-main .button svg { flex: none; }
 .manage-layout {
@@ -57,9 +99,23 @@
 .manage-records, .settings-layout { display: grid; align-items: start; gap: 16px; min-width: 0; }
 .manage-create .entry-form fieldset { display: flex; align-items: stretch; }
 .manage-create .entry-form button { width: 100%; }
-.settings-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.ai-settings { grid-column: 1 / -1; }
-.ai-settings > p { max-width: 90ch; }
+.settings-layout { grid-template-columns: minmax(240px, 1fr) minmax(0, 2.4fr); gap: 24px; }
+.settings-index { display: grid; grid-row: span 2; gap: 12px; min-width: 0; }
+.settings-index nav { display: grid; gap: 4px; }
+.settings-index a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-inline: 14px; color: #255747; border-radius: 9px; font-size: 14px; font-weight: 600; }
+.settings-index a:hover, .settings-index a:focus-visible { background: #e2ede4; }
+.settings-index svg { flex: none; }
+.settings-heading { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.settings-heading :is(h2, h3) { margin: 0; font-size: 20px; }
+.settings-heading strong { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: #4c5d62; background: #eff1ec; border-radius: 16px; padding: 5px 10px; }
+.settings-heading strong::before { content: ""; background: currentColor; width: 7px; height: 7px; border-radius: 50%; }
+.settings-heading [data-enabled="true"] { background: #e1f0e7; color: var(--green); }
+.ai-settings { display: grid; gap: 16px; min-width: 0; }
+.ai-settings .finance-form { border-top: 1px solid var(--line); padding-top: 18px; }
+.settings-title { font: 500 32px/1.15 var(--serif); letter-spacing: -.045em; margin-top: 8px; }
+@media (min-width: 721px) and (min-height: 640px) {
+  .settings-index { position: sticky; top: 130px; }
+}
 .settings-profile { display: grid; gap: 10px; }
 .settings-profile > div { padding-top: 10px; border-top: 1px solid var(--line); }
 .settings-profile dt { color: var(--muted); font-size: 13px; }
@@ -75,11 +131,30 @@
   .workspace-main :where([id], a, button, input, select, summary) { scroll-margin-top: 116px; }
 }
 @media (max-width: 720px) {
+  .workspace-header { top: -52px; }
+  .workspace-header:has(.brand:focus-visible, .signout-control :focus-visible) { top: 0; }
   .workspace-bar { width: calc(100% - 24px); }
   .workspace-bar .brand, .workspace-bar .signout-control { margin-inline: 6px; }
   .workspace-nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
   .workspace-nav a { flex-direction: column; min-height: 49px; gap: 3px; padding-inline: 0; font-size: clamp(10px, 2.7vw, 12px); }
   .workspace-main { padding-bottom: 42px; scroll-margin-top: 120px; }
   .workspace-main :where([id], a, button, input, select, summary) { scroll-margin-top: 120px; }
-  .manage-layout, .settings-layout { grid-template-columns: 1fr; }
+  .manage-layout, .settings-layout { grid-template-columns: minmax(0, 1fr); }
+  .settings-index nav { grid-template-columns: 1fr 1fr; }
+  .settings-index a { font-size: 13px; padding-inline: 8px; gap: 6px; }
+  .settings-layout { gap: 16px; }
+}
+
+@media (max-width: 760px) {
+  .workspace-heading:has(.month-picker) { display: grid; grid-template-columns: 1fr auto; gap: 14px 8px; }
+  .workspace-heading:has(.month-picker) .account-title { font-size: clamp(29px, 8vw, 36px); }
+  .workspace-tools { display: contents; }
+  .workspace-tools .button { grid-column: 2; grid-row: 1; gap: 6px; padding-inline: 12px; font-size: 13px; }
+  .month-picker { grid-column: 1 / -1; }
+  .month-options { max-width: 360px; }
+}
+@media (max-width: 365px) {
+  .workspace-heading:has(.month-picker) { grid-template-columns: 1fr; }
+  .workspace-tools .button { grid-column: 1; grid-row: auto; width: 100%; }
+  .workspace-nav a { letter-spacing: -.035em; }
 }

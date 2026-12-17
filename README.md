@@ -39,15 +39,34 @@ callback and real sign-in; demo data remains separate from their account.
 
 </details>
 
-The screenshots use synthetic data. The six-month chart includes an expandable
-table of exact MYR values.
+The screenshots use synthetic data from the local checkout. On the landing
+page, choose a month from June through November 2026 to compare the sample
+totals. **Lihat demo penuh** opens the November snapshot. Its six-month
+chart includes an expandable table of exact MYR values.
 
 ## Review a month in the signed-in app
 
-In the local checkout, choose a month on **Dashboard**. Open **Pendapatan**,
+In the local checkout, use the arrows on **Dashboard** or **Bajet** to change
+months. Select the month name to pick a year and month or choose **Bulan ini**
+to return to the current month in Malaysia. Upcoming bills always cover the
+next 30 days from today. Open **Pendapatan**,
 **Perbelanjaan** or an expense category to see its records. **Semua transaksi**
 shows the whole selected month. From **Bajet**, use **Lihat perbelanjaan** to
 check the expenses behind a category limit.
+
+Choose **Tambah transaksi** on the dashboard to record income or spending.
+The date starts at today in Malaysia for the current month, or the first day
+of the selected month. You can change it. If you save to another month,
+**Lihat bulan tersebut** opens that month's dashboard.
+
+The summary links to recent activity, bills, budgets and spending by category.
+Budgets at or over their limit appear first, followed by warnings. Select a
+budget category to inspect its expenses. In **Trend enam bulan**, choose
+**Belanja sahaja** to rescale the chart around expenses. Expand **Lihat angka
+bulanan** to compare exact values and open a month.
+
+**Tetapan** has shortcuts to Telegram linking and the three AI preferences.
+Each section shows its own status and explains what enabling it shares.
 
 Expand **Kalendar perbelanjaan** under recent transactions to see which days
 had expenses. The calendar starts on the highest-spending day. Tap a highlighted
@@ -61,6 +80,11 @@ and page for the return trip. These changes have not been deployed.
 
 <details>
 <summary>Signed-in previews with synthetic records</summary>
+
+![Dashboard on desktop](docs/screenshots/dashboard-desktop.png)
+
+[Mobile dashboard](docs/screenshots/dashboard-mobile.png) ·
+[Adding a transaction on mobile](docs/screenshots/quick-entry-mobile.png)
 
 ![Spending calendar on desktop](docs/screenshots/calendar-desktop.png)
 

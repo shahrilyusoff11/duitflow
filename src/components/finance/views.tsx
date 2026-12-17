@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { categoryHref } from "@/lib/finance/ledger-links";
 import { Decimal, formatMyr } from "@/lib/finance/money";
-import { todayInMalaysia } from "@/lib/finance/dates";
+import { shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
+import { MonthMenu } from "./month-menu";
 import type { listBudgets, listCategories } from "@/lib/finance/dal";
 import { TypeCategoryFields } from "./type-category-fields";
 import { InteractiveTrendPlot, type TrendPoint } from "./interactive-trend-plot";
@@ -24,16 +26,34 @@ export function TransactionFields({ categories, value }: { categories: Categorie
   </>;
 }
 
-export function TransactionDetailsFields({ value, payment = false }: { value?: { amount: string; description: string; occurredOn: string }; payment?: boolean }) {
+export function TransactionDetailsFields({ value, payment = false, initialDate, children }: {
+  value?: { amount: string; description: string; occurredOn: string };
+  payment?: boolean;
+  initialDate?: string;
+  children?: ReactNode;
+}) {
   return <>
     <label>Amaun (MYR)<input name="amount" type="text" inputMode="decimal" defaultValue={value?.amount} placeholder="RM12.50" maxLength={80} title="Amaun positif, maksimum dua tempat perpuluhan. Contoh: RM12.50 atau 12 ringgit 50 sen." required /></label>
+    {children}
     <label>Keterangan<input name="description" defaultValue={value?.description} placeholder="Contoh: Makan tengah hari" maxLength={500} required /></label>
-    <label>Tarikh<input name="occurredOn" type="date" defaultValue={value?.occurredOn ?? todayInMalaysia()} min="2000-01-01" max={payment ? todayInMalaysia() : "2100-12-31"} required /></label>
+    <label>Tarikh<input name="occurredOn" type="date" defaultValue={value?.occurredOn ?? initialDate ?? todayInMalaysia()} min="2000-01-01" max={payment ? todayInMalaysia() : "2100-12-31"} required /></label>
   </>;
 }
 
 export function MonthPicker({ period }: { period: string }) {
-  return <form className="filter-form" method="get"><label>Bulan<input name="month" type="month" defaultValue={period} min="2000-01" max="2100-12" required /></label><button className="button">Papar</button></form>;
+  const current = todayInMalaysia().slice(0, 7);
+  const arrow = (step: -1 | 1) => {
+    const month = shiftMonth(period, step);
+    const label = step === -1 ? "Bulan sebelumnya" : "Bulan seterusnya";
+    return month < "2000-01" || month > "2100-12"
+      ? <span className="month-step" aria-hidden="true"><Icon name="chevron" /></span>
+      : <Link className="month-step" prefetch={false} href={`?month=${month}`} aria-label={label}><Icon name="chevron" /></Link>;
+  };
+  return <nav className="month-picker" aria-label="Pilihan bulan">
+    {arrow(-1)}
+    <MonthMenu period={period} current={current} />
+    {arrow(1)}
+  </nav>;
 }
 
 export function BudgetStatus({ budget, compact = false }: { budget: Awaited<ReturnType<typeof listBudgets>>[number]; compact?: boolean }) {
@@ -51,7 +71,8 @@ const fullMonth = new Intl.DateTimeFormat("ms-MY", { month: "long", year: "numer
 
 export function TrendChart({ rows, interactive = false }: { rows: { month: string; income: string; expense: string }[]; interactive?: boolean }) {
   const maximum = rows.reduce((max, row) => Decimal.max(max, row.income, row.expense), new Decimal(0));
-  const height = (value: string) => `${new Decimal(value).div(maximum).mul(100).toFixed(2)}%`;
+  const expenseMax = rows.reduce((max, row) => Decimal.max(max, row.expense), new Decimal(0));
+  const height = (value: string, scale = maximum) => scale.isZero() ? "0%" : `${new Decimal(value).div(scale).mul(100).toFixed(2)}%`;
   const points: TrendPoint[] = maximum.isZero() ? [] : rows.map((row) => {
     const date = new Date(`${row.month}-01T00:00:00Z`);
     return {
@@ -62,39 +83,80 @@ export function TrendChart({ rows, interactive = false }: { rows: { month: strin
       expense: formatMyr(row.expense),
       incomeHeight: height(row.income),
       expenseHeight: height(row.expense),
+      expenseOnlyHeight: height(row.expense, expenseMax),
     };
   });
-  return <figure className="trend-chart"><figcaption className="legend"><span>Pendapatan</span><span>Perbelanjaan</span></figcaption>
-    {points.length ? (
+  return <figure className="trend-chart">
+    {!points.length ? <p className="chart-empty">Belum ada transaksi dalam tempoh enam bulan ini.</p> :
+      interactive ? <InteractiveTrendPlot points={points} scale={formatMyr(maximum.toFixed(2))}
+        expenseScale={expenseMax.isZero() ? null : formatMyr(expenseMax.toFixed(2))} /> : <>
+      <figcaption className="legend"><span>Pendapatan</span><span>Perbelanjaan</span></figcaption>
       <div className="chart-frame">
         <div className="plot-scale" aria-hidden="true"><span>{formatMyr(maximum.toFixed(2))}</span><span>RM 0</span></div>
-        {interactive ? <InteractiveTrendPlot points={points} /> :
-          <div className="plot" aria-hidden="true">{points.map((point) => <div key={point.month} className="plot-month">
+        <div className="plot" aria-hidden="true">{points.map((point) => <div key={point.month} className="plot-month">
             <div className="plot-pair"><i style={{ height: point.incomeHeight }} /><i style={{ height: point.expenseHeight }} /></div>
             <span>{point.label}</span>
-          </div>)}</div>}
+          </div>)}</div>
       </div>
-    ) : <p className="chart-empty">Belum ada transaksi dalam tempoh enam bulan ini.</p>}
+    </>}
     <details className="chart-data"><summary>Lihat angka bulanan</summary><table>
       <caption className="sr-only">Pendapatan dan perbelanjaan mengikut bulan</caption>
       <thead><tr><th scope="col">Bulan</th><th scope="col">Pendapatan</th><th scope="col">Perbelanjaan</th></tr></thead>
-      <tbody>{rows.map((row) => <tr key={row.month}><th scope="row">{row.month}</th><td>{formatMyr(row.income)}</td><td>{formatMyr(row.expense)}</td></tr>)}</tbody>
+      <tbody>{rows.map((row) => <tr key={row.month}>
+        <th scope="row">{interactive && row.month >= "2000-01"
+          ? <Link prefetch={false} href={`/dashboard?month=${row.month}`}>{row.month}</Link>
+          : row.month}</th>
+        <td>{formatMyr(row.income)}</td><td>{formatMyr(row.expense)}</td>
+      </tr>)}</tbody>
     </table></details>
   </figure>;
 }
 
 type BreakdownRow = { name: string; amount: string; categoryId?: string };
 
+const categoryColors = ["#277561", "#d47a49", "#52759b", "#c39b3f", "#856693", "#6e813f"];
+
+function ringBackground(rows: BreakdownRow[], total: string) {
+  // Use cumulative amounts to keep adjacent edges aligned despite rounding.
+  let spent = new Decimal(0);
+  const segments = [];
+  for (const [index, row] of rows.entries()) {
+    const start = spent.div(total).mul(100).toFixed(3);
+    spent = spent.plus(row.amount);
+    const end = spent.div(total).mul(100).toFixed(3);
+    segments.push(`${categoryColors[index]} ${start}% ${end}%`);
+  }
+  return `conic-gradient(${segments.join(", ")})`;
+}
+
 export function ExpenseBreakdown({ rows, total, period }: { rows: BreakdownRow[]; total: string; period?: string }) {
   if (!rows.length || new Decimal(total).isZero()) return <p className="empty-state">Belum ada perbelanjaan bulan ini.</p>;
-  return <ul className="breakdown">{rows.toSorted((a, b) => new Decimal(b.amount).cmp(a.amount)).map((row) => {
-    const percent = new Decimal(row.amount).div(total).mul(100).toFixed(1);
-    return <li key={row.name}><div>{period && row.categoryId
-      ? <Link prefetch={false} className="category-records" href={categoryHref(period, row.categoryId)}>
-        {row.name} <Icon name="outward" size={14} />
-      </Link>
-      : <span>{row.name}</span>}<strong>{formatMyr(row.amount)}</strong></div>
-      <div className="breakdown-share"><div className="breakdown-meter"><i style={{ width: `${percent}%` }} /></div><small>{percent}%<span className="sr-only"> daripada perbelanjaan</span></small></div>
-    </li>;
-  })}</ul>;
+  const showRing = rows.length > 1 && rows.length <= categoryColors.length;
+  const shares = rows.toSorted((a, b) => new Decimal(b.amount).cmp(a.amount)).map((row, index) => ({
+    ...row, color: showRing ? categoryColors[index] : undefined,
+    percent: new Decimal(row.amount).div(total).mul(100).toFixed(1),
+  }));
+
+  return <div className="category-chart">
+    <div className={showRing ? "category-split" : undefined}>
+      {showRing && <div className="category-ring" style={{ background: ringBackground(shares, total) }}>
+        <div><span>Jumlah</span><strong>{formatMyr(total)}</strong></div>
+      </div>}
+      <ul className="breakdown">{shares.map((row) => <li key={row.name}>
+        <div className="category-line">
+          {showRing && <i style={{ background: row.color }} />}
+          {period && row.categoryId
+            ? <Link prefetch={false} className="category-records" href={categoryHref(period, row.categoryId)}>
+              {row.name} <Icon name="outward" size={14} />
+            </Link>
+            : <span>{row.name}</span>}
+          <strong>{formatMyr(row.amount)}</strong>
+        </div>
+        <div className="breakdown-share">
+          <div className="breakdown-meter"><i style={{ width: `${row.percent}%`, background: row.color }} /></div>
+          <small>{row.percent}%<span className="sr-only"> daripada perbelanjaan</span></small>
+        </div>
+      </li>)}</ul>
+    </div>
+  </div>;
 }

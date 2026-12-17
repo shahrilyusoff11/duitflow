@@ -18,11 +18,14 @@ test("public demo shows exact synthetic totals and remains read-only", async ({ 
   await expect(summary.locator(".flow-expense .metric-amount")).toHaveText("RM 635.50");
   await expect(summary.locator(".flow-expense .flow-label p")).toHaveText("Bulan lalu RM 2,030.50");
   await expect(page.locator("#transaksi .record-list > li")).toHaveCount(8);
+  await expect(page.locator(".category-ring")).toContainText("RM 635.50");
+  await expect(page.locator(".breakdown li").first()).toContainText("69.3%");
+  await expect(page.locator(".record-amount").first()).toContainText("−RM 12.50");
   await expect(page.getByRole("progressbar", { name: "Penggunaan bajet Makanan" })).toHaveAttribute("value", "88.1");
   await expect(page.locator("#bajet")).toContainText("−RM 20.00");
   await expect(page.locator("form, input, select, textarea, button")).toHaveCount(0);
   await expect(page.locator('a[href^="/transactions"], a[href^="/settings"], a[href^="https://t.me"]')).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("demo.png"), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath("demo.png"), fullPage: true, scale: "css" });
 
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Langkau ke kandungan" })).toBeFocused();

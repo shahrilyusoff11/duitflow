@@ -1,4 +1,4 @@
-# Implementation status — 16 December 2026
+# Implementation status — 17 December 2026
 
 **Phases 1–5 are complete.** The approved Vercel Hobby release and public demo
 are live. Local/CI tests, automated hosted readiness and official Telegram
@@ -7,6 +7,39 @@ requested real OAuth, synthetic web CRUD, Telegram link/approval and replay
 smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
+
+## Signed-in dashboard — 17 December 2026, local checkout
+
+- [x] Added a monthly overview with comparisons to the previous month,
+  a full transaction count and links to recent records, bills, budget
+  warnings and the category breakdown. The list shows the five latest records.
+- [x] Added a dashboard transaction form using the existing scoped finance
+  action. It keeps invalid entries editable, refreshes totals on success,
+  and links to the saved month when it differs from the selected month.
+- [x] Prioritized budgets at their limit and warnings, linked each category
+  to its expenses and paired bill due dates with days remaining. The
+  six-month chart can rescale to expenses alone and its table links to months.
+- [x] Local ESLint, typecheck, production build, 496 unit and integration
+  tests and 40 Chromium browser tests passed. Covered keyboard navigation,
+  invalid input, interrupted saves, cross-month entry and chart rescaling.
+  Reviewed synthetic previews at widths from 320 to 1280 CSS pixels.
+  The public demo remains read-only. No deployment, live database check,
+  provider change or new dependency.
+
+## Web interface — 17 December 2026, local checkout
+
+- [x] Added a six-month synthetic preview to the landing page and shared
+  the summary layout across the landing page, demo and dashboard. The demo
+  remains a read-only November snapshot. Spending charts show exact amounts
+  and category shares, with a ring for two to six categories.
+- [x] Dashboard and budget month controls support previous and next month,
+  year selection, and returning to the current Malaysian month. Bill forecasts
+  keep their own 30-day window. Settings separates Telegram and the three AI
+  permissions with section links and individual status labels.
+- [x] Local ESLint, typecheck, production build, 496 unit and integration
+  tests and 38 desktop/mobile Chromium tests passed. Reviewed synthetic
+  screenshots including the landing page at 320 CSS pixels. No deployment,
+  live database check, provider change or new dependency.
 
 ## Review corrections — 16 December 2026, local checkout
 

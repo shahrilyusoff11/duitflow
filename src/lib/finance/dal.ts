@@ -299,7 +299,10 @@ export async function getDashboard(userId: string, month: string) {
   const trendStart = new Date(`${months[0]}-01T00:00:00.000Z`);
   return getDatabase().$transaction(async (tx) => {
     const spent = await categoryExpenses(tx, userId, start, end);
-    const categories = await tx.category.findMany({ where: { userId, id: { in: [...spent.keys()] } }, select: { id: true, name: true } });
+    const categories = await tx.category.findMany({
+      where: { userId }, select: { id: true, name: true, transactionType: true },
+      orderBy: [{ transactionType: "asc" }, { name: "asc" }],
+    });
     const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
     const daily = await tx.transaction.groupBy({ by: ["occurredOn", "type"], where: { userId, occurredOn: { gte: trendStart, lt: end } }, _sum: { amount: true }, _count: { _all: true } });
     const trend = months.map((month) => {
@@ -311,7 +314,8 @@ export async function getDashboard(userId: string, month: string) {
       .map((row) => ({ date: row.occurredOn.toISOString().slice(0, 10), amount: row._sum.amount!.toFixed(2), count: row._count._all }))
       .sort((a, b) => a.date.localeCompare(b.date));
     const recent = await tx.transaction.findMany({ where: { userId, occurredOn: { gte: start, lt: end } }, include: { category: { select: { name: true } } }, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], take: 5 });
-    return { income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays,
+    const recordCount = daily.reduce((count, row) => row.occurredOn >= start ? count + row._count._all : count, 0);
+    return { income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays, categories, recordCount,
       breakdown: Array.from(spent, ([categoryId, amount]) => ({ categoryId, name: categoryNames.get(categoryId)!, amount })),
       trend, recent: recent.map(serializeTransaction), budgets: await readBudgetProgress(tx, userId, period, spent) };
   }, { isolationLevel: "RepeatableRead", timeout: 15000 });

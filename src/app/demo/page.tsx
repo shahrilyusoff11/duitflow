@@ -21,10 +21,12 @@ export default function DemoPage() {
     <header className="site-header wrap"><Brand /><Link className="button" href="/sign-in">Log masuk <Icon name="arrow" size={16} /></Link></header>
     <main id="kandungan" className="account-main wrap demo-main" tabIndex={-1}>
       <div className="demo-banner"><h1 className="account-title">Demo <span>baca sahaja.</span></h1>
-        <p>Semua angka dan catatan di sini ialah data rekaan. Terokai aliran duit dan bajet bagi November 2026.</p>
+        <p>Semua angka dan catatan di sini ialah data rekaan. Tiada akaun diperlukan.</p>
       </div>
       <nav className="finance-nav demo-nav" aria-label="Bahagian demo">
-        <a href="#ringkasan">Ringkasan</a><a href="#bajet">Bajet contoh</a><a href="#transaksi">Transaksi contoh</a>
+        <a href="#ringkasan"><Icon name="overview" />Ringkasan</a>
+        <a href="#bajet"><Icon name="chart" />Bajet<span> contoh</span></a>
+        <a href="#transaksi"><Icon name="net" />Transaksi<span> contoh</span></a>
       </nav>
       <section id="ringkasan" aria-labelledby="ringkasan-title" className="demo-section">
         <h2 className="section-title" id="ringkasan-title">Ringkasan November 2026</h2>
@@ -42,7 +44,7 @@ export default function DemoPage() {
         <h2 id="transaksi-title">Transaksi contoh</h2><p>{demo.records.length} rekod · November 2026</p>
         <ul className="record-list">{demo.records.map((record) => <li key={record.description}>
           <div><strong>{record.description}</strong><small>{record.categoryName} · {displayDate(record.occurredOn)} · {record.source === "TELEGRAM" ? "Telegram" : "Web"}</small></div>
-          <div className="record-amount" data-type={record.type}><strong>{formatMyr(record.amount)}</strong><small>{record.type === "INCOME" ? "Pendapatan" : "Perbelanjaan"}</small></div>
+          <div className="record-amount" data-type={record.type}><strong>{record.type === "INCOME" ? "+" : "−"}{formatMyr(record.amount)}</strong><small>{record.type === "INCOME" ? "Pendapatan" : "Perbelanjaan"}</small></div>
         </li>)}</ul>
       </section>
       <section className="demo-cta" aria-labelledby="mula-title"><div>

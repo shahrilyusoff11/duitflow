@@ -55,13 +55,34 @@ try {
   });
   if (migrationCode !== 0) throw new Error("Browser test migration failed");
 
-  for (const project of ["desktop", "mobile", "finance-desktop", "finance-mobile", "activity-desktop", "activity-mobile", "bills-desktop", "bills-mobile", "finite-bills-desktop", "finite-bills-mobile", "telegram-desktop", "telegram-mobile", "telegram-linked-desktop", "telegram-linked-mobile", "telegram-confirm-desktop", "telegram-confirm-mobile", "ai-desktop", "ai-mobile"]) {
+  for (const project of ["desktop", "mobile", "finance-desktop", "finance-mobile", "activity-desktop", "activity-mobile", "quick-desktop", "quick-mobile", "bills-desktop", "bills-mobile", "finite-bills-desktop", "finite-bills-mobile", "telegram-desktop", "telegram-mobile", "telegram-linked-desktop", "telegram-linked-mobile", "telegram-confirm-desktop", "telegram-confirm-mobile", "ai-desktop", "ai-mobile"]) {
     await embedded.query(`INSERT INTO "User" ("id", "name", "email", "updatedAt") VALUES ($1, $2, $3, now())`,
-      [`browser-${project}`, `${project === "desktop" ? "Desktop" : "Mobile"} Test`, `${project}@example.test`]);
+      [`browser-${project}`, project.startsWith("quick-") ? "Aina" : `${project === "desktop" ? "Desktop" : "Mobile"} Test`, `${project}@example.test`]);
     await embedded.query(`INSERT INTO "Session" ("id", "token", "userId", "expiresAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '1 hour', now())`,
       [`browser-session-${project}`, `browser-token-${project}`, `browser-${project}`]);
   }
   for (const device of ["desktop", "mobile"]) {
+    const quickUser = `browser-quick-${device}`;
+    // Prior activity exercises the chart and verifies that the selected count
+    // excludes previous periods without being capped at five recent records.
+    await embedded.query(`
+      INSERT INTO "Transaction" ("id", "userId", "categoryId", "type", "amount", "description", "occurredOn", "updatedAt")
+      SELECT $1 || ':sample:' || n, $1, $1 || ':default:' || category,
+        (CASE WHEN category = 'salary' THEN 'INCOME' ELSE 'EXPENSE' END)::"TransactionType", amount, label, day::date, now()
+      FROM (VALUES
+        (1, '2026-06-01', 'salary', 3200, 'Gaji Jun'), (2, '2026-06-13', 'home', 1210, 'Sewa Jun'),
+        (3, '2026-07-01', 'salary', 3500, 'Gaji Julai'), (4, '2026-07-21', 'home', 1470, 'Sewa Julai'),
+        (5, '2026-08-01', 'salary', 3250, 'Gaji Ogos'), (6, '2026-08-13', 'home', 1350, 'Sewa Ogos'),
+        (7, '2026-09-01', 'salary', 3700, 'Gaji September'), (8, '2026-09-10', 'home', 1520, 'Sewa September'),
+        (9, '2026-10-01', 'salary', 3500, 'Gaji Oktober'), (10, '2026-10-10', 'home', 1320, 'Sewa Oktober'),
+        (11, '2026-11-01', 'salary', 3800, 'Gaji November'), (12, '2026-11-02', 'home', 1250, 'Sewa rumah'),
+        (13, '2026-11-04', 'transport', 62.50, 'Petrol'), (14, '2026-11-05', 'leisure', 28, 'Tiket wayang'),
+        (15, '2026-11-07', 'food', 85, 'Barang dapur')
+      ) AS records(n, day, category, amount, label)`, [quickUser]);
+    await embedded.query(`
+      INSERT INTO "Budget" ("id", "userId", "categoryId", "year", "month", "limitAmount", "updatedAt") VALUES
+      ($1 || ':budget-food', $1, $1 || ':default:food', 2026, 11, 120, now()),
+      ($1 || ':budget-transport', $1, $1 || ':default:transport', 2026, 11, 200, now())`, [quickUser]);
     const finiteBillOwner = `browser-finite-bills-${device}`;
     await embedded.query(`
       INSERT INTO "RecurringBill" ("id", "userId", "categoryId", "name", "amount", "cadence", "nextDueOn", "dayOfMonth", "paymentLimit", "paymentsMade", "updatedAt")
@@ -75,12 +96,13 @@ try {
       ($1 || ':budget-home', $1, $1 || ':default:home', 2026, 8, 100, now())`, [userId]);
     await embedded.query(`
       INSERT INTO "RecurringBill" ("id", "userId", "categoryId", "name", "amount", "cadence", "nextDueOn", "dayOfMonth", "updatedAt")
-      SELECT $1 || ':bill:' || offset_days, $1, $1 || ':default:bills', name, amount, 'YEARLY',
+      SELECT owner_id || ':bill:' || offset_days, owner_id, owner_id || ':default:bills', name, amount, 'YEARLY',
              due_on, extract(day from due_on), now()
       FROM (VALUES ('Ansuran kereta', 720, 2), ('Internet rumah', 139, 5),
                    ('Bil elektrik', 125.50, 9), ('Insurans kenderaan', 1050, 21)) AS bills(name, amount, offset_days)
+      CROSS JOIN (VALUES ($1::text), ($2::text)) AS owners(owner_id)
       CROSS JOIN LATERAL (SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date + offset_days AS due_on) AS schedule
-    `, [userId]);
+    `, [userId, quickUser]);
   }
   for (const [device, telegramUserId] of [["desktop", "900000001"], ["mobile", "900000002"]]) {
     await embedded.query(`INSERT INTO "TelegramConnection" ("id", "userId", "telegramUserId") VALUES ($1, $2, $3)`,

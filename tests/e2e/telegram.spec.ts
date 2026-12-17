@@ -79,6 +79,9 @@ test("AI consent defaults off, requires a checkbox, persists and can be withdraw
   await signIn(context, `ai-${device}`);
   await page.goto("/settings");
   const region = page.getByRole("region", { name: "Privasi dan penghuraian AI", exact: true });
+  await page.getByRole("navigation", { name: "Bahagian tetapan" }).getByRole("link", { name: "Tafsiran mesej" }).click();
+  await expect(page).toHaveURL(/#tafsiran$/);
+  await expect(region.getByRole("heading", { name: /Tafsiran mesej/ })).toBeInViewport();
   await expect(region).toContainText("Dimatikan");
   await expect(region).toContainText("belum tersedia; peraturan tempatan digunakan");
   await expect(region).toContainText("DeepSeek Flash");

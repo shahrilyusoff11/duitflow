@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { Icon } from "@/components/icon";
 import { useState } from "react";
 import type { Categories } from "./views";
 
 type TransactionType = Categories[number]["transactionType"];
 
-export function TypeCategoryFields({ categories, initialType, initialCategory = "", filter = false }: {
+export function TypeCategoryFields({ categories, initialType, initialCategory = "", filter = false, segmented = false }: {
   categories: Categories;
   initialType: TransactionType | "";
   initialCategory?: string;
   filter?: boolean;
+  segmented?: boolean;
 }) {
   const [type, setType] = useState(initialType);
   const [categoryId, setCategoryId] = useState(initialCategory);
@@ -26,10 +28,17 @@ export function TypeCategoryFields({ categories, initialType, initialCategory = 
   }
 
   return <>
-    <label>Jenis<select name="type" value={type} onChange={(event) => changeType(event.target.value)}>
+    {segmented ? <div className="quick-direction" role="radiogroup" aria-label="Jenis">
+      {(["EXPENSE", "INCOME"] as const).map((direction) => <label key={direction}>
+        <input className="sr-only" name="type" type="radio" checked={type === direction}
+          value={direction} onChange={() => changeType(direction)} />
+        <Icon name={direction === "INCOME" ? "income" : "expense"} />
+        {direction === "INCOME" ? "Pendapatan" : "Perbelanjaan"}
+      </label>)}
+    </div> : <label>Jenis<select name="type" value={type} onChange={(event) => changeType(event.target.value)}>
       {filter && <option value="">Semua jenis</option>}
       <option value="EXPENSE">Perbelanjaan</option><option value="INCOME">Pendapatan</option>
-    </select></label>
+    </select></label>}
     <label>Kategori<select name="categoryId" value={selectedId} required={!filter} onChange={(event) => setCategoryId(event.target.value)}>
       <option value="" disabled={!filter}>{filter ? "Semua kategori" : "Pilih kategori"}</option>
       {choices.map((category) => <option key={category.id} value={category.id}>

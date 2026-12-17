@@ -34,6 +34,7 @@ test("dashboard shows a recurring bill and confirmation records its actual payme
   await nav.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(upcoming.getByText("RM 129.00", { exact: true })).toHaveCount(2);
   await expect(upcoming.getByText("Synthetic internet", { exact: true })).toBeVisible();
+  await expect(upcoming.getByText("Hari ini", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await upcoming.screenshot({ path: testInfo.outputPath("upcoming-bills.png") });
   await upcoming.getByRole("link", { name: "Rekod bayaran Synthetic internet" }).click();

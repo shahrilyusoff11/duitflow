@@ -36,15 +36,22 @@ function DailySpending({ period, spendingDays }: { period: string; spendingDays:
   </details>;
 }
 
-export function RecentActivity({ rows, period, spendingDays }: {
-  rows: Dashboard["recent"]; period: string; spendingDays: Dashboard["spendingDays"];
+export function RecentActivity({ hasCategories, rows, period, spendingDays }: {
+  hasCategories: boolean; rows: Dashboard["recent"]; period: string; spendingDays: Dashboard["spendingDays"];
 }) {
-  return <section className="dashboard-card activity-ledger" aria-labelledby="recent-title">
+  return <section id="terkini" tabIndex={-1} className="dashboard-card activity-ledger" aria-labelledby="recent-title">
     <header className="activity-heading">
       <h2 id="recent-title">Transaksi terkini</h2>
       <Link className="activity-link" href={ledgerHref(monthDates(period))}>Semua transaksi <Icon name="arrow" size={16} /></Link>
     </header>
-    {rows.length ? <TransactionLedger rows={rows} query={ledgerQuery(monthDates(period))} /> : <p className="dashboard-empty">Belum ada transaksi untuk bulan yang dipilih.</p>}
+    {rows.length ? <TransactionLedger rows={rows} query={ledgerQuery(monthDates(period))} /> :
+      <div className="dashboard-empty empty-ledger">
+        <span><Icon name="book" size={26} /></span>
+        <h3>Belum ada transaksi bulan ini</h3>
+        {hasCategories ? <p>Gunakan <strong>Tambah transaksi</strong> untuk mencatat pendapatan atau belanja. Anda juga boleh mencatat melalui Telegram.</p> :
+          <p>Pilih <strong>Tambah kategori</strong> dahulu untuk mula mencatat transaksi.</p>}
+        <Link className="activity-link" href="/settings#telegram"><Icon name="chat" size={16} />Tetapan Telegram</Link>
+      </div>}
     <DailySpending period={period} spendingDays={spendingDays} />
   </section>;
 }

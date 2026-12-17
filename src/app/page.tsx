@@ -3,13 +3,15 @@ import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { Icon } from "@/components/icon";
 import { Summary } from "@/components/finance/summary";
+import { MonthPreview } from "@/components/finance/month-preview";
+import { Decimal } from "@/lib/finance/money";
 import { getDemoSnapshot } from "@/lib/demo/snapshot";
 import "./landing.css";
 
 const features = [
-  { icon: "book", title: "Catat setiap transaksi", text: "Rekod pendapatan dan perbelanjaan mengikut tarikh dan kategori." },
-  { icon: "chat", title: "Hantar melalui Telegram", text: "Taip “Makan RM12” dalam chat. Semak butirannya dan tekan Sahkan untuk menyimpan." },
-  { icon: "chart", title: "Pantau bajet bulanan", text: "Tetapkan had mengikut kategori dan lihat baki selepas setiap perbelanjaan." },
+  { icon: "book", title: "Catat transaksi", text: "Pilih kategori, masukkan amaun dan tarikh, kemudian simpan rekod anda." },
+  { icon: "chat", title: "Guna Telegram", text: "Pautkan Telegram di Tetapan. Taip “Makan RM12” dalam chat peribadi, semak butiran dan tekan Sahkan." },
+  { icon: "chart", title: "Pantau bajet", text: "Tetapkan had bulanan untuk setiap kategori. Semak baki dan lihat kategori yang hampir mencapai had." },
 ] as const;
 
 export default function Home() {
@@ -30,7 +32,7 @@ export default function Home() {
         <div className="hero-copy">
           <p className="hero-label"><span aria-hidden="true" /> Jurnal kewangan peribadi</p>
           <h1 id="hero-title">Kewangan harian,<br /><em>lebih teratur.</em></h1>
-          <p className="hero-description">Catat belanja melalui chat, pantau bajet bulanan dan fahami aliran duit anda dalam satu ruang.</p>
+          <p className="hero-description">Catat belanja di web atau Telegram. Semak bajet, bil akan datang dan aliran duit setiap bulan.</p>
           <div className="hero-actions">
             <Link className="button button-peach" href="/demo">Teroka demo <Icon name="arrow" /></Link>
             <a className="hero-secondary" href="#cara">Lihat cara ia berfungsi <Icon name="down" size={15} /></a>
@@ -40,16 +42,23 @@ export default function Home() {
       </section>
       <section className="home-section" aria-labelledby="snapshot-heading">
         <div className="section-bar">
-          <div><p className="kicker"><span className="sample-dot" /> Demo portfolio</p><h2 id="snapshot-heading">Ringkasan bulanan</h2><p className="section-note">November 2026 · Data rekaan</p></div>
+          <div><p className="kicker"><span className="sample-dot" /><span>Demo portfolio</span> · Data rekaan</p><h2 id="snapshot-heading">Ringkasan bulanan</h2></div>
           <Link className="inline-link" href="/demo">Lihat demo penuh <Icon name="outward" size={15} /></Link>
         </div>
-        <Summary totals={demo} period={demo.period} level={3} />
+        <MonthPreview months={demo.trend.map(({ month, income, expense }, index) => ({
+          period: month,
+          summary: <Summary level={3} period={month} totals={{
+            income, expense, net: new Decimal(income).minus(expense).toFixed(2),
+            trend: demo.trend.slice(0, index + 1),
+          }} />,
+        }))} />
       </section>
       <section id="cara" className="home-section how" aria-labelledby="how-title">
         <h2 id="how-title">Tabiat kecil. <em>Gambaran lebih jelas.</em></h2>
         <div className="step-grid">{features.map(({ icon, title, text }) => <article key={icon}>
-          <Icon name={icon} size={25} /><h3>{title}</h3><p>{text}</p>
+          <span><Icon name={icon} size={23} /></span><h3>{title}</h3><p>{text}</p>
         </article>)}</div>
+        <Link className="button" href="/sign-in">Mulakan dengan GitHub <Icon name="arrow" /></Link>
       </section>
     </main>
     <footer className="site-footer wrap"><Brand /><span>MYR · Malaysia</span></footer>
