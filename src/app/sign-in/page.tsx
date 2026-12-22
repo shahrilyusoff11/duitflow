@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -16,7 +17,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return <main className="signin-page wrap">
     <div className="site-header"><Brand /><Link className="nav-link" href="/demo">Teroka demo</Link></div>
     <div className="signin-layout">
-    <div className="signin-art" aria-hidden="true" />
+    <div className="signin-art">
+      <Image src="/malam-kl.webp" alt="" fill sizes="(max-width: 700px) 92vw, (max-width: 1000px) 65vw, 650px" preload />
+    </div>
     <section className="auth-card" aria-labelledby="signin-title">
       <p className="kicker">Ruang peribadi</p>
       <h1 id="signin-title">Log masuk ke <span>DuitFlow.</span></h1>

@@ -1,4 +1,4 @@
-# Implementation status — 17 December 2026
+# Implementation status — 22 December 2026
 
 **Phases 1–5 are complete.** The approved Vercel Hobby release and public demo
 are live. Local/CI tests, automated hosted readiness and official Telegram
@@ -7,6 +7,17 @@ requested real OAuth, synthetic web CRUD, Telegram link/approval and replay
 smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
+
+## Kuala Lumpur illustrations — 22 December 2026, local checkout
+
+- [x] Kept the sunset on the landing page. Sign-in now shows the city at
+  night. The dashboard and read-only demo share a sunrise view of KL Tower.
+  All three illustrations are local WebP files. Refreshed the README's
+  desktop and mobile previews using synthetic records.
+- [x] Lint, typecheck, production build, 496 unit and integration tests
+  and 40 desktop and mobile Chromium tests passed. Additional local checks
+  verified image loading, horizontal fit and sign-in button visibility at
+  ten widths from 320 to 1440 CSS pixels. No deployment or live data access.
 
 ## Signed-in dashboard — 17 December 2026, local checkout
 

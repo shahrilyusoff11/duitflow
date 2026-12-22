@@ -1,8 +1,10 @@
-.signin-layout { display: grid; grid-template-columns: 1.03fr 1fr; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--surface); margin-bottom: 30px; min-height: min(660px, 75svh); }
-.signin-art { background: #1e3942 url("/senja-kl.webp") 76% center / cover; }
+.signin-layout { display: grid; grid-template-columns: 1.03fr 1fr; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--surface); margin-bottom: 30px; min-height: min(650px, clamp(46vw, 75svh, 65vw)); }
+.signin-art { position: relative; background: #142c39; }
+.signin-art img { object-fit: cover; object-position: 32% center; }
 .signin-layout .auth-card { align-self: center; justify-self: center; width: min(100%, 520px); padding: clamp(24px, 4vw, 56px); border: 0; }
 .signin-layout .auth-card .text-link { margin-top: 24px; }
 @media (max-width: 700px) {
   .signin-layout { grid-template-columns: 1fr; min-height: 0; }
-  .signin-art { height: clamp(135px, 28vw, 210px); background-position: 60% 33%; }
+  .signin-art { height: clamp(140px, min(54vw, 26svh), 240px); }
+  .signin-art img { object-position: center 9%; }
 }

@@ -80,9 +80,17 @@ details summary { min-height: 44px; align-content: center; color: #285663; font-
 .breakdown-meter { margin-block: 7px; background: #e7eae4; height: 6px; border-radius: 5px; overflow: hidden; }
 .breakdown-meter i { display: block; height: 100%; background: #527977; border-radius: inherit; }
 .demo-main { padding-top: 0; }
-.demo-banner { background: linear-gradient(90deg, #102d36fa 10%, #102d36db 48%, #102d3630), url("/senja-kl.webp") right 12% / cover; color: #fff7ec; padding: clamp(24px, 3vw, 40px); border-radius: 15px; }
-.demo-banner .account-title + p { max-width: 480px; margin-top: 14px; line-height: 1.6; color: #f0f1e9; }
-.demo-banner h1 span { color: var(--peach); }
+.demo-banner {
+  --shade: linear-gradient(90deg, #102f34 50%, transparent 82%);
+  background:
+    var(--shade),
+    #102f34 url("/pagi-kl.webp") right 30% / max(50%, 440px) auto no-repeat;
+  color: #fff7ec;
+  padding: clamp(24px, 3vw, 40px);
+  border-radius: 15px;
+}
+.demo-banner .account-title + p { max-width: min(60%, 480px); margin-top: 14px; line-height: 1.6; color: #f0f1e9; text-wrap: balance; }
+.demo-banner h1 span { display: inline-block; color: var(--peach); }
 .demo-section { margin-top: 24px; }
 .section-title, .demo-cta h2 { font: 500 clamp(28px, 3vw, 40px)/1.15 var(--serif); letter-spacing: -.05em; margin-bottom: 15px; }
 .demo-budget-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
@@ -110,7 +118,14 @@ details summary { min-height: 44px; align-content: center; color: #285663; font-
   .demo-nav a { flex: 1; padding-inline: 0; font-size: 13px; }
   .demo-nav a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .demo-main { padding-top: 0; }
-  .demo-banner { background-image: linear-gradient(90deg, #102d36f7, #102d36bb), url("/senja-kl.webp"); }
+  .demo-banner {
+    --shade: linear-gradient(90deg, #102f34 10%, #102f34ed 49%, #102f34c9 61%, transparent 80%);
+    background-position: center, 75% 25%;
+    background-size: auto, cover;
+    padding: clamp(18px, 5vw, 24px);
+  }
+  .demo-banner .account-title { max-width: 62%; font-size: clamp(28px, 9vw, 36px); }
+  .demo-banner .account-title + p { margin-top: 10px; font-size: 14px; line-height: 1.5; }
 }
 @media (max-width: 420px) {
   .record-list li { gap: 10px; }
