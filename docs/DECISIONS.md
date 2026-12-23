@@ -1,5 +1,23 @@
 # Decisions
 
+## 2026-12-24 — Monthly budget planning
+
+The selected month is the destination. Offer limits from the immediately
+preceding calendar month for categories without a budget in the destination.
+Copy up to 100 selected limits and warning thresholds per confirmation.
+The DAL matches each selection against the signed-in owner's previous budgets
+in a repeatable-read transaction, including the reviewed revision and category
+name. Only the stored values supply the new limits. The existing unique key
+prevents replacement. If any insert conflicts, roll back the entire batch.
+Web edits and deletes also match the original `updatedAt` in the write filter.
+
+Read expense groups, limits and categories in one snapshot. The combined
+remaining amount includes negative category balances. Show spending on
+categories without limits separately, ordered by amount. Keep individual
+warnings visible even when other categories have room left. Both the dashboard
+and budget page show categories at their limit first, then warnings. Copying
+never moves transactions, unpaid bills or unused funds between months.
+
 ## 2026-12-16 — Review fixes
 
 - Keep the message UUID stable for retries. Bind **Sahkan juga** to that UUID

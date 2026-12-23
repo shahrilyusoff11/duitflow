@@ -54,6 +54,19 @@ next 30 days from today. Open **Pendapatan**,
 shows the whole selected month. From **Bajet**, use **Lihat perbelanjaan** to
 check the expenses behind a category limit.
 
+To plan a new month in **Bajet**, choose the destination month and open
+**Salin bajet dari**. Review the previous month's limits and warning percentages,
+select the categories you want and confirm the copy. Categories that already
+have a budget stay as they are. DuitFlow calculates spending from the selected
+month's transactions. If a selected budget changes during review, reload and
+review the selection again.
+
+**Baki bajet** subtracts spending in budgeted categories from their combined
+limits. Check individual warnings even when the total is positive. Choose
+**Belanja tanpa bajet** to see expenses excluded from that calculation. Open
+a category to check its records or choose **Tetapkan had** to add a budget
+there. Saving a limit opens its month and highlights the category.
+
 Choose **Tambah transaksi** on the dashboard to record income or spending.
 The date starts at today in Malaysia for the current month, or the first day
 of the selected month. You can change it. If you save to another month,
@@ -85,6 +98,9 @@ and page for the return trip. These changes have not been deployed.
 
 [Mobile dashboard](docs/screenshots/dashboard-mobile.png) ·
 [Adding a transaction on mobile](docs/screenshots/quick-entry-mobile.png)
+
+[Reviewing limits before copying on desktop](docs/screenshots/budget-copy-desktop.png) ·
+[Monthly budgets on mobile](docs/screenshots/budgets-mobile.png)
 
 ![Spending calendar on desktop](docs/screenshots/calendar-desktop.png)
 

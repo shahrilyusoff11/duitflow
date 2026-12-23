@@ -2,7 +2,10 @@ import "server-only";
 import { requireUser, AccessError } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import type { Prisma, Transaction } from "@/generated/prisma/client";
-import { billPaymentSchema, billSchema, billVersionSchema, budgetSchema, categorySchema, filterSchema, idSchema, monthSchema, paymentDateSchema, transactionSchema } from "./validation";
+import {
+  billPaymentSchema, billSchema, billVersionSchema, budgetCopySchema, budgetSchema, budgetVersionSchema,
+  categorySchema, filterSchema, idSchema, monthSchema, paymentDateSchema, transactionSchema,
+} from "./validation";
 import { monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
 import { budgetProgress, Decimal } from "./money";
 import { billDueDate, billsDueBetween } from "./bill-schedule";
@@ -10,7 +13,7 @@ import { lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment, saveBillPaym
 import type { z } from "zod";
 
 export class FinanceError extends Error {
-  constructor(public readonly code: "NOT_FOUND" | "CATEGORY_MISMATCH" | "DEMO_READ_ONLY" | "BILL_CHANGED" | "TRANSACTION_CHANGED") { super(code); }
+  constructor(public readonly code: "NOT_FOUND" | "CATEGORY_MISMATCH" | "DEMO_READ_ONLY" | "BILL_CHANGED" | "TRANSACTION_CHANGED" | "BUDGET_CHANGED") { super(code); }
 }
 
 async function authorize(userId: string, write = false) {
@@ -137,31 +140,82 @@ export async function listTransactions(userId: string, input: unknown = {}) {
   };
 }
 
+function budgetMonth(period: string) {
+  const { start } = monthRange(period);
+  return { year: start.getUTCFullYear(), month: start.getUTCMonth() + 1 };
+}
+
 export async function createBudget(userId: string, input: unknown) {
   await authorize(userId, true);
   const data = budgetSchema.parse(input);
-  const start = monthRange(data.period).start;
   return getDatabase().$transaction(async (tx) => {
     await checkCategory(tx, userId, data.categoryId, "EXPENSE");
-    return tx.budget.create({ data: { userId, categoryId: data.categoryId, categoryType: "EXPENSE", year: start.getUTCFullYear(), month: start.getUTCMonth() + 1, limitAmount: new Decimal(data.limitAmount), warningAt: data.warningAt }, select: { id: true } });
+    const row = await tx.budget.create({
+      data: { userId, categoryId: data.categoryId, ...budgetMonth(data.period), limitAmount: new Decimal(data.limitAmount), warningAt: data.warningAt },
+      select: { id: true, updatedAt: true },
+    });
+    return { id: row.id, version: row.updatedAt.toISOString(), period: data.period };
   });
 }
 
-export async function updateBudget(userId: string, budgetId: string, input: unknown) {
+async function readBudgetLimits(tx: Prisma.TransactionClient, userId: string, period: string) {
+  const rows = await tx.budget.findMany({
+    where: { userId, ...budgetMonth(period), categoryType: "EXPENSE" },
+    select: { id: true, categoryId: true, category: { select: { name: true } }, limitAmount: true, warningAt: true, updatedAt: true },
+    orderBy: { category: { name: "asc" } },
+  });
+  return rows.map(({ category, limitAmount, updatedAt, ...row }) => ({
+    ...row, categoryName: category.name, limitAmount: limitAmount.toFixed(2), version: updatedAt.toISOString(),
+  }));
+}
+
+async function previousBudgets(tx: Prisma.TransactionClient, userId: string, period: string) {
+  if (period === "2000-01") return [];
+  const limits = await readBudgetLimits(tx, userId, shiftMonth(period, -1));
+  // An exact comparison key for the reviewed values. Never parse a submitted key into a write.
+  return limits.map((row) => ({
+    ...row, selection: JSON.stringify([period, row.id, row.version, row.categoryId, row.categoryName, row.limitAmount, row.warningAt]),
+  }));
+}
+
+export async function copyBudgets(userId: string, input: unknown) {
   await authorize(userId, true);
-  const id = idSchema.parse(budgetId);
+  const { period, selections } = budgetCopySchema.parse(input);
+  const selected = new Set(selections);
+  const target = budgetMonth(period);
+  return getDatabase().$transaction(async (tx) => {
+    const sources = await previousBudgets(tx, userId, period);
+    const data = sources.filter((row) => selected.has(row.selection)).map((row) => ({
+      userId, ...target, categoryId: row.categoryId, limitAmount: new Decimal(row.limitAmount), warningAt: row.warningAt,
+    }));
+    if (data.length !== selected.size) throw new FinanceError("BUDGET_CHANGED");
+    // The unique key arbitrates concurrent inserts. Roll back even the successful rows on a conflict.
+    const { count } = await tx.budget.createMany({ data, skipDuplicates: true });
+    if (count !== data.length) throw new FinanceError("BUDGET_CHANGED");
+    return count;
+  }, { isolationLevel: "RepeatableRead" });
+}
+
+export async function updateBudget(userId: string, budgetId: string, version: unknown, input: unknown) {
+  await authorize(userId, true);
+  const where = { userId, id: idSchema.parse(budgetId), updatedAt: budgetVersionSchema.parse(version) };
   const data = budgetSchema.parse(input);
-  const start = monthRange(data.period).start;
   await getDatabase().$transaction(async (tx) => {
     await checkCategory(tx, userId, data.categoryId, "EXPENSE");
-    found((await tx.budget.updateMany({ where: { id, userId }, data: { categoryId: data.categoryId, year: start.getUTCFullYear(), month: start.getUTCMonth() + 1, limitAmount: new Decimal(data.limitAmount), warningAt: data.warningAt } })).count);
+    const { count } = await tx.budget.updateMany({ where, data: {
+      categoryId: data.categoryId, ...budgetMonth(data.period), limitAmount: new Decimal(data.limitAmount),
+      warningAt: data.warningAt, updatedAt: nextLedgerTimestamp(where.updatedAt),
+    } });
+    if (count !== 1) throw new FinanceError("BUDGET_CHANGED");
   });
+  return { id: where.id, period: data.period };
 }
 
-export async function deleteBudget(userId: string, budgetId: string) {
+export async function deleteBudget(userId: string, budgetId: string, version: unknown) {
   await authorize(userId, true);
-  const id = idSchema.parse(budgetId);
-  found((await getDatabase().budget.deleteMany({ where: { id, userId } })).count);
+  const where = { userId, id: idSchema.parse(budgetId), updatedAt: budgetVersionSchema.parse(version) };
+  const { count } = await getDatabase().budget.deleteMany({ where });
+  if (count !== 1) throw new FinanceError("BUDGET_CHANGED");
 }
 
 const billSelect = {
@@ -275,18 +329,47 @@ async function categoryExpenses(tx: Prisma.TransactionClient, userId: string, st
 
 async function readBudgetProgress(tx: Prisma.TransactionClient, userId: string, period: string, categoryTotals?: Map<string, string>) {
   const { start, end } = monthRange(period);
-  const budgets = await tx.budget.findMany({ where: { userId, year: start.getUTCFullYear(), month: start.getUTCMonth() + 1 }, include: { category: { select: { name: true } } }, orderBy: { category: { name: "asc" } } });
+  const budgets = await readBudgetLimits(tx, userId, period);
   const spent = categoryTotals ?? await categoryExpenses(tx, userId, start, end);
+  const rank = (status: string) => status === "EXCEEDED" ? 2 : status === "WARNING" ? 1 : 0;
   return budgets.map((row) => {
     const amount = spent.get(row.categoryId) ?? "0.00";
-    return { id: row.id, categoryId: row.categoryId, categoryName: row.category.name, period, limitAmount: row.limitAmount.toFixed(2), warningAt: row.warningAt, spent: amount, ...budgetProgress(amount, row.limitAmount.toFixed(2), row.warningAt) };
-  });
+    return { ...row, period, spent: amount, ...budgetProgress(amount, row.limitAmount, row.warningAt) };
+  }).sort((a, b) => rank(b.status) - rank(a.status) || new Decimal(b.percent).cmp(a.percent));
 }
 
 export async function listBudgets(userId: string, month: string) {
   await authorize(userId);
   const period = monthSchema.parse(month);
   return getDatabase().$transaction((tx) => readBudgetProgress(tx, userId, period), { isolationLevel: "RepeatableRead" });
+}
+
+export async function getBudgetPlan(userId: string, month: string) {
+  await authorize(userId);
+  const period = monthSchema.parse(month);
+  const { start, end } = monthRange(period);
+  return getDatabase().$transaction(async (tx) => {
+    const categories = await tx.category.findMany({
+      where: { userId, transactionType: "EXPENSE" }, orderBy: { name: "asc" },
+      select: { id: true, name: true, transactionType: true },
+    });
+    const totals = await categoryExpenses(tx, userId, start, end);
+    const budgets = await readBudgetProgress(tx, userId, period, totals);
+    const covered = new Set(budgets.map((row) => row.categoryId));
+    const available = (await previousBudgets(tx, userId, period)).filter((row) => !covered.has(row.categoryId));
+    const names = new Map(categories.map((row) => [row.id, row.name]));
+    const unbudgeted = Array.from(totals, ([categoryId, amount]) => ({ categoryId, name: names.get(categoryId)!, amount }))
+      .filter((row) => !covered.has(row.categoryId));
+    const outside = unbudgeted.reduce((sum, row) => sum.plus(row.amount), new Decimal(0));
+    const limit = budgets.reduce((sum, row) => sum.plus(row.limitAmount), new Decimal(0));
+    const spent = budgets.reduce((sum, row) => sum.plus(row.spent), new Decimal(0));
+    const summary = {
+      limit: limit.toFixed(2), spent: spent.toFixed(2), remaining: limit.minus(spent).toFixed(2),
+      outside: outside.toFixed(2), warnings: budgets.filter((row) => row.status !== "OK").length,
+      percent: limit.isZero() ? null : spent.div(limit).mul(100).toFixed(1),
+    };
+    return { categories, budgets, available, unbudgeted, summary };
+  }, { isolationLevel: "RepeatableRead", timeout: 15000 });
 }
 
 export async function getDashboard(userId: string, month: string) {

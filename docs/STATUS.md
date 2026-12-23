@@ -1,4 +1,4 @@
-# Implementation status — 22 December 2026
+# Implementation status — 24 December 2026
 
 **Phases 1–5 are complete.** The approved Vercel Hobby release and public demo
 are live. Local/CI tests, automated hosted readiness and official Telegram
@@ -7,6 +7,23 @@ requested real OAuth, synthetic web CRUD, Telegram link/approval and replay
 smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
+
+## Monthly budget planning — 24 December 2026, local checkout
+
+- [x] Added a review step for copying selected limits and warning thresholds
+  from the previous month. Existing categories keep their budgets. A stale
+  selection or conflicting insert cancels the whole copy. Older tabs cannot
+  edit or delete a budget after another tab changes it.
+- [x] Added combined limits, spending, remaining amounts and warning counts.
+  Listed spending without limits separately, with links to the transactions
+  and a form to set each limit. Saving a budget opens its month and category.
+- [x] ESLint, typecheck, production build, 501 unit and integration tests
+  across 21 suites and 42 desktop and mobile Chromium tests passed locally.
+  Tested December to January, leap day, ownership checks, concurrent requests,
+  stale forms in two tabs, keyboard selection and horizontal fit down to
+  320 CSS pixels. Reviewed [desktop](screenshots/budget-copy-desktop.png)
+  and [mobile](screenshots/budgets-mobile.png) previews using synthetic data.
+  No schema changes, new dependencies, live database checks or deployment.
 
 ## Kuala Lumpur illustrations — 22 December 2026, local checkout
 

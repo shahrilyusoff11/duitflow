@@ -56,7 +56,7 @@ export function MonthPicker({ period }: { period: string }) {
   </nav>;
 }
 
-export function BudgetStatus({ budget, compact = false }: { budget: Awaited<ReturnType<typeof listBudgets>>[number]; compact?: boolean }) {
+export function BudgetStatus({ budget, compact = false }: { budget: Omit<Awaited<ReturnType<typeof listBudgets>>[number], "version">; compact?: boolean }) {
   return <div className="budget-status" data-status={budget.status}>
     <div className="budget-usage"><strong>{budget.percent}%</strong><span>digunakan</span></div>
     <progress aria-label={`Penggunaan bajet ${budget.categoryName}`} max={100} value={budget.bar} />

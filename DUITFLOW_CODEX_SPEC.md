@@ -110,6 +110,7 @@ Before writing auth code, check the current status and recommended usage of Auth
 ### 4.6 Budgets (Core) and recurring commitments (Stretch)
 
 - Monthly budget per expense category. Show spent vs. limit and remaining; warn at configurable thresholds (defaults 80% and 100%).
+- In the signed-in budget page, review and copy selected limits and warning thresholds from the previous month. Preserve existing budgets, reject stale selections and calculate progress from the destination month's expenses. Show unbudgeted spending separately with links to the records and an option to set a limit.
 - **Recurring bills (approved Stretch):** track the name, amount, expense category, monthly or yearly cadence, next due date and active flag. Show the next 30 days of projected bills and their total on the dashboard. Planned amounts stay out of spending totals. **Rekod bayaran** opens a prefilled expense for review. Explicit confirmation saves the expense and advances the schedule atomically. A stale confirmation cannot record the payment twice.
 
 ### 4.7 Telegram bot
@@ -395,6 +396,7 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 - [x] Dashboard shows correct monthly income/expense/net using KL dates, including month-boundary cases.
 - [x] Monthly dashboard figures, calendar days and budget categories open matching transactions. Filtered totals cover every matching page (local checks, 13 December 2026).
 - [x] Budgets behave consistently; planned commitments (if built) are never double-counted.
+- [x] Local budget planning checks cover selective copying across years, rollback on conflicts, stale edits and deletes, and exact totals for categories with and without limits (24 December 2026).
 - [x] Telegram links/unlinks securely; unlink invalidates pending actions (local automated evidence; live linking/approval owner-confirmed, live unlink not repeated).
 - [x] Webhook rejects bad secrets (`401`), ignores non-private chats, and returns `200` for authentic unsupported updates.
 - [x] A retry after a failed/timed-out update is processed, not dropped; a replay after success is ignored.

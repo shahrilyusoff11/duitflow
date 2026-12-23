@@ -13,6 +13,13 @@ export const monthSchema = z.string().refine((value) => { try { monthRange(value
 export const categorySchema = z.object({ name: z.string().trim().min(1).max(80), transactionType: typeSchema }).strict();
 export const transactionSchema = z.object({ amount: moneySchema, type: typeSchema, categoryId: idSchema, description: z.string().trim().min(1).max(500), occurredOn: dateSchema }).strict();
 export const budgetSchema = z.object({ categoryId: idSchema, period: monthSchema, limitAmount: moneySchema, warningAt: z.coerce.number().int().min(1).max(99) }).strict();
+export const budgetVersionSchema = z.iso.datetime({ precision: 3 }).transform((value) => new Date(value));
+export const budgetCopyLimit = 100;
+export const budgetCopySchema = z.object({
+  period: monthSchema.refine((period) => period > "2000-01"),
+  selections: z.array(z.string().min(1).max(1200)).min(1).max(budgetCopyLimit)
+    .refine((rows) => new Set(rows).size === rows.length),
+}).strict();
 export const billDetailsSchema = z.object({
   name: z.string().trim().min(1).max(80),
   amount: moneySchema,

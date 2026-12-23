@@ -6,15 +6,17 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { AccessError, requireUser } from "@/lib/auth/session";
 import { ledgerHref, readLedgerFilters } from "@/lib/finance/ledger-links";
-import { createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, recordBillPayment, updateBill, updateBudget, updateCategory, updateTransaction } from "@/lib/finance/dal";
+import { copyBudgets, createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, recordBillPayment, updateBill, updateBudget, updateCategory, updateTransaction } from "@/lib/finance/dal";
 
 export type MutationState = { message: string; ok: boolean };
+const budgetChanged = "Bajet sudah berubah. Muat semula halaman dan semak pilihan anda.";
 
 export async function mutateFinance(_previous: MutationState, form: FormData): Promise<MutationState> {
   let redirectTo: string | undefined;
+  let message = "Perubahan disimpan.";
   try {
     const user = await requireUser();
-    const operation = z.enum(["createCategory", "updateCategory", "deleteCategory", "createTransaction", "updateTransaction", "deleteTransaction", "createBudget", "updateBudget", "deleteBudget", "createBill", "updateBill", "deleteBill", "recordBillPayment"]).parse(form.get("operation"));
+    const operation = z.enum(["createCategory", "updateCategory", "deleteCategory", "createTransaction", "updateTransaction", "deleteTransaction", "createBudget", "copyBudgets", "updateBudget", "deleteBudget", "createBill", "updateBill", "deleteBill", "recordBillPayment"]).parse(form.get("operation"));
     const id = z.string().max(100).parse(form.get("id") ?? "");
     const fields = (names: string[]) => Object.fromEntries(names.map((name) => [name, form.get(name)]));
     switch (operation) {
@@ -31,9 +33,21 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
         await deleteTransaction(user.id, id, form.get("version"));
         break;
       }
-      case "createBudget": await createBudget(user.id, fields(["categoryId", "period", "limitAmount", "warningAt"])); break;
-      case "updateBudget": await updateBudget(user.id, id, fields(["categoryId", "period", "limitAmount", "warningAt"])); break;
-      case "deleteBudget": await deleteBudget(user.id, id); break;
+      case "createBudget":
+      case "updateBudget": {
+        const data = fields(["categoryId", "period", "limitAmount", "warningAt"]);
+        const saved = operation === "createBudget"
+          ? await createBudget(user.id, data)
+          : await updateBudget(user.id, id, form.get("version"), data);
+        redirectTo = `/budgets?month=${saved.period}#bajet-${encodeURIComponent(saved.id)}`;
+        break;
+      }
+      case "copyBudgets": {
+        const count = await copyBudgets(user.id, { period: form.get("period"), selections: form.getAll("selection") });
+        message = `${count} bajet disalin. Had dan ambang amaran dikekalkan.`;
+        break;
+      }
+      case "deleteBudget": await deleteBudget(user.id, id, form.get("version")); break;
       case "createBill": await createBill(user.id, fields(["name", "amount", "categoryId", "cadence", "nextDueOn", "active"])); break;
       case "updateBill": await updateBill(user.id, id, form.get("version"), fields(["name", "amount", "categoryId", "cadence", "nextDueOn", "active"])); break;
       case "deleteBill": await deleteBill(user.id, id, form.get("version")); break;
@@ -59,11 +73,13 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
         DEMO_READ_ONLY: "Akaun demo hanya boleh dibaca.",
         NOT_FOUND: "Rekod tidak ditemui atau tidak tersedia.",
         BILL_CHANGED: "Bil ini sudah dikemas kini atau tidak tersedia. Muat semula sebelum mencuba lagi.",
+        BUDGET_CHANGED: budgetChanged,
         TRANSACTION_CHANGED: "Transaksi ini sudah berubah. Muat semula dan semak rekod terkini dahulu.",
       };
       return { ok: false, message: messages[error.code] };
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2034" && form.get("operation") === "copyBudgets") return { ok: false, message: budgetChanged };
       if (error.code === "P2002") return { ok: false, message: "Kategori atau bajet bagi bulan ini sudah wujud." };
       if (["P2003", "P2014"].includes(error.code)) return { ok: false, message: "Kategori masih digunakan atau tidak sepadan. Semak transaksi, bajet dan bil yang berkaitan dahulu." };
     }
@@ -71,5 +87,5 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
     return { ok: false, message: "Perubahan tidak dapat disimpan. Sila cuba lagi." };
   }
   if (redirectTo) redirect(redirectTo);
-  return { ok: true, message: "Perubahan disimpan." };
+  return { ok: true, message };
 }

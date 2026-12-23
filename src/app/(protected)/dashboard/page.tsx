@@ -24,10 +24,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const now = new Date();
   const today = todayInMalaysia(now);
   const [dashboard, bills] = await Promise.all([getDashboard(user.id, period), getUpcomingBills(user.id, now)]);
-  const { categories, recordCount } = dashboard;
-  const rank = (status: string) => status === "EXCEEDED" ? 2 : status === "WARNING" ? 1 : 0;
-  const budgets = dashboard.budgets.toSorted((a, b) =>
-    rank(b.status) - rank(a.status) || new Decimal(b.percent).cmp(a.percent));
+  const { categories, recordCount, budgets } = dashboard;
   const warnings = budgets.filter(({ status }) => status !== "OK").length;
   const hasTrend = dashboard.trend.some((row) => !new Decimal(row.income).isZero() || !new Decimal(row.expense).isZero());
   const hasSpending = dashboard.breakdown.length > 0;

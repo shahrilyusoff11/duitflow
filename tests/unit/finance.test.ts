@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { budgetProgress, Decimal, formatMyr, parseMoney } from "../../src/lib/finance/money";
 import { monthRange, parseDate, resolveRelativeDate, todayInMalaysia } from "../../src/lib/finance/dates";
-import { budgetSchema, filterSchema, transactionSchema } from "../../src/lib/finance/validation";
+import { budgetCopyLimit, budgetCopySchema, budgetSchema, filterSchema, transactionSchema } from "../../src/lib/finance/validation";
 import { categoryHref, ledgerHref, monthDates, readLedgerFilters } from "../../src/lib/finance/ledger-links";
 
 describe("monthly ledger navigation", () => {
@@ -52,6 +52,16 @@ describe("Malaysian local dates", () => {
     expect(resolveRelativeDate("minggu lepas", new Date("2026-10-31T16:30:00Z"))).toBe("2026-10-25");
   });
   it.each(["2026-02-29", "2024-02-30", "2026-13-01", "2026-1-1", "2026-11-01T00:00:00Z", "1999-12-31"])("rejects invalid date %s", (date) => expect(() => parseDate(date)).toThrow());
+});
+
+it("bounds the budget selection and requires a supported previous month", () => {
+  const valid = { period: "2000-02", selections: ["reviewed"] };
+  expect(budgetCopySchema.safeParse(valid).success).toBe(true);
+  expect(budgetCopySchema.safeParse({ ...valid, period: "2000-01" }).success).toBe(false);
+  expect(budgetCopySchema.safeParse({ ...valid, userId: "other" }).success).toBe(false);
+  for (const selections of [[], [""], ["x".repeat(1201)], ["a", "a"], Array.from({ length: budgetCopyLimit + 1 }, (_, i) => String(i))]) {
+    expect(budgetCopySchema.safeParse({ ...valid, selections }).success).toBe(false);
+  }
 });
 
 it("bounds untrusted filters and rejects injected ownership/source", () => {

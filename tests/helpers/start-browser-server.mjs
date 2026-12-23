@@ -55,13 +55,26 @@ try {
   });
   if (migrationCode !== 0) throw new Error("Browser test migration failed");
 
-  for (const project of ["desktop", "mobile", "finance-desktop", "finance-mobile", "activity-desktop", "activity-mobile", "quick-desktop", "quick-mobile", "bills-desktop", "bills-mobile", "finite-bills-desktop", "finite-bills-mobile", "telegram-desktop", "telegram-mobile", "telegram-linked-desktop", "telegram-linked-mobile", "telegram-confirm-desktop", "telegram-confirm-mobile", "ai-desktop", "ai-mobile"]) {
+  for (const project of ["desktop", "mobile", "finance-desktop", "finance-mobile", "activity-desktop", "activity-mobile", "quick-desktop", "quick-mobile", "budget-desktop", "budget-mobile", "bills-desktop", "bills-mobile", "finite-bills-desktop", "finite-bills-mobile", "telegram-desktop", "telegram-mobile", "telegram-linked-desktop", "telegram-linked-mobile", "telegram-confirm-desktop", "telegram-confirm-mobile", "ai-desktop", "ai-mobile"]) {
     await embedded.query(`INSERT INTO "User" ("id", "name", "email", "updatedAt") VALUES ($1, $2, $3, now())`,
       [`browser-${project}`, project.startsWith("quick-") ? "Aina" : `${project === "desktop" ? "Desktop" : "Mobile"} Test`, `${project}@example.test`]);
     await embedded.query(`INSERT INTO "Session" ("id", "token", "userId", "expiresAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '1 hour', now())`,
       [`browser-session-${project}`, `browser-token-${project}`, `browser-${project}`]);
   }
   for (const device of ["desktop", "mobile"]) {
+    const budgetUser = `browser-budget-${device}`;
+    await embedded.query(`
+      INSERT INTO "Budget" ("id", "userId", "categoryId", "year", "month", "limitAmount", "warningAt", "updatedAt") VALUES
+      ($1 || ':prev-food', $1, $1 || ':default:food', 2026, 12, 450.50, 70, now()),
+      ($1 || ':prev-home', $1, $1 || ':default:home', 2026, 12, 1400, 95, now()),
+      ($1 || ':prev-transport', $1, $1 || ':default:transport', 2026, 12, 200, 85, now()),
+      ($1 || ':prev-leisure', $1, $1 || ':default:leisure', 2026, 12, 80, 75, now()),
+      ($1 || ':jan-home', $1, $1 || ':default:home', 2027, 1, 1500, 90, now())`, [budgetUser]);
+    await embedded.query(`
+      INSERT INTO "Transaction" ("id", "userId", "categoryId", "type", "amount", "description", "occurredOn", "updatedAt")
+      SELECT $1 || ':jan-' || category, $1, $1 || ':default:' || category, 'EXPENSE', amount, label, '2027-01-01', now()
+      FROM (VALUES ('food', 325.50, 'Barang dapur'), ('home', 1250, 'Sewa rumah'),
+        ('transport', 62.50, 'Petrol'), ('leisure', 28, 'Tiket wayang')) AS records(category, amount, label)`, [budgetUser]);
     const quickUser = `browser-quick-${device}`;
     // Prior activity exercises the chart and verifies that the selected count
     // excludes previous periods without being capped at five recent records.
