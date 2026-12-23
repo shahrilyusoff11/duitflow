@@ -46,7 +46,8 @@ test("dashboard quick entry keeps errors editable and refreshes totals, alerts a
   await expect(page.getByRole("link", { name: "1 amaran bajet" })).toBeVisible();
   await expect(page.locator(".activity-ledger .ledger-row")).toHaveCount(5);
   await page.getByRole("button", { name: "Tutup pemberitahuan" }).click();
-  await page.screenshot({ path: testInfo.outputPath("overview.png"), fullPage: true, scale: "css" });
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: testInfo.outputPath("overview.png"), fullPage: device === "desktop", scale: "css" });
   const chart = page.getByRole("region", { name: "Trend enam bulan" });
   const spendingOnly = chart.getByRole("checkbox", { name: "Belanja sahaja" });
   await spendingOnly.check();
@@ -134,6 +135,12 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await expect(page.getByRole("region", { name: "Kategori Synthetic meals", exact: true }).locator("summary")).toHaveText("Synthetic meals");
 
   await page.goto("/transactions");
+  if (device === "mobile") {
+    await page.getByRole("link", { name: "Tambah transaksi", exact: true }).click();
+    await expect(page.locator("#tambah")).toBeInViewport();
+    await page.getByRole("link", { name: "Lihat rekod" }).click();
+    await expect(page.locator("#rekod")).toBeInViewport();
+  }
   const add = page.locator("form").filter({ has: page.getByRole("button", { name: "Tambah transaksi", exact: true }) });
   const entryCategory = add.getByRole("combobox", { name: "Kategori", exact: true });
   const entryType = add.getByRole("combobox", { name: "Jenis", exact: true });
@@ -146,10 +153,17 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await entryType.selectOption("EXPENSE");
   await expect(entryCategory).toHaveValue("");
   await entryCategory.selectOption({ label: "Synthetic meals" });
-  await add.getByLabel("Amaun (MYR)").fill("RM80");
   await add.getByLabel("Keterangan", { exact: true }).fill("Synthetic lunch");
   await add.getByLabel("Tarikh", { exact: true }).fill("2026-11-01");
-  await add.getByRole("button", { name: "Tambah transaksi", exact: true }).click();
+  const submit = add.getByRole("button", { name: "Tambah transaksi", exact: true });
+  await add.getByLabel("Amaun (MYR)").fill("80.123");
+  await submit.click();
+  await expect(add.getByRole("alert")).toBeVisible();
+  await expect(add.getByLabel("Keterangan")).toHaveValue("Synthetic lunch");
+  await expect(entryCategory.locator("option:checked")).toHaveText("Synthetic meals");
+  await add.getByLabel("Amaun (MYR)").fill("RM80");
+  await submit.click();
+  await expect(add.getByLabel("Keterangan")).toHaveValue("");
   await expect(page.getByRole("link", { name: "Synthetic lunch", exact: true })).toBeVisible();
 
   await page.goto("/budgets?month=2026-11");
@@ -363,6 +377,7 @@ test("populated dashboard keeps activity, trend, bills and budgets usable", asyn
   await expect(page.locator(".ledger-totals dd")).toHaveText("RM 22.00");
   await expect(page.locator(".ledger-row")).toHaveCount(1);
   await page.getByRole("link", { name: "Tiket wayang contoh" }).click();
+  await expect(page.getByRole("heading", { name: "Butiran transaksi", exact: true })).toBeVisible();
   await page.getByRole("link", { name: /Kembali ke rekod/ }).click();
   await expect(page.locator(".ledger-totals dd")).toHaveText("RM 22.00");
   await page.getByRole("link", { name: "Buang penapis 4 Ogo 2026" }).click();

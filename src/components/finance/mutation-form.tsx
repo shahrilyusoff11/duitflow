@@ -11,7 +11,13 @@ export function MutationForm({ operation, id, version, label = "Simpan", destruc
   const feedbackId = useId();
   const [fieldsVersion, setFieldsVersion] = useState(0);
   const transactionEntry = operation === "createTransaction" || operation === "updateTransaction";
-  return <form action={action} onReset={transactionEntry ? () => setFieldsVersion((version) => version + 1) : undefined} className={children ? "finance-form entry-form" : "finance-form"} aria-busy={pending} aria-describedby={state.message ? feedbackId : undefined}>
+  return <form action={action} className={children ? "finance-form entry-form" : "finance-form"}
+    aria-busy={pending} aria-describedby={state.message ? feedbackId : undefined}
+    onReset={(event) => {
+      // A rejected submission should keep the draft, including the dependent category.
+      if (!state.ok) event.preventDefault();
+      else if (transactionEntry) setFieldsVersion((version) => version + 1);
+    }}>
     <input type="hidden" name="operation" value={operation} />
     {id && <input type="hidden" name="id" value={id} />}
     {ledgerQuery && <input type="hidden" name="ledgerQuery" value={ledgerQuery} />}

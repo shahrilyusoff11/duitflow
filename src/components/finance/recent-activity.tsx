@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import type { getDashboard } from "@/lib/finance/dal";
@@ -46,7 +47,7 @@ export function RecentActivity({ hasCategories, rows, period, spendingDays }: {
     </header>
     {rows.length ? <TransactionLedger rows={rows} query={ledgerQuery(monthDates(period))} /> :
       <div className="dashboard-empty empty-ledger">
-        <span><Icon name="book" size={26} /></span>
+        <Image src="/wallet.png" width={1452} height={1083} sizes="112px" loading="eager" alt="" />
         <h3>Belum ada transaksi bulan ini</h3>
         {hasCategories ? <p>Gunakan <strong>Tambah transaksi</strong> untuk mencatat pendapatan atau belanja. Anda juga boleh mencatat melalui Telegram.</p> :
           <p>Pilih <strong>Tambah kategori</strong> dahulu untuk mula mencatat transaksi.</p>}

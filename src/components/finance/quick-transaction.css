@@ -7,19 +7,19 @@ body:has(.quick-entry[open]) { overflow: hidden; }
   padding: 20px clamp(16px, 4vw, 28px) 26px;
   color: var(--ink);
   background: var(--surface);
-  border: 0;
+  border: 2px solid var(--ink);
   border-radius: 22px;
   box-shadow: 0 24px 80px #0c222c40;
   overscroll-behavior: contain;
 }
-.quick-entry::backdrop { background: #0b2028a1; backdrop-filter: blur(3px); }
+.quick-entry::backdrop { background: #211b16a1; backdrop-filter: blur(3px); }
 .quick-entry header, .quick-entry footer, .entry-receipt { display: flex; align-items: center; gap: 10px; }
 .quick-entry header { justify-content: space-between; }
-.quick-entry h2 { font: 500 clamp(25px, 6vw, 32px)/1.1 var(--serif); letter-spacing: -.045em; }
+.quick-entry h2 { font: 800 clamp(25px, 6vw, 32px)/1.1 var(--display); letter-spacing: -.025em; }
 .quick-entry header button, .entry-receipt button { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; }
-.quick-entry header button:hover { background: #edf1ea; }
+.quick-entry header button:hover { background: var(--sand); }
 .quick-entry .finance-form fieldset { align-items: stretch; gap: 14px; }
-.quick-direction { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 12px; background: #eff1eb; padding: 4px; }
+.quick-direction { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 12px; background: var(--sand); padding: 4px; }
 .quick-entry .quick-direction label {
   flex-direction: row;
   align-items: center;
@@ -27,10 +27,10 @@ body:has(.quick-entry[open]) { overflow: hidden; }
   border-radius: 9px;
   cursor: pointer;
   min-height: 44px;
-  color: #495c60;
+  color: var(--muted);
 }
-.quick-direction label:has(:checked) { box-shadow: 0 1px 4px #0c222c21; background: var(--surface); color: #975025; }
-.quick-direction label:last-child:has(:checked) { color: var(--green); }
+.quick-direction label:has(:checked) { box-shadow: 0 0 0 1px var(--ink); background: var(--lilac); color: var(--ink); }
+.quick-direction label:last-child:has(:checked) { background: var(--mint); }
 .quick-direction label:has(:focus-visible) { outline: 3px solid #387db0; }
 .quick-entry .quick-direction input { width: 1px; min-height: 0; padding: 0; border: 0; }
 .quick-entry input[name="amount"] { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -54,6 +54,9 @@ body:has(.quick-entry[open]) { overflow: hidden; }
 }
 .entry-receipt > svg { color: #a7eac3; flex: none; }
 .entry-receipt a { display: block; text-decoration: underline; color: var(--peach); padding-block: 6px; }
+@media (max-width: 1024px) {
+  .entry-receipt { bottom: calc(88px + env(safe-area-inset-bottom)); }
+}
 @media (max-width: 520px) {
   .quick-entry { margin-bottom: 0; width: 100%; border-radius: 20px 20px 0 0; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
   .quick-entry .quick-direction label { gap: 3px; font-size: 12px; }

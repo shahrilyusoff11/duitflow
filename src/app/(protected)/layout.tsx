@@ -6,16 +6,22 @@ import { FinanceNavigation } from "@/components/finance/navigation";
 import { requirePageUser } from "@/lib/auth/session";
 
 export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  await requirePageUser();
-  return <>
+  const user = await requirePageUser();
+  return <div className="workspace">
     <a className="skip-link" href="#kandungan">Langkau ke kandungan</a>
     <header className="workspace-header">
-      <div className="workspace-bar wrap">
+      <div className="workspace-bar">
         <Brand href="/dashboard" />
         <FinanceNavigation />
-        <SignOutButton />
+        <div className="account-menu">
+          <div className="account-owner">
+            <span aria-hidden="true">{Array.from(user.name.trim())[0]?.toUpperCase()}</span>
+            <strong>{user.name}</strong>
+          </div>
+          <SignOutButton />
+        </div>
       </div>
     </header>
-    <main id="kandungan" tabIndex={-1} className="account-main workspace-main wrap">{children}</main>
-  </>;
+    <main id="kandungan" tabIndex={-1} className="account-main workspace-main">{children}</main>
+  </div>;
 }

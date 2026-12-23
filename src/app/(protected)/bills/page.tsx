@@ -6,6 +6,7 @@ import { formatMyr } from "@/lib/finance/money";
 import { billScheduleLabel } from "@/lib/finance/bill-schedule";
 import { MutationForm } from "@/components/finance/mutation-form";
 import { CategorySelect, type Categories } from "@/components/finance/views";
+import { CategoryMark } from "@/components/finance/category-mark";
 import { Icon } from "@/components/icon";
 import "./bills.css";
 
@@ -52,6 +53,7 @@ export default async function BillsPage() {
             <h2 className="bill-group-heading" key={group.id} id={group.id}>{group.title}</h2>,
             ...group.rows.map((bill) => <section key={bill.id} className="bill-record" aria-label={`Bil ${bill.name}`}>
               <div className="bill-record-heading">
+                <CategoryMark name={bill.categoryName} />
                 <div>
                   <h3>{bill.name}</h3>
                   <p>{bill.categoryName} · {billScheduleLabel(bill)}</p>
@@ -71,10 +73,10 @@ export default async function BillsPage() {
               </details>
             </section>),
           ])}
-        </div> : <section className="account-card"><h2>Bil anda</h2><p>Belum ada bil.</p></section>}
+        </div> : <section className="account-card"><h2>Bil anda</h2><p>Belum ada bil. Tambah bil bulanan atau tahunan untuk melihat tarikh bayaran di dashboard.</p></section>}
       </div>
       <section className="account-card manage-create bill-create" id="tambah-bil" tabIndex={-1} aria-labelledby="add-bill-heading">
-        <h2 id="add-bill-heading">Tambah bil</h2>
+        <h2 id="add-bill-heading"><Icon name="plus" />Tambah bil</h2>
         {categories.some((category) => category.transactionType === "EXPENSE") ?
           <MutationForm operation="createBill" label="Tambah bil"><BillFields categories={categories} today={today} /></MutationForm> :
           <p><Link className="text-link" href="/categories">Tambah kategori perbelanjaan dahulu</Link></p>}

@@ -1,0 +1,39 @@
+# DuitFlow web interface
+
+## Reading the dashboard
+
+DuitFlow uses a cream background and orange actions. Yellow marks recorded
+net income, mint marks income and lavender marks expenses. Each summary
+shows the amount in MYR and a label. The lines trace the available months
+for that measure, each with its own range. Compare income and expenses on
+the shared scale in **Trend enam bulan**. **Lihat angka bulanan** shows
+the exact numbers. The two flow cards open the corresponding ledger when
+signed in.
+
+On wider screens, six destinations stay in a sidebar. Up to 1024 CSS pixels
+wide they move to the bottom edge. Compact phones label Dashboard **Utama**.
+The skip link goes directly to the main content. The month picker supports
+the keyboard and Escape. The public demo uses section links with a fixed
+set of synthetic examples.
+
+## Type and artwork
+
+The Latin variable font files in [src/app/fonts](../src/app/fonts) come from
+Google Fonts. [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque)
+sets the headings and [DM Sans](https://fonts.google.com/specimen/DM+Sans)
+sets labels, values and body text. Both are served locally through Next Font.
+The directory includes their SIL Open Font License files.
+
+The [wallet illustration](../public/wallet.png) is a transparent PNG created
+with the built-in image generator. Next Image serves responsive sizes. The
+[brand mark](../src/components/brand.tsx) is a separate small SVG designed
+for navigation and the favicon.
+
+<details>
+<summary>Illustration prompt</summary>
+
+```text
+A polished, beautiful vintage mascot illustration for the hero of a contemporary Malaysian personal finance product. Isolated artwork, TRANSPARENT background, landscape composition about 1.34:1. Entire, generous but tightly composed group within canvas. The star is an ORIGINAL joyous anthropomorphic tangerine orange leather bifold WALLET character with a snap-tab and button on its right edge, little dashed stitching, a couple of pale mint green banknotes peeking out of the opening on top. A cute, friendly happy expressive 1930s retro cartoon face (pair of tall black oval pie-cut eyes, curved brows, open wide smile with a little tongue) printed directly on the orange wallet. Thin black rubber hose arms and legs, classic ivory cartoon gloves, chunky off-white retro lace-up sneakers with orange accents and black soles. It's mid-stride in a dynamic jaunty walk to the LEFT, big foreshortened leading shoe. Its raised gloved hand on the viewer's LEFT is flipping a shiny golden yellow coin high in the air with a flick of the thumb. Its other glove swings back to the right. A second spinning golden coin, a loose small curling paper receipt with ink lines, a few hand drawn black four-point sparkles and gestural speed lines surround the character. Short swooping dashed flight path by the coins. Simple flat black oval contact shadow on the ground. Beautifully balanced negative space. Super strong silhouette. The character dominates the illustration. Crisp confident hand-inked black contours, variable thick and thin strokes, very limited spot color palette of vivid saturated tangerine orange #FF6326, cool mint paper, warm yellow gold, black ink and ivory. Subtle vintage halftone dots only in shaded areas. High-end quirky indie brand art, screen-printed graphic illustration, flat vector-like. NO words, NO letters, NO numbers or currency symbols, NO logos, NO watermark, NO scenery, NO background shapes, NO border or enclosing shape, no gradients, not 3D. All artwork must fit the canvas, no cut off parts.
+```
+
+</details>

@@ -62,8 +62,8 @@ export function InteractiveTrendPlot({ points, scale, expenseScale }: {
             aria-label={focusedOnExpenses ? `${point.period}, perbelanjaan ${point.expense}` :
               `${point.period}, pendapatan ${point.income}, perbelanjaan ${point.expense}`}
             data-active={point === active}
-            onPointerEnter={(event) => {
-              if (event.pointerType !== "touch") setHovered(point.month);
+            onPointerMove={(event) => {
+              if (event.pointerType !== "touch" && hovered !== point.month) setHovered(point.month);
             }}
             onFocus={() => setFocused(point.month)}
             onClick={() => setFocused(point.month)}

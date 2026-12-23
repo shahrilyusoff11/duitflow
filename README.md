@@ -20,6 +20,14 @@ release includes the expanded bill schedules and Telegram finance tools.
 - [Deployment plan and approval checklist](docs/DEPLOYMENT.md)
 - [Specification](DUITFLOW_CODEX_SPEC.md) and [technical decisions](docs/DECISIONS.md)
 
+## Local interface preview
+
+The redesigned interface is in the local checkout. The public release has
+its own deployment history. See the [design notes and artwork](docs/DESIGN.md)
+and the [mobile landing page](docs/screenshots/landing-mobile.png).
+
+![DuitFlow local landing page](docs/screenshots/landing-desktop.png)
+
 ## Explore the read-only demo
 
 Open [the live demo](https://duitflow-lyart.vercel.app/demo), or run the app and
@@ -46,7 +54,8 @@ chart includes an expandable table of exact MYR values.
 
 ## Review a month in the signed-in app
 
-In the local checkout, use the arrows on **Dashboard** or **Bajet** to change
+Use the sidebar on desktop and the bottom navigation on smaller screens.
+On compact phones **Utama** opens the dashboard. Use the arrows on **Dashboard** or **Bajet** to change
 months. Select the month name to pick a year and month or choose **Bulan ini**
 to return to the current month in Malaysia. Upcoming bills always cover the
 next 30 days from today. Open **Pendapatan**,
@@ -86,7 +95,10 @@ had expenses. The calendar starts on the highest-spending day. Tap a highlighted
 date or use the arrow keys, then choose **Lihat rekod** to inspect that day's
 expenses.
 
-On **Transaksi**, totals cover all matching pages. **Cari dan tapis** offers
+On **Transaksi**, review the records first. On phones, **Tambah transaksi**
+jumps to the form and **Lihat rekod** returns to the list. A validation
+error keeps the draft in place so you can correct it.
+Totals cover all matching pages. **Cari dan tapis** offers
 shortcuts for today, this month and last month in Malaysia. Remove a filter
 individually or use **Kosongkan penapis**. Opening a record keeps the filters
 and page for the return trip. These changes have not been deployed.

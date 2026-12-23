@@ -391,6 +391,7 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] Local interface redesign verified on desktop and mobile, including the read-only preview, navigation, transaction draft recovery and monthly review (24 December 2026, see docs/STATUS.md).
 - [x] User can sign in/out and cannot access another user's data (tested).
 - [x] Transaction CRUD works; amounts are precise; money strings are parsed per §4.4.
 - [x] Dashboard shows correct monthly income/expense/net using KL dates, including month-boundary cases.

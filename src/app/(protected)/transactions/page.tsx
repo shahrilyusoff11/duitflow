@@ -42,13 +42,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   ];
   const direction = type ?? category?.transactionType;
   return <>
-    <header className="workspace-heading transactions-title"><h1 className="account-title">Transaksi</h1><a className="inline-link" href="#rekod">Lihat rekod <Icon name="down" size={16} /></a></header>
+    <header className="workspace-heading transactions-title"><h1 className="account-title">Transaksi</h1><a className="button" href="#tambah"><Icon name="plus" size={16} />Tambah transaksi</a></header>
     <div className="transactions-layout">
-      <section className="transaction-entry" id="tambah" tabIndex={-1} aria-labelledby="entry-heading">
-        <header><span className="entry-icon"><Icon name="book" size={20} /></span><h2 id="entry-heading">Tambah transaksi</h2></header>
-        {categories.length ? <MutationForm operation="createTransaction" label="Tambah transaksi"><TransactionFields categories={categories} /></MutationForm> :
-          <p className="entry-no-categories"><Link className="text-link" href="/categories">Tambah kategori dahulu</Link></p>}
-      </section>
       <section className="transaction-records" id="rekod" tabIndex={-1} aria-labelledby="records-heading">
         <header className="records-heading"><h2 id="records-heading">Rekod anda</h2><span>{result.total} rekod{result.total > result.pageSize && " · semua halaman"}</span></header>
         {active.length > 0 && <div className="active-filters">
@@ -58,12 +53,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           {active.length > 1 && <Link className="clear-filters" href="/transactions#rekod">Kosongkan penapis</Link>}
         </div>}
         <details className="record-filters" key={ledgerQuery(filters)}>
-          <summary><Icon name="settings" size={17} />Cari dan tapis <Icon name="chevron" size={15} /></summary>
+          <summary><Icon name="search" size={17} />Cari dan tapis <Icon name="chevron" size={15} /></summary>
           <div className="date-presets">{ranges.map(({ label, from, to }) =>
             <Link key={label} prefetch={false} href={ledgerHref({ ...filters, from, to, page: 1 })}>{label}</Link>
           )}</div>
           <form className="filter-form" method="get" action="/transactions#rekod">
-            <label className="record-search">Cari keterangan<input name="search" type="search" defaultValue={filters.search} maxLength={100} /></label>
+            <label className="record-search">Cari keterangan<input name="search" type="search" placeholder="Contoh: Petrol" defaultValue={filters.search} maxLength={100} /></label>
             <TypeCategoryFields categories={categories} initialType={filters.type ?? ""} initialCategory={filters.categoryId} filter />
             <label>Dari<input name="from" type="date" defaultValue={filters.from} /></label>
             <label>Hingga<input name="to" type="date" defaultValue={filters.to} /></label>
@@ -85,6 +80,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           {result.page > 1 && <Link href={ledgerHref({ ...filters, page: result.page - 1 })}>Sebelumnya</Link>}
           {result.page * result.pageSize < result.total && <Link href={ledgerHref({ ...filters, page: result.page + 1 })}>Seterusnya</Link>}
         </nav>}
+      </section>
+      <section className="transaction-entry" id="tambah" tabIndex={-1} aria-labelledby="entry-heading">
+        <header><span className="entry-icon"><Icon name="plus" size={20} /></span><h2 id="entry-heading">Tambah transaksi</h2></header>
+        {categories.length ? <MutationForm operation="createTransaction" label="Tambah transaksi"><TransactionFields categories={categories} /></MutationForm> :
+          <p className="entry-no-categories"><Link className="text-link" href="/categories">Tambah kategori dahulu</Link></p>}
+        <a className="inline-link back-records" href="#rekod">Lihat rekod <Icon name="down" size={16} /></a>
       </section>
     </div>
   </>;

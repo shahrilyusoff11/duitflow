@@ -1,10 +1,18 @@
-.signin-layout { display: grid; grid-template-columns: 1.03fr 1fr; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--surface); margin-bottom: 30px; min-height: min(650px, clamp(46vw, 75svh, 65vw)); }
-.signin-art { position: relative; background: #142c39; }
-.signin-art img { object-fit: cover; object-position: 32% center; }
-.signin-layout .auth-card { align-self: center; justify-self: center; width: min(100%, 520px); padding: clamp(24px, 4vw, 56px); border: 0; }
-.signin-layout .auth-card .text-link { margin-top: 24px; }
-@media (max-width: 700px) {
-  .signin-layout { grid-template-columns: 1fr; min-height: 0; }
-  .signin-art { height: clamp(140px, min(54vw, 26svh), 240px); }
-  .signin-art img { object-position: center 9%; }
+.signin-page { min-height: 100svh; display: flex; flex-direction: column; }
+.signin-layout { display: grid; flex: 1; grid-template-columns: 1fr 1fr; gap: 7%; align-items: center; padding-block: 60px max(84px, 12vh); }
+.signin-art img { width: 100%; height: auto; }
+.signin-layout .auth-card { justify-self: center; border: 2px solid var(--ink); }
+.signin-layout h1 { font-size: clamp(42px, 4.6vw, 62px); }
+.signin-layout .auth-button { min-height: 56px; font-size: 16px; }
+.signin-layout .auth-note { display: flex; gap: 10px; }
+.signin-layout .text-link { margin-top: 28px; }
+.signin-layout .kicker { display: flex; align-items: center; gap: 9px; color: var(--ink); }
+.signin-layout .kicker::before { content: ""; width: 12px; height: 12px; background: var(--mint); border-radius: 50%; border: var(--outline); }
+@media (max-width: 760px) {
+  .signin-layout { grid-template-columns: 1fr; align-content: center; justify-items: center; gap: 0; padding-block: 18px 48px; }
+  .signin-art { width: min(52%, 180px); transform: translateY(7px); }
+  .signin-layout .auth-card { padding: 26px 22px; }
+  .signin-layout h1 { font-size: clamp(32px, 9vw, 48px); }
+  .signin-layout .auth-button { padding-inline: 10px; font-size: 15px; }
+  .signin-layout .text-link { margin-top: 18px; }
 }

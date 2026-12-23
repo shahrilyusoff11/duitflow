@@ -1,5 +1,16 @@
 # Decisions
 
+## 2026-12-24 — Web interface redesign
+
+Use a shared monthly summary on the landing page, public demo and dashboard.
+Only a signed-in dashboard links the financial amounts to private records.
+Keep chart coordinates derived from server-side decimal calculations and
+preserve the exact MYR values and accessible chart table. Move primary
+navigation to the bottom on small screens, put the transaction list first
+and separate the saved details from the edit or payment form. Use local
+fonts and artwork as documented in [the design notes](DESIGN.md).
+The data model, OAuth flow, Telegram approvals and AI permissions are unchanged.
+
 ## 2026-12-24 — Monthly budget planning
 
 The selected month is the destination. Offer limits from the immediately

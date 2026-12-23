@@ -17,8 +17,9 @@ export function FinanceNavigation() {
   const pathname = usePathname();
   return <nav className="workspace-nav" aria-label="Navigasi kewangan">
     {links.map(([href, label, icon]) => (
-      <Link key={href} href={href} aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined}>
-        <Icon name={icon} size={17} />{label}
+      <Link key={href} href={href} aria-label={label} aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined}>
+        <Icon name={icon} size={20} />
+        {href === "/dashboard" ? <><span className="nav-home">Dashboard</span><span className="nav-short">Utama</span></> : label}
       </Link>
     ))}
   </nav>;

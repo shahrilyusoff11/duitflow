@@ -4,6 +4,7 @@ test("Malay landing page supports keyboard navigation and working section links"
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto("/");
+  await page.locator(".hero-art").evaluate((image: HTMLImageElement) => image.decode());
   await page.screenshot({ path: testInfo.outputPath("landing.png"), fullPage: true, scale: "css" });
   await expect(page.locator("html")).toHaveAttribute("lang", "ms-MY");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Kewangan harian,");
@@ -31,6 +32,9 @@ test("Malay landing page supports keyboard navigation and working section links"
   await page.getByRole("link", { name: "Lihat cara ia berfungsi" }).click();
   await expect(page).toHaveURL(/#cara$/);
   await expect(page.getByRole("heading", { name: "Tabiat kecil. Gambaran lebih jelas." })).toBeVisible();
+  const question = page.getByText("Boleh cuba tanpa akaun?", { exact: true });
+  await question.press("Enter");
+  await expect(page.getByText(/Demo memaparkan rekod rekaan/)).toBeVisible();
   const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(hasHorizontalOverflow).toBe(false);
   expect(pageErrors).toEqual([]);

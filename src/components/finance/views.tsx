@@ -114,7 +114,7 @@ export function TrendChart({ rows, interactive = false }: { rows: { month: strin
 
 type BreakdownRow = { name: string; amount: string; categoryId?: string };
 
-const categoryColors = ["#277561", "#d47a49", "#52759b", "#c39b3f", "#856693", "#6e813f"];
+const categoryColors = ["#ff773c", "#ac93ec", "#58c495", "#ffcc50", "#7fc0ef", "#ff96a4"];
 
 function ringBackground(rows: BreakdownRow[], total: string) {
   // Use cumulative amounts to keep adjacent edges aligned despite rounding.

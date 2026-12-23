@@ -1,3 +1,4 @@
+import { CategoryMark } from "@/components/finance/category-mark";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePageUser } from "@/lib/auth/session";
@@ -26,11 +27,23 @@ export default async function TransactionPage({ params, searchParams }: { params
       <h1 className="account-title">Butiran transaksi</h1>
       <Link className="inline-link" href={back ?? "/transactions#rekod"}>← {back ? "Kembali ke rekod" : "Semua transaksi"}</Link>
     </header>
-    <section className="account-card"><h2>{transaction.description}</h2><p>{formatMyr(transaction.amount)} · {displayDate(transaction.occurredOn)} · {transaction.categoryName}</p>
-      <p>Sumber: {transaction.source === "WEB" ? "Web" : "Telegram"}</p>
-      <p>Dicipta: <time dateTime={transaction.createdAt}>{new Intl.DateTimeFormat("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" }).format(new Date(transaction.createdAt))}</time></p>
-      <MutationForm operation="updateTransaction" id={transaction.id} version={transaction.updatedAt} label="Simpan transaksi"><TransactionFields categories={categories} value={transaction} /></MutationForm>
-      <MutationForm operation="deleteTransaction" id={transaction.id} version={transaction.updatedAt} label="Padam transaksi" destructive ledgerQuery={query} />
-    </section>
+    <div className="detail-layout">
+      <section className="account-card record-summary">
+        <CategoryMark name={transaction.categoryName} income={transaction.type === "INCOME"} />
+        <h2>{transaction.description}</h2>
+        <strong data-flow={transaction.type}>{transaction.type === "INCOME" ? "+" : "−"}{formatMyr(transaction.amount)}</strong>
+        <dl>
+          <div><dt>Tarikh</dt><dd>{displayDate(transaction.occurredOn)}</dd></div>
+          <div><dt>Kategori</dt><dd>{transaction.categoryName}</dd></div>
+          <div><dt>Sumber</dt><dd>{transaction.source === "WEB" ? "Web" : "Telegram"}</dd></div>
+          <div><dt>Dicipta</dt><dd><time dateTime={transaction.createdAt}>{new Intl.DateTimeFormat("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" }).format(new Date(transaction.createdAt))}</time></dd></div>
+        </dl>
+      </section>
+      <section className="account-card">
+        <h2>Ubah transaksi</h2>
+        <MutationForm operation="updateTransaction" id={transaction.id} version={transaction.updatedAt} label="Simpan transaksi"><TransactionFields categories={categories} value={transaction} /></MutationForm>
+        <MutationForm operation="deleteTransaction" id={transaction.id} version={transaction.updatedAt} label="Padam transaksi" destructive ledgerQuery={query} />
+      </section>
+    </div>
   </>;
 }

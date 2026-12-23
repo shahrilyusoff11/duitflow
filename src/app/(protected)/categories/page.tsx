@@ -1,6 +1,7 @@
 import { requirePageUser } from "@/lib/auth/session";
 import { listCategories } from "@/lib/finance/dal";
 import { MutationForm } from "@/components/finance/mutation-form";
+import { CategoryMark } from "@/components/finance/category-mark";
 import { Icon } from "@/components/icon";
 
 export const metadata = { title: "Kategori — DuitFlow" };
@@ -23,9 +24,12 @@ export default async function CategoriesPage() {
           const group = categories.filter((category) => category.transactionType === type);
           const title = type === "INCOME" ? "Pendapatan" : "Perbelanjaan";
           return <section className="account-card" key={type} aria-label={title}>
-            <h2>{title}</h2>
+            <h2 className="category-heading">{title}<span>{group.length}</span></h2>
             {group.length ? group.map((category) => <section key={category.id} aria-label={`Kategori ${category.name}`}>
-              <details className="category-editor"><summary>{category.name}</summary>
+              <details className="category-editor"><summary>
+                <CategoryMark name={category.name} income={type === "INCOME"} />
+                <strong>{category.name}</strong><Icon name="edit" size={16} />
+              </summary>
                 <MutationForm operation="updateCategory" id={category.id}><Fields name={category.name} type={category.transactionType} /></MutationForm>
                 <MutationForm operation="deleteCategory" id={category.id} label="Padam kategori" destructive />
               </details>
@@ -34,7 +38,7 @@ export default async function CategoriesPage() {
         })}
       </div>
       <section className="account-card manage-create" id="tambah-kategori" tabIndex={-1}>
-        <h2>Tambah kategori</h2>
+        <h2><Icon name="plus" />Tambah kategori</h2>
         <MutationForm operation="createCategory" label="Tambah kategori"><Fields /></MutationForm>
       </section>
     </div>

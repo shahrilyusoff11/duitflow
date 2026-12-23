@@ -35,7 +35,7 @@ export default async function SettingsPage() {
       </div>
       <section id="telegram" className="account-card" aria-label="Sambungan Telegram">
         <header className="settings-heading">
-          <h2>Telegram</h2>
+          <h2><Icon name="chat" size={22} />Telegram</h2>
           <strong data-enabled={linked}>{linked ? "Disambungkan" : "Belum disambungkan"}</strong>
         </header>
         {linked && connection.linkedAt && <p>Dipautkan pada {new Intl.DateTimeFormat("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" }).format(new Date(connection.linkedAt))}.</p>}
@@ -61,12 +61,12 @@ export default async function SettingsPage() {
         <h2 className="settings-title">Privasi dan AI</h2>
         <section className="account-card" id="tafsiran">
           <header className="settings-heading">
-            <h3>Tafsiran mesej Telegram oleh DeepSeek</h3>
+            <h3><Icon name="lock" />Tafsiran mesej Telegram oleh DeepSeek</h3>
             <strong data-enabled={ai.deepseekChatEnabled}>{ai.deepseekChatEnabled ? "Dihidupkan" : "Dimatikan"}</strong>
           </header>
           <p>AI {aiAvailable ? "tersedia" : "belum tersedia; peraturan tempatan digunakan"}.</p>
-          <p>Jika peraturan tempatan kurang pasti dan anda bersetuju, DeepSeek Flash menerima susunan perkataan BM dan Inggeris yang dikenali dalam mesej semasa serta senarai kategori umum. Amaun, tarikh, nama kategori tersuai dan bahagian lain diganti dengan penanda. Mesej dengan corak rahsia atau maklumat bank diproses secara tempatan.</p>
-          <p>DuitFlow memadankan penanda dan menyimpan identiti akaun, konteks chat, rekod kewangan serta hasil carian. Persetujuan ini dimatikan secara lalai, termasuk untuk pengguna yang pernah menghidupkan cadangan kategori DeepSeek.</p>
+          <p><strong>Data yang dikongsi.</strong> Jika peraturan tempatan kurang pasti dan anda bersetuju, DeepSeek Flash menerima susunan perkataan BM dan Inggeris yang dikenali dalam mesej semasa serta senarai kategori umum. Amaun, tarikh, nama kategori tersuai dan bahagian lain diganti dengan penanda. Mesej dengan corak rahsia atau maklumat bank diproses secara tempatan.</p>
+          <p><strong>Data yang kekal di DuitFlow.</strong> DuitFlow memadankan penanda dan menyimpan identiti akaun, konteks chat, rekod kewangan serta hasil carian. Persetujuan ini dimatikan secara lalai, termasuk untuk pengguna yang pernah menghidupkan cadangan kategori DeepSeek.</p>
           <p>DeepSeek menggunakan cache untuk permintaan API. Mesej dan balasan juga disimpan dalam chat awan Telegram. Elakkan maklumat sensitif, termasuk butiran bank.</p>
           <p>AI memilih fungsi yang sepadan dengan mesej anda. DuitFlow mengira jawapan daripada rekod anda dan menunjukkan butiran cadangan sebelum anda tekan Sahkan. Jika AI gagal atau had dicapai, fungsi tempatan seperti Makan RM12, /bills, /balance, /budget dan /report masih tersedia.</p>
           <p>Mematikan AI menghentikan penghantaran seterusnya. Permintaan yang sudah dihantar tidak boleh ditarik balik.</p>
@@ -75,7 +75,7 @@ export default async function SettingsPage() {
         </section>
         <section className="account-card" id="perbualan">
           <header className="settings-heading">
-            <h3>Mod perbualan Telegram</h3>
+            <h3><Icon name="book" />Mod perbualan Telegram</h3>
             <strong data-enabled={ai.deepseekAssistantEnabled}>{ai.deepseekAssistantEnabled ? "Dihidupkan" : "Dimatikan"}</strong>
           </header>
           <p>Cuba “Aku rasa boros bulan ni, kenapa?” atau “Susun bajet ikut tiga bulan lepas”. DuitFlow boleh gabungkan beberapa semakan dan ingat topik terakhir sehingga 24 jam. Taip <code>/cancel</code> untuk melupakannya.</p>
@@ -86,11 +86,11 @@ export default async function SettingsPage() {
         </section>
         <section className="account-card" id="sembang">
           <header className="settings-heading">
-            <h3>Sembang bebas</h3>
+            <h3><Icon name="chat" />Sembang bebas</h3>
             <strong data-enabled={ai.deepseekFreeChatEnabled}>{ai.deepseekFreeChatEnabled ? "Dihidupkan" : "Dimatikan"}</strong>
           </header>
           <p>Tanya soalan umum, minta idea atau sambung dalam BM, English atau rojak. Cuba “Kenapa langit biru?” kemudian “Terangkan macam saya umur lima tahun”. AI boleh tersilap dan tiada carian web langsung.</p>
-          <p>Pilihan ini turut menghidupkan mod perbualan. DeepSeek boleh menerima teks sebenar mesej bebas, termasuk nama atau maklumat yang anda taip, serta sehingga empat pasang soalan dan jawapan umum terakhir. Anda boleh benarkan sehingga lapan pasang dengan mengesahkan <code>/konteks 8</code> di Telegram. Sahkan <code>/konteks 4</code> untuk kembali ke tetapan asal dan kosongkan sejarah sementara. Penapis cuba menyekat rahsia dan menyamarkan amaun. Jangan masukkan maklumat peribadi.</p>
+          <p><strong>Pilihan ini turut menghidupkan mod perbualan.</strong> DeepSeek boleh menerima teks sebenar mesej bebas, termasuk nama atau maklumat yang anda taip, serta sehingga empat pasang soalan dan jawapan umum terakhir. Anda boleh benarkan sehingga lapan pasang dengan mengesahkan <code>/konteks 8</code> di Telegram. Sahkan <code>/konteks 4</code> untuk kembali ke tetapan asal dan kosongkan sejarah sementara. Penapis cuba menyekat rahsia dan menyamarkan amaun. <strong>Jangan masukkan maklumat peribadi.</strong></p>
           <p>DuitFlow menyimpan ingatan sembang secara disulitkan sehingga 24 jam. Taip <code>/cancel</code> atau matikan sembang bebas untuk memadam ingatan sembang sementara. Memori perancangan diurus berasingan melalui <code>/memori</code>. Jika ditetapkan, gaya bahasa turut dihantar kepada DeepSeek. Salinan Telegram dan cache DeepSeek berada di luar kawalan DuitFlow. Mematikan sembang bebas sahaja mengekalkan mod perbualan.</p>
           {ai.deepseekChatEnabled
             ? <AiSettingsForm key="free" mode="free" enabled={ai.deepseekFreeChatEnabled} isDemo={ai.isDemo} />

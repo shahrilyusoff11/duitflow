@@ -7,6 +7,7 @@ import { budgetCopyLimit } from "@/lib/finance/validation";
 import { invalidFiltersMessage, selectedMonth, type SearchParams } from "@/lib/finance/page-params";
 import { MutationForm } from "@/components/finance/mutation-form";
 import { BudgetStatus, CategorySelect, type Categories, MonthPicker } from "@/components/finance/views";
+import { CategoryMark } from "@/components/finance/category-mark";
 import { Icon } from "@/components/icon";
 import { categoryHref } from "@/lib/finance/ledger-links";
 import { CopyBudgets } from "./copy-budgets";
@@ -119,7 +120,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
           {budgets.map((budget) => (
             <section className="budget-item" key={budget.id} id={`bajet-${budget.id}`} tabIndex={-1} aria-label={`Bajet ${budget.categoryName}`}>
               <header>
-                <h2>{budget.categoryName}</h2>
+                <h2><CategoryMark name={budget.categoryName} />{budget.categoryName}</h2>
                 <Link className="inline-link" prefetch={false} href={categoryHref(period, budget.categoryId)}>
                   Lihat perbelanjaan <Icon name="arrow" size={16} />
                 </Link>
@@ -141,7 +142,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
         </section>}
       </div>
       <section className="account-card manage-create" id="tambah-bajet" tabIndex={-1}>
-        <h2>Tambah bajet</h2>
+        <h2><Icon name="plus" />Tambah bajet</h2>
         {categories.length ? (
           <MutationForm key={period} operation="createBudget" label="Tambah bajet"><Fields categories={categories} period={period} /></MutationForm>
         ) : <p><Link className="text-link" href="/categories">Tambah kategori perbelanjaan dahulu</Link></p>}

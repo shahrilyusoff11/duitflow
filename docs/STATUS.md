@@ -8,6 +8,24 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Web interface redesign — 24 December 2026, local checkout
+
+- [x] Redesigned the landing page, sign-in, read-only demo and signed-in
+  pages. Added a desktop sidebar, mobile bottom navigation, category icons,
+  a shared monthly summary and a wider dashboard category breakdown.
+  The ledger comes first on the transaction page. Submission errors keep
+  the draft available for correction. See [design notes](DESIGN.md).
+- [x] On Windows with Node 26.11.1, ESLint, typecheck and the production
+  build passed. All 501 unit and integration tests across 21 files and
+  42 desktop and mobile Chromium tests passed with disposable fixtures.
+  Browser checks include keyboard FAQ navigation, correcting a rejected
+  amount and switching between the mobile entry form and the ledger.
+- [x] Checked the landing page, demo, sign-in and missing-page recovery
+  at 24 viewport widths from 320 to 1600 CSS pixels. Updated the local
+  [landing](screenshots/landing-desktop.png), [desktop dashboard](screenshots/dashboard-desktop.png)
+  and [mobile dashboard](screenshots/dashboard-mobile.png) screenshots.
+  No deployment, live provider checks, schema changes or new packages.
+
 ## Monthly budget planning — 24 December 2026, local checkout
 
 - [x] Added a review step for copying selected limits and warning thresholds

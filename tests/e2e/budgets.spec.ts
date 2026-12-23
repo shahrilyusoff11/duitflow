@@ -42,7 +42,7 @@ test("review a previous month, copy selected limits and cover the remaining spen
   await page.reload();
   await expect(overview.getByRole("link")).toContainText("RM 28.00");
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  await page.screenshot({ path: testInfo.outputPath("budgets.png"), fullPage: true, scale: "css" });
+  await page.screenshot({ path: testInfo.outputPath("budgets.png"), fullPage: device === "desktop", scale: "css" });
   const outside = page.getByRole("region", { name: "Belanja tanpa bajet" });
   await overview.getByRole("link").click();
   await expect(outside).toBeInViewport();

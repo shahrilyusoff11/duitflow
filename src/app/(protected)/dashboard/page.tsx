@@ -37,8 +37,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   return <div className="dashboard-page">
     <header className="workspace-heading dashboard-heading">
       <div className="dashboard-title">
-        <h1 className="account-title">Dashboard</h1>
         <p>Selamat datang, {user.name}.</p>
+        <h1 className="account-title">Dashboard</h1>
       </div>
       <div className="workspace-tools">
         <MonthPicker key={period} period={period} />
@@ -85,11 +85,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
             </section>
           )}</div> : <p className="dashboard-empty">Tetapkan had belanja mengikut kategori untuk memantau baki dan menerima amaran.</p>}
         </section>
-        {hasSpending && <section id="kategori" tabIndex={-1} className="dashboard-card" aria-labelledby="breakdown-title">
-          <header className="activity-heading"><h2 id="breakdown-title">Perbelanjaan mengikut kategori</h2></header>
-          <div className="dashboard-card-body"><ExpenseBreakdown rows={dashboard.breakdown} total={dashboard.expense} period={period} /></div>
-        </section>}
       </div>
+      {hasSpending && <section id="kategori" tabIndex={-1} className="dashboard-card" aria-labelledby="breakdown-title">
+        <header className="activity-heading"><h2 id="breakdown-title">Perbelanjaan mengikut kategori</h2></header>
+        <div className="dashboard-card-body"><ExpenseBreakdown rows={dashboard.breakdown} total={dashboard.expense} period={period} /></div>
+      </section>}
     </div>
   </div>;
 }
