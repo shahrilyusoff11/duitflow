@@ -1,3 +1,4 @@
+import { PrivateAmount } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import { CategoryMark } from "@/components/finance/category-mark";
 import { formatMyr } from "@/lib/finance/money";
@@ -32,7 +33,7 @@ export default async function BillPaymentPage({ params }: { params: Promise<{ id
       <section className="account-card record-summary" aria-labelledby="payment-heading">
         <CategoryMark name={bill.categoryName} />
         <h2 id="payment-heading">{bill.name}</h2>
-        <strong>{formatMyr(bill.amount)}</strong>
+        <strong><PrivateAmount>{formatMyr(bill.amount)}</PrivateAmount></strong>
         <dl>
           <div><dt>{t("Tarikh bil")}</dt><dd><time dateTime={bill.nextDueOn}>{displayDate(bill.nextDueOn, t.locale)}</time></dd></div>
           <div><dt>{t("Kategori")}</dt><dd>{t.category(bill.categoryName, bill.categoryId)}</dd></div>

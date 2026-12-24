@@ -1,5 +1,5 @@
 .transactions-title > a, .transaction-entry .back-records { display: none; }
-@media (min-width: 861px) and (min-height: 720px) {
+@media (min-width: 1025px) and (min-height: 880px) {
   .transaction-entry { position: sticky; top: 24px; }
 }
 .transaction-entry:target { box-shadow: var(--shadow); }
@@ -12,6 +12,7 @@
 .transaction-entry .entry-form fieldset { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 16px 10px; }
 .transaction-entry fieldset > :is(label, p, button) { grid-column: 1 / -1; }
 .transaction-entry fieldset > label:has(select) { grid-column: auto; }
+.transaction-entry fieldset:has(.category-shortcuts) > label:has(select) { grid-column: 1 / -1; }
 .transaction-entry fieldset > button { width: 100%; margin-top: 2px; }
 .transaction-entry input[name="amount"] { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .category-help { grid-column: 1 / -1; font-size: 14px; }

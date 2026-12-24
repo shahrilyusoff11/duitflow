@@ -5,6 +5,20 @@
   gap: 0 12px;
   margin-top: 20px;
 }
+.spending-insight, .goal-reached {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 20px;
+  font-size: 14px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.spending-insight svg { fill: #ffda66; }
+.goal-reached { border: var(--outline); border-radius: 16px; background: var(--mint); padding: 10px 16px; }
+.goal-reached strong { font: 800 20px/1.2 var(--display); }
+.goal-reached .wallet-mascot { width: clamp(70px, 10vw, 106px); }
+:is(.spending-insight,.goal-reached) + .dashboard-shortcuts { margin-top: 10px; }
 .dashboard-shortcuts a {
   display: flex;
   align-items: center;

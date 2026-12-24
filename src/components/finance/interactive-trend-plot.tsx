@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivateAmount, useAmountsHidden } from "@/components/finance/privacy";
 import { useTranslations } from "@/components/language";
 import { useEffect, useState } from "react";
 
@@ -18,6 +19,7 @@ export function InteractiveTrendPlot({ points, scale, expenseScale }: {
   points: TrendPoint[]; scale: string; expenseScale: string | null;
 }) {
   const t = useTranslations();
+  const hidden = useAmountsHidden();
   const [spendingOnly, setSpendingOnly] = useState(false);
   const focusedOnExpenses = spendingOnly && expenseScale !== null;
   const [hovered, setHovered] = useState<string | null>(null);
@@ -48,7 +50,7 @@ export function InteractiveTrendPlot({ points, scale, expenseScale }: {
       </label>}
     </figcaption>
     <div className="chart-frame">
-      <div className="plot-scale" aria-hidden="true"><span>{focusedOnExpenses ? expenseScale : scale}</span><span>RM 0</span></div>
+      <div className="plot-scale" aria-hidden="true"><span><PrivateAmount>{focusedOnExpenses ? expenseScale : scale}</PrivateAmount></span><span><PrivateAmount>RM 0</PrivateAmount></span></div>
       <div
         className="plot interactive-plot"
         onPointerLeave={() => setHovered(null)}
@@ -61,7 +63,7 @@ export function InteractiveTrendPlot({ points, scale, expenseScale }: {
             key={point.month}
             type="button"
             className="plot-month"
-            aria-label={focusedOnExpenses ? t("{0}, perbelanjaan {1}", point.period, point.expense) :
+            aria-label={hidden ? point.period : focusedOnExpenses ? t("{0}, perbelanjaan {1}", point.period, point.expense) :
               t("{0}, pendapatan {1}, perbelanjaan {2}", point.period, point.income, point.expense)}
             data-active={point === active}
             onPointerMove={(event) => {
@@ -85,8 +87,8 @@ export function InteractiveTrendPlot({ points, scale, expenseScale }: {
           >
             <strong>{active.period}</strong>
             <dl>
-              {!focusedOnExpenses && <div><dt>{t("Pendapatan")}</dt><dd>{active.income}</dd></div>}
-              <div><dt>{t("Perbelanjaan")}</dt><dd>{active.expense}</dd></div>
+              {!focusedOnExpenses && <div><dt>{t("Pendapatan")}</dt><dd><PrivateAmount>{active.income}</PrivateAmount></dd></div>}
+              <div><dt>{t("Perbelanjaan")}</dt><dd><PrivateAmount>{active.expense}</PrivateAmount></dd></div>
             </dl>
           </div>
         )}

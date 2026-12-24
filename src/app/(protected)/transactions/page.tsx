@@ -1,7 +1,8 @@
+import { PrivateAmount } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import Link from "next/link";
 import { requirePageUser } from "@/lib/auth/session";
-import { listCategories, listTransactions } from "@/lib/finance/dal";
+import { listEntryCategories, listTransactions } from "@/lib/finance/dal";
 import { displayDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { ledgerHref, ledgerQuery, monthDates, readLedgerFilters } from "@/lib/finance/ledger-links";
 import { formatMyr } from "@/lib/finance/money";
@@ -10,6 +11,7 @@ import { MutationForm } from "@/components/finance/mutation-form";
 import { TransactionFields } from "@/components/finance/views";
 import { TypeCategoryFields } from "@/components/finance/type-category-fields";
 import { TransactionLedger } from "@/components/finance/transaction-ledger";
+import { UndoDelete } from "@/components/finance/undo-delete";
 import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { Icon } from "@/components/icon";
 import "./transactions.css";
@@ -25,7 +27,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const parsed = readLedgerFilters(await searchParams);
   if (!parsed.success) return <p role="alert">{t(invalidFiltersMessage)} <Link className="text-link" href="/transactions">{t("Tetapkan semula")}</Link></p>;
   const filters = parsed.data;
-  const [categories, result] = await Promise.all([listCategories(user.id), listTransactions(user.id, filters)]);
+  const [categories, result] = await Promise.all([listEntryCategories(user.id), listTransactions(user.id, filters)]);
   const category = categories.find((row) => row.id === filters.categoryId);
   if (filters.categoryId && (!category || (filters.type && category.transactionType !== filters.type))) {
     return <p role="alert">{t(invalidFiltersMessage)} <Link className="text-link" href="/transactions">{t("Tetapkan semula")}</Link></p>;
@@ -51,6 +53,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     <header className="workspace-heading transactions-title"><h1 className="account-title">{t("Transaksi")}</h1><a className="button" href="#tambah"><Icon name="plus" size={16} />{t("Tambah transaksi")}</a></header>
     <div className="transactions-layout">
       <section className="transaction-records" id="rekod" tabIndex={-1} aria-labelledby="records-heading">
+        <UndoDelete undo={result.undo} />
         <header className="records-heading"><h2 id="records-heading">{t("Rekod anda")}</h2><span>{result.total} {t("rekod", result.total)}{result.total > result.pageSize && t(" · semua halaman")}</span></header>
         {active.length > 0 && <div className="active-filters">
           {active.map(({ key, label, clear }) =>
@@ -72,11 +75,11 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           </form>
         </details>
         {result.total > 0 && <dl className="ledger-totals" aria-label={t("Jumlah bagi semua rekod sepadan")}>
-          {direction !== "EXPENSE" && <div><dt>{t("Pendapatan")}</dt><dd>{formatMyr(result.income)}</dd></div>}
-          {direction !== "INCOME" && <div><dt>{t("Perbelanjaan")}</dt><dd>{formatMyr(result.expense)}</dd></div>}
-          {!direction && <div><dt>{t("Pendapatan bersih")}</dt><dd>{formatMyr(result.net)}</dd></div>}
+          {direction !== "EXPENSE" && <div><dt>{t("Pendapatan")}</dt><dd><PrivateAmount>{formatMyr(result.income)}</PrivateAmount></dd></div>}
+          {direction !== "INCOME" && <div><dt>{t("Perbelanjaan")}</dt><dd><PrivateAmount>{formatMyr(result.expense)}</PrivateAmount></dd></div>}
+          {!direction && <div><dt>{t("Pendapatan bersih")}</dt><dd><PrivateAmount>{formatMyr(result.net)}</PrivateAmount></dd></div>}
         </dl>}
-        {result.rows.length ? <TransactionLedger rows={result.rows} query={ledgerQuery(filters)} /> :
+        {result.rows.length ? <TransactionLedger grouped rows={result.rows} query={ledgerQuery(filters)} /> :
           <div className="records-empty">
             <WalletMascot mood={result.total || active.length ? "searching" : "welcome"} />
             <p>{result.total ? t("Tiada rekod pada halaman ini.") : active.length ? t("Tiada transaksi sepadan dengan penapis anda.") : t("Belum ada transaksi. Mulakan dengan catatan pertama anda.")}</p>

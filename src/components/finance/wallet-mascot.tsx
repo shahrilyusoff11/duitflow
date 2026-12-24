@@ -1,9 +1,13 @@
 import "./wallet-mascot.css";
 
-type Mood = "welcome" | "planning" | "resting" | "searching" | "saved";
+type Mood = "welcome" | "planning" | "resting" | "searching" | "saved" | "worried" | "surprised" | "celebrating";
 
 function Eyes({ mood }: { mood: Mood }) {
   if (mood === "resting") return <path d="M55 60q5 7 10 0m13 0q5 7 10 0" />;
+  if (mood === "celebrating") return <path d="M55 60q5-10 11 0m11 0q6-10 11 0" strokeWidth="4" />;
+  if (mood === "surprised") return <>
+    {[60, 84].map(cx => <g key={cx}><circle cx={cx} cy="57" r="9" fill="#fff9ea" /><circle cx={cx} cy="57" r="2" fill="currentColor" /></g>)}
+  </>;
   const eye = <path fill="currentColor" stroke="none" d="M1-8Q5-8 5-3L1 0l4 1Q4 8 0 8Q-5 8-5 0Q-5-8 1-8Z" />;
   return <>
     <g transform="translate(60 59)">{eye}</g>
@@ -12,13 +16,25 @@ function Eyes({ mood }: { mood: Mood }) {
       <path className="wallet-wink" d="M78 61q4-7 11-1" strokeWidth="3.5" />
     </> : <g transform="translate(83 59)">{eye}</g>}
     {mood === "planning" && <path d="M55 48q4-5 10-2m14-1 9 3" strokeWidth="2.5" />}
+    {mood === "worried" && <path d="M53 49q7 0 11-5m14 0q5 5 11 5" />}
   </>;
 }
 
 function Accessory({ mood }: { mood: Mood }) {
   switch (mood) {
+    case "worried":
+      return <path d="M35 31q-20 22-6 25 14 2 6-25Z" fill="#8bd7ff" />;
+    case "surprised":
+      return <path d="m25 29 3 18m-5-19 4 1 1 12ZM29 56h.1" stroke="var(--ink)" strokeWidth="5" />;
+    case "celebrating":
+      return <g className="wallet-confetti" strokeWidth="5">
+        <path d="m17 13 4 6m111 47 8-2" stroke="#fd8341" />
+        <path d="m33 42-11 2m91-33 4-7" stroke="#52bd9e" />
+        <path d="m44 9-5 6m101 17 7-4" stroke="#a68af2" />
+        <path d="m12 65 6-5m61-52 3 6" stroke="#f4b620" />
+      </g>;
     case "welcome":
-      return <g transform="translate(25 31) rotate(-21)">
+      return <g className="wallet-coin" transform="translate(25 31) rotate(-21)">
         <circle cy="2" r="13" fill="#ec8e27" />
         <circle cy="-1" r="13" fill="#ffda58" />
         <path d="M-4-5q4-5 9-1" stroke="#fff8d7" />
@@ -76,14 +92,16 @@ export function WalletMascot({ mood }: { mood: Mood }) {
         <circle cx="109" cy="66" r="2" fill="currentColor" />
         <path d="M49 68h6m34 0h6" stroke="#ed4b39" strokeWidth="4.5" />
         <Eyes mood={mood} />
-        {resting || mood === "planning" ? <path d="M67 71q4 5 9 0" /> : mood === "searching"
+        {mood === "worried" ? <path d="M65 78q7-9 14 0" /> :
+          mood === "surprised" ? <ellipse cx="72" cy="75" rx="6" ry="8" fill="currentColor" /> :
+          resting || mood === "planning" ? <path d="M67 71q4 5 9 0" /> : mood === "searching"
           ? <circle cx="75" cy="75" r="4" fill="currentColor" />
           : <><path d="M60 70q11 6 23-2-3 15-12 15-7 0-11-13Z" fill="currentColor" />
             <path d="M67 78q4-5 10-2-5 9-10 2Z" fill="#ff9292" stroke="none" /></>}
       </g>
       <Accessory mood={mood} />
       {!saved && <>
-        <g fill="#fff9ea" transform={mood === "searching" ? "translate(-6 -4)" : undefined}>
+        <g className="wallet-hand" fill="#fff9ea" transform={mood === "searching" ? "translate(-6 -4)" : undefined}>
           <path d="M31 88q-9-3-6-12 2-5 7-4 1-6 7-5 4-6 9-2 8 8 1 19-6 9-18 4Z" />
           <path d="M32 72q-1 3 1 7m6-12q-2 5 0 10" strokeWidth="2" />
         </g>

@@ -4,22 +4,33 @@ import { useTranslations } from "@/components/language";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { useState } from "react";
+import { CategoryMark } from "./category-mark";
 import type { Categories } from "./views";
 
 type TransactionType = Categories[number]["transactionType"];
 
-export function TypeCategoryFields({ categories, initialType, initialCategory = "", filter = false, segmented = false }: {
+const defaults = ["food", "transport", "bills", "salary"];
+function starterPriority(id: string) {
+  const index = defaults.findIndex(key => id.endsWith(`:default:${key}`));
+  return index < 0 ? defaults.length : index;
+}
+
+export function TypeCategoryFields({ categories, initialType, initialCategory = "", filter = false, segmented = false, shortcuts = false }: {
   categories: Categories;
   initialType: TransactionType | "";
   initialCategory?: string;
   filter?: boolean;
   segmented?: boolean;
+  shortcuts?: boolean;
 }) {
   const t = useTranslations();
   const [type, setType] = useState(initialType);
   const [categoryId, setCategoryId] = useState(initialCategory);
   const choices = categories.filter((category) => !type || category.transactionType === type);
   const selectedId = choices.some((category) => category.id === categoryId) ? categoryId : "";
+  const favorites = shortcuts ? choices.toSorted((a, b) =>
+    (b.frequency ?? 0) - (a.frequency ?? 0) || starterPriority(a.id) - starterPriority(b.id)
+  ).slice(0, 3) : [];
 
   function changeType(next: string) {
     if (next !== "" && next !== "INCOME" && next !== "EXPENSE") return;
@@ -41,6 +52,11 @@ export function TypeCategoryFields({ categories, initialType, initialCategory = 
       {filter && <option value="">{t("Semua jenis")}</option>}
       <option value="EXPENSE">{t("Perbelanjaan")}</option><option value="INCOME">{t("Pendapatan")}</option>
     </select></label>}
+    {favorites.length > 0 && <div className="category-shortcuts" role="group" aria-label={t("Kategori pantas")}>
+      {favorites.map(item => <button key={item.id} type="button" onClick={() => setCategoryId(item.id)} aria-pressed={selectedId === item.id}>
+        <CategoryMark name={item.name} income={type === "INCOME"} /><span>{t.category(item.name, item.id)}</span>
+      </button>)}
+    </div>}
     <label>{t("Kategori")}<select name="categoryId" value={selectedId} required={!filter} onChange={(event) => setCategoryId(event.target.value)}>
       <option value="" disabled={!filter}>{filter ? t("Semua kategori") : t("Pilih kategori")}</option>
       {choices.map((category) => <option key={category.id} value={category.id}>

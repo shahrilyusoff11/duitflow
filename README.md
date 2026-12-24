@@ -21,7 +21,7 @@ release includes the expanded bill schedules and Telegram finance tools.
 - [Deployment plan and approval checklist](docs/DEPLOYMENT.md)
 - [Specification](DUITFLOW_CODEX_SPEC.md) and [technical decisions](docs/DECISIONS.md)
 
-## Language options in the local checkout
+## Language options
 
 The web app starts in Bahasa Melayu. Choose **EN** for English or **BM** for
 Bahasa Melayu in the header, or above the theme control in the desktop
@@ -43,10 +43,9 @@ also work with AI off. For a budget simulation, try `Can I spend on food?`
 then reply `RM50`. The bot shows how the purchase would affect the budget
 without creating an expense.
 
-## Local interface preview
+## Interface preview
 
-The redesigned interface is in the local checkout. The public release has
-its own deployment history. See the [design notes and artwork](docs/DESIGN.md)
+See the [design notes and artwork](docs/DESIGN.md)
 and the [mobile landing page](docs/screenshots/landing-mobile.png).
 
 The web app follows the device theme until you choose **Mod gelap** or
@@ -54,6 +53,8 @@ The web app follows the device theme until you choose **Mod gelap** or
 above the account name. The browser remembers your choice. Preview the
 [dark dashboard](docs/screenshots/dashboard-dark-desktop.png) and
 [wallet illustrations](docs/screenshots/dashboard-empty-dark.png).
+While a signed-in page loads, the wallet tosses a coin between two
+miniature cards. The illustration stays still with reduced motion enabled.
 
 ![DuitFlow local landing page](docs/screenshots/landing-desktop.png)
 
@@ -83,7 +84,15 @@ chart includes an expandable table of exact MYR values.
 
 ## Review a month in the signed-in app
 
-Use the sidebar on desktop and the bottom navigation on smaller screens.
+Use the sidebar on desktop. On smaller screens the bottom bar opens the
+dashboard, transactions, bills and budgets. Use the central **+** to record a
+transaction from any of these pages. The profile menu holds **Log keluar**
+and, on small screens, **Kategori** and **Tetapan**.
+
+**Sembunyi amaun** masks currency figures across the signed-in interface.
+The browser remembers the choice. Percentages, chart shapes, descriptions
+and names remain visible. Sign out when leaving a shared device.
+
 On compact phones **Utama** opens the dashboard. Use the arrows on **Dashboard** or **Bajet** to change
 months. Select the month name to pick a year and month or choose **Bulan ini**
 to return to the current month in Malaysia. Upcoming bills always cover the
@@ -110,6 +119,15 @@ The date starts at today in Malaysia for the current month, or the first day
 of the selected month. You can change it. If you save to another month,
 **Lihat bulan tersebut** opens that month's dashboard.
 
+Choose a frequent category or use **Isi dengan ayat** for one transaction,
+for example `Makan nasi ayam RM12 tadi`. DuitFlow prepares an editable draft
+using its local parser. Review the amount, category and date, then save.
+
+When a category has spending in both months, the dashboard can highlight
+the largest change in MYR and show its percentage. The current month uses
+the same number of elapsed days in both months. A completed savings goal
+appears when a linked Telegram fund reaches its recorded target.
+
 The summary links to recent activity, bills, budgets and spending by category.
 Budgets at or over their limit appear first, followed by warnings. Select a
 budget category to inspect its expenses. In **Trend enam bulan**, choose
@@ -129,8 +147,15 @@ jumps to the form and **Lihat rekod** returns to the list. A validation
 error keeps the draft in place so you can correct it.
 Totals cover all matching pages. **Cari dan tapis** offers
 shortcuts for today, this month and last month in Malaysia. Remove a filter
-individually or use **Kosongkan penapis**. Opening a record keeps the filters
-and page for the return trip. These changes have not been deployed.
+individually or use **Kosongkan penapis**. Records are grouped by Malaysian
+calendar date. Open a record for details, editing or confirmed deletion.
+The list keeps its filters and page. **Pulihkan** can restore the latest web
+deletion once within 60 seconds if the category and bill schedule still allow it.
+
+The `20261224000001_transaction_undo` migration was applied to production
+on 24 December 2026. An expired snapshot is ineligible
+for restoration. A later deletion replaces it or the daily cleanup removes
+it in batches. See [the design decisions](docs/DECISIONS.md).
 
 <details>
 <summary>Signed-in previews with synthetic records</summary>

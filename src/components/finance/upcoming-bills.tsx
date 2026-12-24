@@ -1,3 +1,4 @@
+import { PrivateAmount } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
@@ -19,7 +20,7 @@ async function BillDueList({ rows, today }: { rows: BillForecast["occurrences"];
         <div className="bill-due-name"><strong>{bill.name}</strong>
           <span>{days === 0 ? t("Hari ini") : days === 1 ? t("Esok") : t("{0} hari lagi", days)}</span>
         </div>
-        <strong className="bill-due-amount">{formatMyr(bill.amount)}</strong>
+        <strong className="bill-due-amount"><PrivateAmount>{formatMyr(bill.amount)}</PrivateAmount></strong>
         {bill.canPay && <Link className="bill-payment" href={`/bills/${bill.id}/payment`} aria-label={t("Rekod bayaran {0}", bill.name)}>{t("Rekod")}</Link>}
       </li>;
     })}
@@ -37,7 +38,7 @@ export async function UpcomingBills({ bills, today }: { bills: BillForecast; tod
     </header>
     {preview.length > 0 && <div className="bill-forecast">
       <span>{t("Unjuran 30 hari dari hari ini")}</span>
-      <strong>{formatMyr(bills.total)}</strong>
+      <strong><PrivateAmount>{formatMyr(bills.total)}</PrivateAmount></strong>
     </div>}
     {bills.overdue > 0 && <Link className="activity-link overdue-link" href="/bills#tertunggak">{bills.overdue} {t("bil tertunggak", bills.overdue)} <Icon name="arrow" size={15} /></Link>}
     {preview.length ? <BillDueList rows={preview} today={today} /> :

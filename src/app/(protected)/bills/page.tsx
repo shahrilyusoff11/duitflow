@@ -1,3 +1,4 @@
+import { PrivateAmount, AmountInput } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import Link from "next/link";
 import { requirePageUser } from "@/lib/auth/session";
@@ -24,7 +25,7 @@ async function BillFields({ categories, today, bill }: { categories: Categories;
   const cadenceLabels = { MONTHLY: t("Setiap bulan"), YEARLY: t("Setiap tahun") };
   return <>
     <label>{t("Nama bil")}<input name="name" defaultValue={bill?.name} maxLength={80} required /></label>
-    <label>{t("Amaun (MYR)")}<input name="amount" inputMode="decimal" defaultValue={bill?.amount} placeholder="RM129.00" maxLength={80} required /></label>
+    <label>{t("Amaun (MYR)")}<AmountInput name="amount" inputMode="decimal" defaultValue={bill?.amount} placeholder="RM129.00" maxLength={80} required /></label>
     <CategorySelect categories={categories} value={bill?.categoryId} expenseOnly />
     <label>{t("Tarikh bil seterusnya")}<input name="nextDueOn" type="date" defaultValue={bill?.nextDueOn ?? today} min="2000-01-01" max={bill?.endsOn ?? "2100-12-31"} required /></label>
     {bill && (bill.paymentLimit || bill.endsOn) ? <input type="hidden" name="cadence" value={bill.cadence} /> : <label className="bill-short-field">{t("Kekerapan")}<select name="cadence" defaultValue={bill?.cadence ?? "MONTHLY"}>
@@ -65,7 +66,7 @@ export default async function BillsPage() {
                   <h3>{bill.name}</h3>
                   <p>{t.category(bill.categoryName, bill.categoryId)} · {billScheduleLabel(bill, t.language)}</p>
                 </div>
-                <strong>{formatMyr(bill.amount)}</strong>
+                <strong><PrivateAmount>{formatMyr(bill.amount)}</PrivateAmount></strong>
               </div>
               <div className="bill-record-actions">
                 <p>{bill.completed ? t("Tarikh bil terakhir") : t("Tarikh bil")} <time dateTime={bill.nextDueOn}>{displayDate(bill.nextDueOn, t.locale)}</time></p>

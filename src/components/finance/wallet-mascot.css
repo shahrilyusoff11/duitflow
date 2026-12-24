@@ -8,6 +8,9 @@
 .wallet-mascot[data-mood="saved"] { width: 54px; }
 .wallet-mascot[data-mood="saved"] .wallet-spark { stroke: #211c18; }
 .wallet-eye { opacity: 0; }
+.wallet-mascot:is([data-mood="worried"], [data-mood="surprised"]) .wallet-spark { display: none; }
+.budget-status .budget-warning:has(.wallet-mascot) { display: flex; gap: 8px; align-items: center; }
+.budget-warning .wallet-mascot { width: 54px; }
 .form-success:has(.wallet-mascot) { display: flex; align-items: center; gap: 12px; padding-block: 8px; }
 .account-card.empty-card { text-align: center; padding-block: clamp(24px, 4vw, 52px); }
 .empty-card .wallet-mascot { margin: 0 auto 14px; }
@@ -24,6 +27,22 @@
   .wallet-eye { opacity: 1; animation: wallet-wink 1.3s; }
   .wallet-wink { --open: 0; --closed: 1; opacity: 0; animation: wallet-wink 1.3s; }
   .wallet-mascot[data-mood="resting"] .wallet-body { animation: none; }
+  :is(.empty-ledger,.records-empty) [data-mood="welcome"] .wallet-hand {
+    transform-origin: 43px 88px;
+    animation: wallet-wave .45s ease-in-out .5s 3;
+  }
+  [data-mood="celebrating"] .wallet-body { animation: wallet-jump .56s ease-in-out 2; }
+  .wallet-confetti { animation: wallet-confetti 1.2s ease-out; }
+}
+@keyframes wallet-wave {
+  50% { transform: translate(-10px,-6px) rotate(-40deg); }
+}
+@keyframes wallet-jump {
+  50% { transform: translateY(-14px) rotate(5deg); }
+}
+@keyframes wallet-confetti {
+  from { transform: translateY(-12px) scale(.9); opacity: 0; }
+  60% { transform: translateY(5px); opacity: 1; }
 }
 @keyframes wallet-bounce {
   0% { transform: translateY(4%) rotate(-4deg); }

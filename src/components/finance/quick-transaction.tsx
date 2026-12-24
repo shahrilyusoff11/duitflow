@@ -2,53 +2,74 @@
 
 import { useTranslations } from "@/components/language";
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { mutateFinance } from "@/app/(protected)/actions";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { loadQuickEntry, mutateFinance } from "@/app/(protected)/actions";
 import { Icon } from "@/components/icon";
+import { EntryFields } from "./entry-fields";
+import { PrivacyToggle } from "./privacy";
+import type { Categories } from "./views";
 import { WalletMascot } from "./wallet-mascot";
 import { displayDate } from "@/lib/finance/dates";
 import "./quick-transaction.css";
 
-export function QuickTransaction({ period, children }: { period: string; children: ReactNode }) {
+export function QuickTransaction({ period, categories, initialDate }: { period?: string; categories?: Categories; initialDate?: string }) {
   const t = useTranslations();
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const [loading, startLoading] = useTransition();
+  const [options, setOptions] = useState<Awaited<ReturnType<typeof loadQuickEntry>>>();
+  const choices = categories ?? options?.categories;
+  const date = initialDate ?? options?.initialDate;
+  const floating = !categories;
   const [pending, startSaving] = useTransition();
   const [error, setError] = useState("");
   const [savedDate, setSavedDate] = useState("");
-  const otherMonth = savedDate && !savedDate.startsWith(period);
+  const otherMonth = savedDate && (!period || !savedDate.startsWith(period));
 
   useEffect(() => {
     if (open) {
       dialog.current?.showModal();
       dialog.current?.querySelector<HTMLInputElement>('input[name="amount"]')?.focus();
     }
-  }, [open]);
+  }, [open, choices]);
 
   useEffect(() => {
-    if (!savedDate || otherMonth) return;
-    const timeout = setTimeout(() => setSavedDate(""), 5000);
+    if (!savedDate || (period && otherMonth)) return;
+    const timeout = setTimeout(() => setSavedDate(""), otherMonth ? 9000 : 5000);
     return () => clearTimeout(timeout);
-  }, [savedDate, otherMonth]);
+  }, [savedDate, otherMonth, period]);
 
   return <>
-    <button className="button" type="button" aria-haspopup="dialog" onClick={() => {
+    <button className={floating ? "button nav-add" : "button"} type="button" aria-haspopup="dialog"
+      aria-label={floating ? t("Catat pantas") : t("Tambah transaksi")} onClick={() => {
       setError("");
       setSavedDate("");
       setOpen(true);
-    }}><Icon name="plus" size={18} />{t("Tambah transaksi")}</button>
+      if (floating) {
+        setOptions(undefined);
+        startLoading(async () => {
+          const month = ["/dashboard", "/budgets"].includes(location.pathname)
+            ? new URLSearchParams(location.search).get("month") ?? undefined : undefined;
+          try { setOptions(await loadQuickEntry(month)); }
+          catch { setError(t("Sambungan terganggu. Sila cuba lagi.")); }
+        });
+      }
+    }}><Icon name="plus" size={floating ? 26 : 18} /><span>{floating ? t("Catat pantas") : t("Tambah transaksi")}</span></button>
     {open && <dialog className="quick-entry" ref={dialog} aria-labelledby="quick-heading"
       onCancel={(event) => { if (pending) event.preventDefault(); }}
       onClose={() => setOpen(false)}>
       <header>
         <h2 id="quick-heading">{t("Tambah transaksi")}</h2>
+        <PrivacyToggle />
         <button type="button" aria-label={t("Tutup")} disabled={pending} onClick={() => dialog.current?.close()}>
           <Icon name="close" size={21} />
         </button>
       </header>
+      {loading ? <p role="status">{t("Memuatkan rekod anda…")}</p> : !choices?.length || !date ?
+        error ? <p role="alert">{error}</p> : <Link className="inline-link" href="/categories" onClick={() => dialog.current?.close()}>{t("Tambah kategori dahulu")}</Link> :
       <form className="finance-form" aria-busy={pending} onSubmit={(event) => {
         event.preventDefault();
-        if (pending) return;
+        if (pending || event.currentTarget.querySelector('.phrase-entry[data-open="true"]')) return;
         const form = new FormData(event.currentTarget);
         setError("");
         startSaving(async () => {
@@ -66,19 +87,19 @@ export function QuickTransaction({ period, children }: { period: string; childre
       }}>
         <input type="hidden" name="operation" value="createTransaction" />
         <fieldset disabled={pending}>
-          {children}
+          <EntryFields quick categories={choices} initialDate={date} />
           {error && <p className="form-error" role="alert">{error}</p>}
           <footer>
             <button type="button" className="quiet-button" onClick={() => dialog.current?.close()}>{t("Batal")}</button>
             <button className="button" type="submit">{pending ? t("Menyimpan…") : t("Simpan transaksi")}</button>
           </footer>
         </fieldset>
-      </form>
+      </form>}
     </dialog>}
     {savedDate && <div className="entry-receipt" role="status">
       <WalletMascot mood="saved" />
       <div>{t("Transaksi disimpan untuk")} <time dateTime={savedDate}>{displayDate(savedDate, t.locale)}</time>.
-        {otherMonth && <Link href={`/dashboard?month=${savedDate.slice(0, 7)}`}>{t("Lihat bulan tersebut")}</Link>}
+        {otherMonth && <Link href={`/dashboard?month=${savedDate.slice(0, 7)}`} onClick={() => setSavedDate("")}>{t("Lihat bulan tersebut")}</Link>}
       </div>
       <button aria-label={t("Tutup pemberitahuan")} onClick={() => setSavedDate("")}><Icon name="close" /></button>
     </div>}

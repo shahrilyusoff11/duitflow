@@ -1,3 +1,4 @@
+import { PrivateAmount, AmountInput } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -8,9 +9,11 @@ import { shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { MonthMenu } from "./month-menu";
 import type { listBudgets, listCategories } from "@/lib/finance/dal";
 import { TypeCategoryFields } from "./type-category-fields";
+import { EntryFields } from "./entry-fields";
+import { WalletMascot } from "./wallet-mascot";
 import { InteractiveTrendPlot, type TrendPoint } from "./interactive-trend-plot";
 
-export type Categories = Awaited<ReturnType<typeof listCategories>>;
+export type Categories = (Awaited<ReturnType<typeof listCategories>>[number] & { frequency?: number })[];
 
 export async function CategorySelect({ categories, value, expenseOnly = false }: { categories: Categories; value?: string; expenseOnly?: boolean }) {
   const t = await getTranslations();
@@ -21,10 +24,10 @@ export async function CategorySelect({ categories, value, expenseOnly = false }:
 }
 
 export function TransactionFields({ categories, value }: { categories: Categories; value?: { amount: string; type: Categories[number]["transactionType"]; categoryId: string; description: string; occurredOn: string; isBillPayment: boolean } }) {
-  const defaultType = categories.some((category) => category.transactionType === "EXPENSE") ? "EXPENSE" : "INCOME";
+  if (!value) return <EntryFields categories={categories} initialDate={todayInMalaysia()} />;
   return <>
-    <TypeCategoryFields categories={categories} initialType={value?.type ?? defaultType} initialCategory={value?.categoryId} />
-    <TransactionDetailsFields value={value} payment={value?.isBillPayment} />
+    <TypeCategoryFields categories={categories} initialType={value.type} initialCategory={value.categoryId} />
+    <TransactionDetailsFields value={value} payment={value.isBillPayment} />
   </>;
 }
 
@@ -36,7 +39,7 @@ export async function TransactionDetailsFields({ value, payment = false, initial
 }) {
   const t = await getTranslations();
   return <>
-    <label>{t("Amaun (MYR)")}<input name="amount" type="text" inputMode="decimal" defaultValue={value?.amount} placeholder="RM12.50" maxLength={80} title={t("Amaun positif, maksimum dua tempat perpuluhan. Contoh: RM12.50 atau 12 ringgit 50 sen.")} required /></label>
+    <label>{t("Amaun (MYR)")}<AmountInput name="amount" inputMode="decimal" defaultValue={value?.amount} placeholder="RM12.50" maxLength={80} title={t("Amaun positif, maksimum dua tempat perpuluhan. Contoh: RM12.50 atau 12 ringgit 50 sen.")} required /></label>
     {children}
     <label>{t("Keterangan")}<input name="description" defaultValue={value?.description} placeholder={t("Contoh: Makan tengah hari")} maxLength={500} required /></label>
     <label>{t("Tarikh")}<input name="occurredOn" type="date" defaultValue={value?.occurredOn ?? initialDate ?? todayInMalaysia()} min="2000-01-01" max={payment ? todayInMalaysia() : "2100-12-31"} required /></label>
@@ -65,9 +68,12 @@ export async function BudgetStatus({ budget, compact = false }: { budget: Omit<A
   return <div className="budget-status" data-status={budget.status}>
     <div className="budget-usage"><strong>{budget.percent}%</strong><span>{t("digunakan")}</span></div>
     <progress aria-label={t("Penggunaan bajet {0}", t.category(budget.categoryName, budget.categoryId))} max={100} value={budget.bar} />
-    <p>{formatMyr(budget.spent)} {t("daripada")} {formatMyr(budget.limitAmount)}</p>
-    <p className="budget-remaining"><span>{t("Baki")}</span><strong>{formatMyr(budget.remaining)}</strong></p>
-    {(!compact || budget.status !== "OK") && <p className={budget.status === "OK" ? "" : "budget-warning"}>{budget.status === "EXCEEDED" ? t("Had bajet dicapai atau dilebihi (100%).") : budget.status === "WARNING" ? t("Amaran: sekurang-kurangnya {0}% telah digunakan.", budget.warningAt) : t("Amaran bermula pada {0}%.", budget.warningAt)}</p>}
+    <p><PrivateAmount>{formatMyr(budget.spent)}</PrivateAmount> {t("daripada")} <PrivateAmount>{formatMyr(budget.limitAmount)}</PrivateAmount></p>
+    <p className="budget-remaining"><span>{t("Baki")}</span><strong><PrivateAmount>{formatMyr(budget.remaining)}</PrivateAmount></strong></p>
+    {(!compact || budget.status !== "OK") && <p className={budget.status === "OK" ? "" : "budget-warning"}>
+      {budget.status !== "OK" && <WalletMascot mood={budget.status === "EXCEEDED" ? "surprised" : "worried"} />}
+      {budget.status === "EXCEEDED" ? t("Had bajet dicapai atau dilebihi (100%).") : budget.status === "WARNING" ? t("Amaran: sekurang-kurangnya {0}% telah digunakan.", budget.warningAt) : t("Amaran bermula pada {0}%.", budget.warningAt)}
+    </p>}
   </div>;
 }
 
@@ -109,7 +115,7 @@ export async function TrendChart({ rows, interactive = false }: { rows: { month:
         <th scope="row">{interactive && row.month >= "2000-01"
           ? <Link prefetch={false} href={`/dashboard?month=${row.month}`}>{row.month}</Link>
           : row.month}</th>
-        <td>{formatMyr(row.income)}</td><td>{formatMyr(row.expense)}</td>
+        <td><PrivateAmount>{formatMyr(row.income)}</PrivateAmount></td><td><PrivateAmount>{formatMyr(row.expense)}</PrivateAmount></td>
       </tr>)}</tbody>
     </table></details>
   </figure>;
@@ -144,7 +150,7 @@ export async function ExpenseBreakdown({ rows, total, period }: { rows: Breakdow
   return <div className="category-chart">
     <div className={showRing ? "category-split" : undefined}>
       {showRing && <div className="category-ring" style={{ background: ringBackground(shares, total) }}>
-        <div><span>{t("Jumlah")}</span><strong>{formatMyr(total)}</strong></div>
+        <div><span>{t("Jumlah")}</span><strong><PrivateAmount>{formatMyr(total)}</PrivateAmount></strong></div>
       </div>}
       <ul className="breakdown">{shares.map((row) => <li key={row.name}>
         <div className="category-line">
@@ -154,7 +160,7 @@ export async function ExpenseBreakdown({ rows, total, period }: { rows: Breakdow
               {t.category(row.name, row.categoryId)} <Icon name="outward" size={14} />
             </Link>
             : <span>{t.category(row.name, row.categoryId)}</span>}
-          <strong>{formatMyr(row.amount)}</strong>
+          <strong><PrivateAmount>{formatMyr(row.amount)}</PrivateAmount></strong>
         </div>
         <div className="breakdown-share">
           <div className="breakdown-meter"><i style={{ width: `${row.percent}%`, background: row.color }} /></div>

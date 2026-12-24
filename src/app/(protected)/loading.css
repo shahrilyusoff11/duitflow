@@ -1,0 +1,83 @@
+.workspace-loading {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: calc(100svh - 120px);
+  padding-bottom: 6svh;
+  text-align: center;
+  font: 800 clamp(21px, 3vw, 28px)/1.2 var(--display);
+  letter-spacing: -.03em;
+}
+
+.loading-scene {
+  position: relative;
+  width: min(360px, 86%, 48svh);
+  margin-block: 40px 16px;
+}
+.loading-scene .wallet-mascot { position: relative; width: 62%; margin-inline: auto; }
+.loading-scene .wallet-body { animation: none; }
+.loading-scene .wallet-coin { transform: translate(21px, 10px) rotate(-21deg); }
+.loading-scene .wallet-spark { translate: 6px -29px; }
+
+.loading-slip {
+  position: absolute;
+  top: 30%;
+  left: 0;
+  width: 35%;
+  aspect-ratio: 1.6;
+  rotate: 11deg;
+  border: 2px solid currentColor;
+  border-radius: 12% / 19%;
+  color: light-dark(var(--print), #a7f1cd);
+  background: var(--mint);
+  box-shadow: 2px 3px var(--shade);
+}
+.loading-slip + .loading-slip {
+  left: auto;
+  right: 0;
+  rotate: -11deg;
+  color: light-dark(var(--print), #e1d2ff);
+  background: var(--lilac);
+}
+.loading-slip svg { width: 24%; height: auto; margin: 8%; stroke-width: 2.5; }
+.loading-slip + .loading-slip svg { margin-left: auto; }
+.loading-slip::before, .loading-slip::after {
+  content: "";
+  display: block;
+  background: currentColor;
+  border-radius: 8px;
+  opacity: .3;
+}
+.loading-slip::before { position: absolute; top: 21%; left: 36%; width: 28%; height: 8%; }
+.loading-slip + .loading-slip::before { left: auto; right: 36%; }
+.loading-slip::after { width: 55%; height: 11%; margin-inline: 10%; }
+.loading-slip + .loading-slip::after { margin-left: auto; }
+
+.loading-stripe {
+  margin-top: 18px;
+  width: 140px;
+  height: 12px;
+  border-radius: 20px;
+  border: 2px solid var(--edge);
+  background: repeating-linear-gradient(-45deg, var(--orange) 0 25%, #ffc675 25% 50%) 0 0 / 20px 20px;
+}
+
+@media (max-width: 1024px) {
+  .workspace-loading { min-height: calc(100svh - 204px - env(safe-area-inset-bottom)); padding-bottom: 0; }
+}
+@media (max-height: 450px) {
+  .workspace-loading { font-size: 19px; }
+  .loading-scene { width: 40svh; margin-block: 16px 4px; }
+  .loading-stripe { margin-top: 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading-scene .wallet-coin { animation: coin-toss 1.35s ease-out infinite; }
+  .loading-scene .wallet-spark { animation: wallet-shine 1.35s -.95s ease-in-out infinite alternate; }
+  .loading-stripe { animation: stripe-scroll .675s linear infinite; }
+}
+@keyframes coin-toss {
+  50% { transform: translate(14px, -12px) rotate(12deg); animation-timing-function: ease-in; }
+}
+@keyframes stripe-scroll {
+  to { background-position: 20px 0; }
+}

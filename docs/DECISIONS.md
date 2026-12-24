@@ -1,5 +1,37 @@
 # Decisions
 
+## 2026-12-24 — Reviewing and restoring web transactions
+
+Run the deterministic parser on a single sentence with the signed-in user's
+categories. Return only an editable draft. Saving still uses the ordinary
+validated web action. Rank category shortcuts by that user's transaction
+counts. Keep all currency values in decimal arithmetic on the server.
+For category comparisons, use closed months in full and compare the current
+month through the same Malaysian calendar day in each month. Skip future
+months, missing baselines and zero changes. Only a boolean indicating that
+a recorded savings goal was reached leaves the dashboard's planning check.
+
+Web deletion removes the transaction from the ledger immediately and keeps
+one recovery snapshot per user in the same database transaction. The latest
+deletion replaces the previous snapshot. The server accepts a matching
+single-use UUID for 60 seconds, checks category ownership and type again,
+and rejects changed bill schedules. Restore the original record ID, source
+and creation time with an advanced edit version. Restoring a bill payment
+also advances the schedule and its version atomically.
+
+Expiry blocks recovery even if cleanup has yet to run. The existing daily
+job removes up to 500 expired snapshots per run, including those of users
+without Telegram. It sends no snapshot data to the bot. Deleting an account
+also removes its snapshot. Apply the migration before releasing the code.
+
+## 2026-12-24 — Loading signed-in pages
+
+All signed-in pages share one loading state. Reuse the inline wallet and
+show two small income and expense cards with no figures. The moving stripe
+indicates activity without implying a completion percentage. Keep the status
+in the browser's language and let Next.js replace it as soon as the page
+is ready. No timer, client script or additional data request is needed.
+
 ## 2026-12-24 — Grounded Telegram follow-ups
 
 Use the private connection's update IDs to choose the latest applicable

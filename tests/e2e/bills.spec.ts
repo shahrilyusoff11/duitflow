@@ -81,7 +81,8 @@ test("dashboard shows a recurring bill and confirmation records its actual payme
     await page.setViewportSize({ width: 320, height: 720 });
     await billsTab.click();
     await expect(billsTab).toHaveAttribute("aria-current", "page");
-    await expect(nav.getByRole("link")).toHaveCount(6);
+    await expect(nav.getByRole("link")).toHaveCount(4);
+    await expect(page.getByRole("button", { name: "Catat pantas" })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   }
 });

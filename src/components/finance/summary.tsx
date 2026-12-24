@@ -1,3 +1,4 @@
+import { PrivateAmount } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
@@ -7,7 +8,7 @@ import "./summary.css";
 
 function Amount({ value }: { value: string }) {
   const [currency, digits] = formatMyr(value).split(" ");
-  return <strong className="metric-amount" data-long={digits.length > 8 || (currency.startsWith("−") && digits.length >= 8)}><small>{currency}</small>{" "}{digits}</strong>;
+  return <strong className="metric-amount" data-long={digits.length > 8 || (currency.startsWith("−") && digits.length >= 8)}><PrivateAmount><span key={value} className="metric-value"><small>{currency}</small>{" "}{digits}</span></PrivateAmount></strong>;
 }
 
 async function MiniTrend({ values }: { values: string[] }) {
@@ -48,7 +49,7 @@ export async function Summary({ totals, period, level = 2, linkRecords = false }
       <div className="flow-label">
         <Heading><Icon name={key} size={22} />{key === "income" ? t("Pendapatan") : t("Perbelanjaan")}</Heading>
         <Amount value={totals[key]} />
-        <p>{previousMonth ? <>{t("Bulan lalu")} <span>{formatMyr(previousMonth[key])}</span></> : t("Bulan pertama demo")}</p>
+        <p>{previousMonth ? <>{t("Bulan lalu")} <span><PrivateAmount>{formatMyr(previousMonth[key])}</PrivateAmount></span></> : t("Bulan pertama demo")}</p>
       </div>
       <MiniTrend values={totals.trend.map((row) => row[key])} />
       {linkRecords && <Link className="metric-link" prefetch={false}

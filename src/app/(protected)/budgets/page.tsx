@@ -1,3 +1,4 @@
+import { PrivateAmount, AmountInput } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import Link from "next/link";
 import { requirePageUser } from "@/lib/auth/session";
@@ -26,7 +27,7 @@ type Budget = Plan["budgets"][number];
 async function LimitFields({ value }: { value?: Budget }) {
   const t = await getTranslations();
   return <>
-    <label>{t("Had (MYR)")}<input name="limitAmount" inputMode="decimal" defaultValue={value?.limitAmount} maxLength={80} placeholder="RM500" required /></label>
+    <label>{t("Had (MYR)")}<AmountInput name="limitAmount" inputMode="decimal" defaultValue={value?.limitAmount} maxLength={80} placeholder="RM500" required /></label>
     <label>{t("Ambang amaran (%)")}<input name="warningAt" type="number" min={1} max={99} defaultValue={value?.warningAt ?? 80} required /></label>
   </>;
 }
@@ -47,7 +48,7 @@ async function BudgetOverview({ plan }: { plan: Plan }) {
   const usage = new Decimal(summary.percent);
   const outside = <>
     <h2>{t("Belanja tanpa bajet")}</h2>
-    <strong>{formatMyr(summary.outside)}</strong>
+    <strong><PrivateAmount>{formatMyr(summary.outside)}</PrivateAmount></strong>
     <span>{unbudgeted.length ? <>{unbudgeted.length} {t("kategori", unbudgeted.length)} <Icon name="down" size={15} /></> : t("Tiada belanja di luar bajet")}</span>
   </>;
   return <section className="budget-overview month-change" aria-label={t("Ringkasan bajet")}>
@@ -60,13 +61,13 @@ async function BudgetOverview({ plan }: { plan: Plan }) {
       </div>
       <div>
         <h2>{t("Baki bajet")}</h2>
-        <strong>{formatMyr(summary.remaining)}</strong>
+        <strong><PrivateAmount>{formatMyr(summary.remaining)}</PrivateAmount></strong>
         <p>{budgets.length} {t("kategori ·", budgets.length)} {summary.warnings ? t("{0} amaran", summary.warnings) : t("Tiada amaran")}</p>
       </div>
     </div>
     <dl>
-      <div><dt>{t("Jumlah had")}</dt><dd>{formatMyr(summary.limit)}</dd></div>
-      <div><dt>{t("Belanja berbajet")}</dt><dd>{formatMyr(summary.spent)}</dd></div>
+      <div><dt>{t("Jumlah had")}</dt><dd><PrivateAmount>{formatMyr(summary.limit)}</PrivateAmount></dd></div>
+      <div><dt>{t("Belanja berbajet")}</dt><dd><PrivateAmount>{formatMyr(summary.spent)}</PrivateAmount></dd></div>
     </dl>
     {unbudgeted.length
       ? <a className="budget-outside" href="#tanpa-bajet">{outside}</a>
@@ -80,14 +81,14 @@ async function Unbudgeted({ period, plan }: { period: string; plan: Plan }) {
   return <section className="account-card uncovered-list" id="tanpa-bajet" tabIndex={-1} aria-labelledby="uncovered-title">
     <header>
       <h2 id="uncovered-title">{t("Belanja tanpa bajet")}</h2>
-      <strong>{formatMyr(plan.summary.outside)}</strong>
+      <strong><PrivateAmount>{formatMyr(plan.summary.outside)}</PrivateAmount></strong>
     </header>
     <p>{t("Perbelanjaan ini tidak ditolak daripada baki bajet.")}</p>
     {plan.unbudgeted.map((row) => <div className="uncovered-row" key={row.categoryId}>
       <Link className="inline-link" prefetch={false} href={categoryHref(period, row.categoryId)}>
         {t.category(row.name, row.categoryId)} <Icon name="outward" size={15} />
       </Link>
-      <strong>{formatMyr(row.amount)}</strong>
+      <strong><PrivateAmount>{formatMyr(row.amount)}</PrivateAmount></strong>
       <details>
         <summary>{t("Tetapkan had")}<span className="sr-only"> {t("untuk")} {t.category(row.name, row.categoryId)}</span></summary>
         <MutationForm operation="createBudget" label={t("Simpan bajet")}>

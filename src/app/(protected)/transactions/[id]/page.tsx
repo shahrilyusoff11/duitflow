@@ -1,3 +1,4 @@
+import { PrivateAmount } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import { CategoryMark } from "@/components/finance/category-mark";
 import Link from "next/link";
@@ -36,7 +37,7 @@ export default async function TransactionPage({ params, searchParams }: { params
       <section className="account-card record-summary">
         <CategoryMark name={transaction.categoryName} income={transaction.type === "INCOME"} />
         <h2>{transaction.description}</h2>
-        <strong data-flow={transaction.type}>{transaction.type === "INCOME" ? "+" : "−"}{formatMyr(transaction.amount)}</strong>
+        <strong data-flow={transaction.type}>{transaction.type === "INCOME" ? "+" : "−"}<PrivateAmount>{formatMyr(transaction.amount)}</PrivateAmount></strong>
         <dl>
           <div><dt>{t("Tarikh")}</dt><dd>{displayDate(transaction.occurredOn, t.locale)}</dd></div>
           <div><dt>{t("Kategori")}</dt><dd>{t.category(transaction.categoryName, transaction.categoryId)}</dd></div>

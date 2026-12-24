@@ -1,11 +1,17 @@
+import { WalletMascot } from "@/components/finance/wallet-mascot";
+import { Icon } from "@/components/icon";
 import { getTranslations } from "@/lib/i18n/server";
-import "@/components/finance/summary.css";
+import "./loading.css";
 
 export default async function Loading() {
   const t = await getTranslations();
-  return <div role="status" aria-live="polite" className="loading-state">
+  return <div role="status" className="workspace-loading">
+    <div className="loading-scene" aria-hidden="true">
+      <span className="loading-slip"><Icon name="income" /></span>
+      <span className="loading-slip"><Icon name="expense" /></span>
+      <WalletMascot mood="welcome" />
+    </div>
     <p>{t("Memuatkan rekod anda…")}</p>
-    <div className="skeleton-heading" aria-hidden="true" />
-    <div className="summary-grid" aria-hidden="true">{[0, 1, 2].map((item) => <div key={item} className="account-card skeleton-card"><span /><span /></div>)}</div>
+    <div className="loading-stripe" aria-hidden="true" />
   </div>;
 }

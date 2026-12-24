@@ -6,14 +6,16 @@ import {
   billPaymentSchema, billSchema, billVersionSchema, budgetCopySchema, budgetSchema, budgetVersionSchema,
   categorySchema, filterSchema, idSchema, monthSchema, paymentDateSchema, transactionSchema,
 } from "./validation";
-import { monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
+import { matchedMonthRanges, monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
+import { planningSchema } from "@/lib/telegram/schemas";
+import { funds } from "@/lib/telegram/funds";
 import { budgetProgress, Decimal } from "./money";
-import { billDueDate, billsDueBetween } from "./bill-schedule";
+import { billAfterPayment, billDueDate, billsDueBetween } from "./bill-schedule";
 import { lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment, saveBillPayment } from "./bill-payments";
-import type { z } from "zod";
+import { z } from "zod";
 
 export class FinanceError extends Error {
-  constructor(public readonly code: "NOT_FOUND" | "CATEGORY_MISMATCH" | "DEMO_READ_ONLY" | "BILL_CHANGED" | "TRANSACTION_CHANGED" | "BUDGET_CHANGED") { super(code); }
+  constructor(public readonly code: "NOT_FOUND" | "CATEGORY_MISMATCH" | "DEMO_READ_ONLY" | "BILL_CHANGED" | "TRANSACTION_CHANGED" | "BUDGET_CHANGED" | "UNDO_EXPIRED") { super(code); }
 }
 
 async function authorize(userId: string, write = false) {
@@ -36,6 +38,19 @@ function found(count: number) { if (count !== 1) throw new FinanceError("NOT_FOU
 export async function listCategories(userId: string) {
   await authorize(userId);
   return getDatabase().category.findMany({ where: { userId }, select: { id: true, name: true, transactionType: true }, orderBy: [{ transactionType: "asc" }, { name: "asc" }] });
+}
+
+export async function listEntryCategories(userId: string) {
+  await authorize(userId);
+  return entryCategories(getDatabase(), userId);
+}
+
+async function entryCategories(tx: Prisma.TransactionClient, userId: string) {
+  const rows = await tx.category.findMany({
+    where: { userId }, orderBy: [{ transactionType: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, transactionType: true, _count: { select: { transactions: { where: { userId } } } } },
+  });
+  return rows.map(({ _count, ...row }) => ({ ...row, frequency: _count.transactions }));
 }
 
 export async function createCategory(userId: string, input: unknown) {
@@ -101,10 +116,43 @@ export async function updateTransaction(userId: string, transactionId: string, v
 export async function deleteTransaction(userId: string, transactionId: string, version: unknown) {
   await authorize(userId, true);
   const id = idSchema.parse(transactionId);
-  await getDatabase().$transaction(async (tx) => {
+  return getDatabase().$transaction(async (tx) => {
     const record = await lockWebTransaction(tx, userId, id, version);
+    const snapshot = { ...record, token: crypto.randomUUID(), expiresAt: new Date(Date.now() + 60_000) };
+    const undo = await tx.transactionUndo.upsert({
+      where: { userId }, create: snapshot, update: snapshot, select: { token: true },
+    });
     if (record.billId && !await restoreBillPayment(tx, userId, record)) throw new FinanceError("BILL_CHANGED");
     found((await tx.transaction.deleteMany({ where: { id, userId } })).count);
+    return undo;
+  });
+}
+
+export async function undoTransactionDelete(userId: string, token: unknown) {
+  await authorize(userId, true);
+  const key = { userId, token: z.uuid().parse(token) };
+  return getDatabase().$transaction(async (tx) => {
+    // Claim once. On a category or schedule conflict the entire claim rolls back.
+    const record = await tx.transactionUndo.findFirst({ where: key, omit: { token: true, expiresAt: true } });
+    if (!record || !(await tx.transactionUndo.deleteMany({
+      where: { ...key, expiresAt: { gt: new Date() } },
+    })).count) throw new FinanceError("UNDO_EXPIRED");
+    await checkCategory(tx, userId, record.categoryId, record.type);
+    if (record.billId) {
+      if (record.billPaidVersion === null || !record.billDueOn) throw new FinanceError("BILL_CHANGED");
+      const where = {
+        id: record.billId, userId, active: true, nextDueOn: record.billDueOn,
+        version: record.billPaidVersion + 1,
+      };
+      const bill = await tx.recurringBill.findFirst({ where });
+      if (!bill || !(await tx.recurringBill.updateMany({
+        where, data: { ...billAfterPayment(bill), version: { increment: 1 } },
+      })).count) throw new FinanceError("BILL_CHANGED");
+      record.billPaidVersion = bill.version + 1;
+    }
+    return tx.transaction.create({
+      data: { ...record, updatedAt: nextLedgerTimestamp(record.updatedAt) }, select: { id: true },
+    });
   });
 }
 
@@ -127,15 +175,17 @@ export async function listTransactions(userId: string, input: unknown = {}) {
   };
   const db = getDatabase();
   const totals = db.transaction.groupBy({ by: ["type"], where, _sum: { amount: true }, _count: { _all: true } });
-  const [rows, groups] = await db.$transaction([
+  const [rows, groups, undo] = await db.$transaction([
     db.transaction.findMany({ where, include: { category: { select: { name: true } } }, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], skip: (filters.page - 1) * filters.pageSize, take: filters.pageSize }),
     totals,
+    db.transactionUndo.findFirst({ where: { userId, expiresAt: { gt: new Date() } }, select: { token: true, expiresAt: true } }),
   ], { isolationLevel: "RepeatableRead" });
   const total = groups.reduce((count, group) => count + group._count._all, 0);
   const income = groups.find((row) => row.type === "INCOME")?._sum.amount ?? new Decimal(0);
   const expense = groups.find((row) => row.type === "EXPENSE")?._sum.amount ?? new Decimal(0);
   return {
     rows: rows.map(serializeTransaction), total, page: filters.page, pageSize: filters.pageSize,
+    undo: undo && { token: undo.token, expiresAt: undo.expiresAt.getTime() },
     income: income.toFixed(2), expense: expense.toFixed(2), net: income.minus(expense).toFixed(2),
   };
 }
@@ -382,7 +432,25 @@ export async function getBudgetPlan(userId: string, month: string) {
   }, { isolationLevel: "RepeatableRead", timeout: 15000 });
 }
 
-export async function getDashboard(userId: string, month: string) {
+async function spendingChange(tx: Prisma.TransactionClient, userId: string, period: string, spent: Map<string, string>, today: string) {
+  if (period <= "2000-01" || period > today.slice(0, 7) || !spent.size) return null;
+  const matched = period === today.slice(0, 7) ? matchedMonthRanges(today) : null;
+  const prior = matched?.previous ?? monthRange(shiftMonth(period, -1));
+  const previous = await categoryExpenses(tx, userId, prior.start, prior.end);
+  const current = matched ? await categoryExpenses(tx, userId, matched.current.start, matched.current.end) : spent;
+  // Compare only recorded categories with a real baseline. Rank by the absolute MYR change.
+  const changes = Array.from(current, ([id, amount]) => {
+    const before = new Decimal(previous.get(id) ?? 0);
+    return { id, before, difference: new Decimal(amount).minus(before) };
+  }).filter(item => item.before.gt(0) && !item.difference.isZero());
+  const top = changes.sort((a, b) => b.difference.abs().cmp(a.difference.abs()) || a.id.localeCompare(b.id))[0];
+  if (!top) return null;
+  const percent = top.difference.abs().times(100).div(top.before).toFixed(1);
+  if (percent === "0.0") return null;
+  return { categoryId: top.id, increased: top.difference.gt(0), percent, days: matched?.days };
+}
+
+export async function getDashboard(userId: string, month: string, now = new Date()) {
   await authorize(userId);
   const period = monthSchema.parse(month);
   const { start, end } = monthRange(period);
@@ -392,10 +460,13 @@ export async function getDashboard(userId: string, month: string) {
   const trendStart = new Date(`${months[0]}-01T00:00:00.000Z`);
   return getDatabase().$transaction(async (tx) => {
     const spent = await categoryExpenses(tx, userId, start, end);
-    const categories = await tx.category.findMany({
-      where: { userId }, select: { id: true, name: true, transactionType: true },
-      orderBy: [{ transactionType: "asc" }, { name: "asc" }],
-    });
+    const categories = await entryCategories(tx, userId);
+    const today = todayInMalaysia(now);
+    const change = await spendingChange(tx, userId, period, spent, today);
+    const linked = today.startsWith(period)
+      ? await tx.telegramConnection.findUnique({ where: { userId }, select: { planningMemory: true } }) : null;
+    const plan = planningSchema.safeParse(linked?.planningMemory).data;
+    const reachedGoal = !!plan && funds(plan).some(fund => fund.saved && new Decimal(fund.saved).gte(fund.target));
     const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
     const daily = await tx.transaction.groupBy({ by: ["occurredOn", "type"], where: { userId, occurredOn: { gte: trendStart, lt: end } }, _sum: { amount: true }, _count: { _all: true } });
     const trend = months.map((month) => {
@@ -408,7 +479,7 @@ export async function getDashboard(userId: string, month: string) {
       .sort((a, b) => a.date.localeCompare(b.date));
     const recent = await tx.transaction.findMany({ where: { userId, occurredOn: { gte: start, lt: end } }, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], take: 5 });
     const recordCount = daily.reduce((count, row) => row.occurredOn >= start ? count + row._count._all : count, 0);
-    return { income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays, categories, recordCount,
+    return { income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays, categories, recordCount, change, reachedGoal,
       breakdown: Array.from(spent, ([categoryId, amount]) => ({ categoryId, name: categoryNames.get(categoryId)!, amount })),
       trend, recent: recent.map((row) => serializeTransaction({ ...row, category: { name: categoryNames.get(row.categoryId)! } })),
       budgets: await readBudgetProgress(tx, userId, period, spent, categoryNames) };

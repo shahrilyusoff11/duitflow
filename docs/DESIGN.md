@@ -10,8 +10,11 @@ the shared scale in **Trend enam bulan**. **Lihat angka bulanan** shows
 the exact numbers. The two flow cards open the corresponding ledger when
 signed in.
 
-On wider screens, six destinations stay in a sidebar. Up to 1024 CSS pixels
-wide they move to the bottom edge. Compact phones label Dashboard **Utama**.
+On wider screens, six destinations stay in a sidebar. At 1024 CSS pixels
+and below, the bottom bar keeps four destinations around a central **+**.
+Categories and settings move into the profile menu alongside sign-out.
+Compact phones label Dashboard **Utama**. Transaction details open in a
+dialog that sits at the bottom on phones. Each row retains its direct URL.
 The skip link goes directly to the main content. The month picker supports
 the keyboard and Escape. The public demo uses section links with a fixed
 set of synthetic examples.
@@ -19,16 +22,23 @@ set of synthetic examples.
 ## Appearance and motion
 
 The initial palette follows the device. The moon switches to **Mod gelap**
-and the sun to **Mod terang**. Only this preference is saved in browser
+and the sun to **Mod terang**. This preference is saved in browser
 storage under `duitflow-theme`. If storage is blocked the switch still works
 until the page reloads. Dark mode keeps the orange actions and uses gold,
 mint and lavender text on darker summary cards.
+
+The eye button toggles currency visibility across signed-in pages and
+dialogs. A separate `duitflow-private` cookie lets the server apply the
+preference on first paint. Chart proportions and user text remain visible.
 
 The [small wallet illustrations](../src/components/finance/wallet-mascot.tsx)
 are inline SVGs. A coin introduces the first transaction, a pencil marks an
 empty budget and a sleeping wallet marks an empty bill schedule. A magnifier
 appears when filters find no records. After a confirmed transaction save,
-the wallet winks beside the text confirmation. The illustration is decorative
+the wallet winks beside the text confirmation. It waves by an empty list,
+looks worried or surprised beside budget alerts and celebrates reaching a
+recorded savings goal. Loading shows the wallet with a coin, miniature
+cards and a moving stripe. Each illustration is decorative
 and the text remains available to screen readers.
 
 The device's reduced motion setting disables the animations, including

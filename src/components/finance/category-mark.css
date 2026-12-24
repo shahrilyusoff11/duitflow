@@ -8,6 +8,13 @@
   border: 1px solid var(--edge);
   background: var(--peach);
   color: var(--ink);
+  box-shadow: 0 1.5px var(--edge), inset 0 3px #ffffff28;
+}
+.category-mark svg { stroke-width: 2; }
+.category-mark[data-icon="food"] { background: light-dark(#ffbf94, #713a27); }
+@media (prefers-reduced-motion: no-preference) {
+  .category-mark { transition: transform .18s ease-out; }
+  :is(.ledger-row, .category-shortcuts button):hover .category-mark { transform: rotate(-7deg) translateY(-2px); }
 }
 .category-mark:is([data-icon="income"], [data-icon="wallet"], [data-icon="briefcase"]) { background: var(--mint); }
 .category-mark:is([data-icon="home"], [data-icon="car"]) { background: light-dark(#c6e5fc, #26465f); }

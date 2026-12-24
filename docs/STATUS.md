@@ -8,6 +8,46 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Signed-in workspace — 24 December 2026
+
+- [x] Added amount masking, animated summary values and charts, comparisons
+  between categories' monthly totals, and a celebration for completed
+  Telegram savings goals on the current dashboard. Percentages and user
+  text remain visible while amounts are hidden.
+- [x] Added a mobile quick action between the four main destinations.
+  Profile holds sign-out, plus categories and settings on smaller screens.
+  Both transaction forms can prepare a single editable draft with the
+  deterministic parser and offer three frequent category shortcuts.
+- [x] The ledger groups rows by Malaysian calendar date. Selecting a row
+  opens details without leaving the list. The wallet waves at an empty list
+  and reacts to the warning threshold and limit on a budget.
+- [x] The latest web transaction deletion can be restored for 60 seconds.
+  Local migration tests cover owner checks, competing restores, expired
+  snapshots, category removal and changed bill schedules. The approved
+  Telegram notification job also clears expired snapshots in batches.
+- [x] Prisma validation, lint, typecheck, 634 unit and integration tests,
+  production build and 54 Chromium tests passed locally using synthetic
+  data. The navigation test waits for the layout prefetch to finish before
+  delaying dashboard records. Checked English navigation at eight widths
+  from 320 to 1280 pixels with motion reduced, and reviewed Malay light and
+  dark screenshots of dashboard, quick entry and record details.
+- [x] Applied `20261224000001_transaction_undo` over the direct connection
+  to the approved Neon production branch. All 14 previous migration checksums
+  matched before deployment and all 15 matched afterward. Verified 16 columns,
+  the amount check, the owner foreign key, the primary and unique keys and the
+  expiry index. The previous Vercel target was `dpl_6K992uhytCB5sCotSsGm7bWCaLxS`
+  at `1a6fe04`.
+
+## Workspace loading screen — 24 December 2026, local checkout
+
+- [x] Replaced the grey placeholders with the wallet, miniature income and
+  expense cards and a striped indicator. Tested delayed navigation in Malay
+  and English with synthetic records. The animation stops with reduced motion
+  and the dashboard replaces the loading message when the response arrives.
+- [x] Lint, typecheck, 628 unit and integration tests, a production build and
+  all 52 Chromium tests passed locally. Checked the layout at 14 viewport
+  sizes from 320 to 1600 CSS pixels wide. No deployment or live data access.
+
 ## Financial follow-ups in Telegram — 24 December 2026
 
 - [x] Pushed `80e9b2d` to `main`. [CI passed](https://github.com/shahrilyusoff11/duitflow/actions/runs/51582516967).

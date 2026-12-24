@@ -13,7 +13,8 @@ vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));
 
 import * as finance from "../../src/lib/finance/dal";
 import { todayInMalaysia } from "../../src/lib/finance/dates";
-import { mutateFinance } from "../../src/app/(protected)/actions";
+import { runTelegramNotifications } from "../../src/lib/telegram/notifications";
+import { draftTransaction, mutateFinance } from "../../src/app/(protected)/actions";
 
 const environment = {
   BETTER_AUTH_URL: "http://localhost:3000", BETTER_AUTH_SECRET: "synthetic-finance-secret-at-least-32-characters",
@@ -48,6 +49,99 @@ beforeEach(async () => {
 afterAll(async () => { vi.unstubAllEnvs(); await db?.close(); });
 
 describe("finance CRUD through real sessions and Prisma", () => {
+  it("fills a single scoped draft without writing, guessing a category or accepting multiple prices", async () => {
+    const draft = await draftTransaction("Makan nasi ayam RM12 tadi");
+    expect(draft.draft).toMatchObject({ type: "EXPENSE", amount: "12.00", categoryId: alice + ":default:food",
+      occurredOn: todayInMalaysia(), description: "Makan nasi ayam" });
+    expect((await draftTransaction("Coffee RM7 yesterday")).draft?.amount).toBe("7.00");
+    expect((await draftTransaction("Kopi RM7 dan petrol RM50")).draft).toBeUndefined();
+    expect((await draftTransaction("Kopi RM7 RM15")).draft).toBeUndefined();
+    expect((await draftTransaction("Kopi RM7 token")).draft).toBeUndefined();
+    expect((await draftTransaction("Stiker RM8")).draft?.categoryId).toBeUndefined();
+    expect((await draftTransaction("Kopi")).draft?.amount).toBeUndefined();
+    expect(await db.prisma.transaction.count()).toBe(0);
+    context.requestHeaders = new Headers();
+    await expect(draftTransaction("Kopi RM10")).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+  });
+
+  it("restores exactly the latest owned deletion once and keeps the original identity and source", async () => {
+    const first = await finance.createTransaction(alice, transaction(expense));
+    const old = await finance.deleteTransaction(alice, first.id, first.updatedAt);
+    const row = await finance.createTransaction(alice, transaction(expense, "22.01"));
+    await db.prisma.transaction.update({ where: { id: row.id }, data: { source: "TELEGRAM", updatedAt: new Date(row.updatedAt) } });
+    const undo = await finance.deleteTransaction(alice, row.id, row.updatedAt);
+    expect((await finance.listTransactions(alice)).undo?.token).toBe(undo.token);
+    await expect(finance.undoTransactionDelete(alice, old.token)).rejects.toMatchObject({ code: "UNDO_EXPIRED" });
+    await signIn(bob);
+    expect((await finance.listTransactions(bob)).undo).toBeNull();
+    await expect(finance.undoTransactionDelete(bob, undo.token)).rejects.toMatchObject({ code: "UNDO_EXPIRED" });
+    await expect(finance.undoTransactionDelete(alice, undo.token)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await signIn(alice);
+    const attempts = await Promise.allSettled([1, 2].map(() => finance.undoTransactionDelete(alice, undo.token)));
+    expect(attempts.filter(item => item.status === "fulfilled")).toHaveLength(1);
+    const restored = await finance.getTransaction(alice, row.id);
+    expect(restored).toMatchObject({ createdAt: row.createdAt, categoryId: expense, amount: "22.01", source: "TELEGRAM" });
+    expect(restored.updatedAt).not.toBe(row.updatedAt);
+    await expect(finance.deleteTransaction(alice, row.id, row.updatedAt)).rejects.toMatchObject({ code: "TRANSACTION_CHANGED" });
+    expect(await db.prisma.transactionUndo.count()).toBe(0);
+  });
+
+  it("cleans expired web snapshots for unlinked users while leaving active recovery intact", async () => {
+    const row = await finance.createTransaction(alice, transaction(expense));
+    const { token } = await finance.deleteTransaction(alice, row.id, row.updatedAt);
+    await runTelegramNotifications();
+    expect((await finance.listTransactions(alice)).undo?.token).toBe(token);
+    await db.prisma.transactionUndo.update({ where: { token }, data: { expiresAt: new Date(0) } });
+    expect(await runTelegramNotifications()).toMatchObject({ sent: 0, failed: 0 });
+    expect(await db.prisma.transactionUndo.count({ where: { userId: alice } })).toBe(0);
+  });
+
+  it("rejects an expired undo and a missing category without reviving the transaction", async () => {
+    const row = await finance.createTransaction(alice, transaction(expense));
+    const { token } = await finance.deleteTransaction(alice, row.id, row.updatedAt);
+    await finance.deleteCategory(alice, expense);
+    await expect(finance.undoTransactionDelete(alice, token)).rejects.toMatchObject({ code: "CATEGORY_MISMATCH" });
+    await db.prisma.transactionUndo.update({ where: { token }, data: { expiresAt: new Date(0) } });
+    expect((await finance.listTransactions(alice)).undo).toBeNull();
+    await expect(finance.undoTransactionDelete(alice, token)).rejects.toMatchObject({ code: "UNDO_EXPIRED" });
+    expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
+  it("restores the bill schedule atomically and refuses to overwrite a later bill edit", async () => {
+    const { id } = await finance.createBill(alice, bill(expense, "2026-01-31"));
+    const payment = await finance.recordBillPayment(alice, id, "0", { amount: "13.50", occurredOn: "2026-01-30", description: "Test payment" });
+    const deletion = await finance.deleteTransaction(alice, payment.id, payment.updatedAt);
+    expect(await finance.getBill(alice, id)).toMatchObject({ paymentsMade: 0, nextDueOn: "2026-01-31" });
+    await finance.undoTransactionDelete(alice, deletion.token);
+    expect(await finance.getBill(alice, id)).toMatchObject({ paymentsMade: 1, nextDueOn: "2026-02-28", version: 3 });
+    const record = await finance.getTransaction(alice, payment.id);
+    expect(record).toMatchObject({ amount: "13.50", isBillPayment: true });
+    const again = await finance.deleteTransaction(alice, payment.id, record.updatedAt);
+    await finance.updateBill(alice, id, "4", bill(expense, "2026-02-12"));
+    await expect(finance.undoTransactionDelete(alice, again.token)).rejects.toMatchObject({ code: "BILL_CHANGED" });
+    expect((await finance.listTransactions(alice)).total).toBe(0);
+    expect(await finance.getBill(alice, id)).toMatchObject({ paymentsMade: 0, nextDueOn: "2026-02-12" });
+  });
+
+  it("compares matched local days only and reports completed savings without exposing planning memory", async () => {
+    const date = new Date("2026-11-09T16:15:00Z");
+    await finance.createTransaction(alice, transaction(expense, "10.00", "2026-10-10"));
+    await finance.createTransaction(alice, transaction(expense, "100.00", "2026-10-11"));
+    await finance.createTransaction(alice, transaction(expense, "11.20", "2026-11-10"));
+    await finance.createTransaction(alice, transaction(expense, "50.00", "2026-11-11"));
+    expect((await finance.getDashboard(alice, "2026-11", date)).reachedGoal).toBe(false);
+    await db.prisma.telegramConnection.create({ data: { userId: alice, telegramUserId: "991111111", planningMemory: {
+      goal: { name: "Test fund", target: "100.00" }, saved: "100.00",
+    } } });
+    const summary = await finance.getDashboard(alice, "2026-11", date);
+    expect(summary.change).toEqual({ categoryId: expense, increased: true, percent: "12.0", days: 10 });
+    expect(summary.reachedGoal).toBe(true);
+    expect(summary.categories.find(c => c.id === expense)?.frequency).toBe(4);
+    expect(JSON.stringify(summary)).not.toContain("Test fund");
+    expect((await finance.getDashboard(alice, "2026-11", new Date("2027-01-01"))).change).toMatchObject({ increased: false, percent: "44.4" });
+    expect((await finance.getDashboard(alice, "2026-10", date)).change).toBeNull();
+  });
+
   it("shows the exact 30-day bill total using Malaysian dates, including month-end occurrences", async () => {
     const recurring = await finance.createBill(alice, bill(expense, "2026-01-31"));
     const overdue = await finance.createBill(alice, { ...bill(expense, "2025-02-01", "0.10"), cadence: "YEARLY" });
@@ -118,6 +212,7 @@ describe("finance CRUD through real sessions and Prisma", () => {
     const category = await finance.createCategory(alice, { name: "Synthetic category", transactionType: "EXPENSE" });
     await finance.updateCategory(alice, category.id, { name: "Renamed", transactionType: "EXPENSE" });
     expect(await finance.listCategories(alice)).toContainEqual({ id: category.id, name: "Renamed", transactionType: "EXPENSE" });
+    expect(await finance.listEntryCategories(alice)).toContainEqual({ id: category.id, name: "Renamed", transactionType: "EXPENSE", frequency: 0 });
     const row = await finance.createTransaction(alice, transaction(category.id, "12 ringgit 50 sen"));
     expect(row).toMatchObject({ amount: "12.50", source: "WEB", occurredOn: "2026-11-01" });
     await finance.updateTransaction(alice, row.id, row.updatedAt, { ...transaction(category.id, "RM0.30", "2026-10-31"), description: "Changed" });
@@ -229,7 +324,8 @@ describe("finance CRUD through real sessions and Prisma", () => {
     await finance.createTransaction(alice, transaction(expense, "300", "2026-12-01"));
     const result = await finance.getDashboard(alice, "2026-11");
     expect(result).toMatchObject({ recordCount: 3, income: "1000.00", expense: "0.30", net: "999.70" });
-    expect(result.categories).toEqual(await finance.listCategories(alice));
+    expect(result.categories).toEqual(await finance.listEntryCategories(alice));
+    expect(result.categories.find(category => category.id === expense)?.frequency).toBe(4);
     expect(result.categories.map((category) => category.id)).not.toContain(foreignCategory);
     expect(result.breakdown[0].amount).toBe("0.30");
     expect(result.spendingDays).toEqual([

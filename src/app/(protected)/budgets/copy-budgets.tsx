@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivateAmount } from "@/components/finance/privacy";
 import { useTranslations } from "@/components/language";
 import { useActionState, useState } from "react";
 import { Icon } from "@/components/icon";
@@ -53,7 +54,7 @@ export function CopyBudgets({ period, from, to, options, limit, initiallyOpen }:
                   setSelected(next);
                 }} />
               <span>{name}<small>{t("Amaran pada")} {warningAt}%</small></span>
-              <strong>{amount}</strong>
+              <strong><PrivateAmount>{amount}</PrivateAmount></strong>
             </label>
           ))}
           <footer>

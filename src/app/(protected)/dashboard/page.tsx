@@ -5,9 +5,8 @@ import { getDashboard, getUpcomingBills } from "@/lib/finance/dal";
 import { Summary } from "@/components/finance/summary";
 import { Icon } from "@/components/icon";
 import { invalidFiltersMessage, selectedMonth, type SearchParams } from "@/lib/finance/page-params";
-import { BudgetStatus, ExpenseBreakdown, MonthPicker, TransactionDetailsFields, TrendChart } from "@/components/finance/views";
+import { BudgetStatus, ExpenseBreakdown, MonthPicker, TrendChart } from "@/components/finance/views";
 import { QuickTransaction } from "@/components/finance/quick-transaction";
-import { TypeCategoryFields } from "@/components/finance/type-category-fields";
 import { todayInMalaysia } from "@/lib/finance/dates";
 import { categoryHref } from "@/lib/finance/ledger-links";
 import { Decimal } from "@/lib/finance/money";
@@ -26,8 +25,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   if (!period) return <p role="alert">{t(invalidFiltersMessage)} <Link href="/dashboard">{t("Tetapkan semula")}</Link></p>;
   const now = new Date();
   const today = todayInMalaysia(now);
-  const [dashboard, bills] = await Promise.all([getDashboard(user.id, period), getUpcomingBills(user.id, now)]);
-  const { categories, recordCount, budgets } = dashboard;
+  const [dashboard, bills] = await Promise.all([getDashboard(user.id, period, now), getUpcomingBills(user.id, now)]);
+  const { categories, recordCount, budgets, change, reachedGoal } = dashboard;
+  const compared = categories.find(category => category.id === change?.categoryId);
   const warnings = budgets.filter(({ status }) => status !== "OK").length;
   const hasTrend = dashboard.trend.some((row) => !new Decimal(row.income).isZero() || !new Decimal(row.expense).isZero());
   const hasSpending = dashboard.breakdown.length > 0;
@@ -45,15 +45,23 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       </div>
       <div className="workspace-tools">
         <MonthPicker key={period} period={period} />
-        {categories.length ? <QuickTransaction key={`add-${period}`} period={period}>
-          <TransactionDetailsFields initialDate={today.startsWith(period) ? today : `${period}-01`}>
-            <TypeCategoryFields categories={categories} segmented initialType={categories.some((category) => category.transactionType === "EXPENSE") ? "EXPENSE" : "INCOME"} />
-          </TransactionDetailsFields>
-        </QuickTransaction> : <Link className="button" href="/categories">{t("Tambah kategori")}</Link>}
+        {categories.length ? <QuickTransaction key={`add-${period}`} period={period} categories={categories}
+          initialDate={today.startsWith(period) ? today : `${period}-01`} /> : <Link className="button" href="/categories">{t("Tambah kategori")}</Link>}
       </div>
     </header>
     <div className="month-overview month-change" key={period}>
       <Summary totals={dashboard} period={period} linkRecords />
+      {change && compared && <div className="spending-insight">
+        <Icon name="sparkle" />
+        <p>{t(change.increased ? "Belanja {0} naik {1}% berbanding bulan lalu." : "Belanja {0} turun {1}% berbanding bulan lalu.",
+          t.category(compared.name, compared.id), change.percent.replace(/\.0$/, ""))}
+          {change.days && <> {t("Perbandingan hingga hari ke-{0} bagi kedua-dua bulan.", change.days)}</>}
+        </p>
+      </div>}
+      {reachedGoal && <div className="goal-reached">
+        <WalletMascot mood="celebrating" />
+        <div><strong>{t("Sasaran simpanan tercapai!")}</strong><p>{t("Berdasarkan tabung yang anda kemas kini di Telegram.")}</p></div>
+      </div>}
       {(hasTrend || budgets.length > 0 || bills.overdue > 0 || bills.occurrences.length > 0) &&
         <nav className="dashboard-shortcuts" aria-label={t("Bahagian dashboard")}>
           {shortcuts.map((item) => <a key={item.id} href={`#${item.id}`} data-alert={"alert" in item && item.alert}>

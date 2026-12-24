@@ -1,14 +1,36 @@
 .transaction-ledger { container-type: inline-size; overflow-wrap: anywhere; }
-.ledger-columns, .ledger-row {
+.ledger-row {
   display: grid;
   grid-template-columns: 36px minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, .95fr) minmax(108px, 1.1fr);
   align-items: center;
   gap: 14px;
   padding-inline: var(--activity-inset);
 }
-.ledger-columns { padding-block: 9px; background: var(--sand); border-block: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 600; }
-.ledger-columns span:first-child { grid-column: span 2; }
-.ledger-columns span:last-child, .ledger-money { text-align: right; }
+.ledger-day { padding: 9px var(--activity-inset); background: var(--sand); border-block: 1px solid var(--line); color: var(--muted); font-size: 13px; font-weight: 700; }
+.ledger-money { text-align: right; }
+@container (min-width: 636px) {
+  .transaction-ledger[data-grouped="true"] .ledger-row { grid-template-columns: 36px minmax(0, 2fr) minmax(0, 1.25fr) minmax(108px, 1fr); }
+}
+.undo-delete { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 12px var(--activity-inset); background: var(--peach); border-radius: 20px 20px 0 0; font-weight: 650; font-size: 14px; }
+.undo-delete button { min-height: 44px; padding: 8px 14px; }
+.undo-delete[role="status"] { background: var(--mint); }
+.undo-delete [role="timer"] { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 13px; }
+@media (max-width: 420px) {
+  .undo-delete { font-size: 12px; padding: 8px; gap: 5px; }
+  .undo-delete button { font-size: 12px; padding-inline: 8px; }
+}
+.record-panel { overflow-wrap: anywhere; }
+.record-panel .record-summary { margin-top: 22px; }
+.record-panel .record-summary .category-mark { float: right; margin-left: 12px; }
+.record-panel .record-summary h3 { font-size: 18px; font-weight: 700; }
+.record-panel footer { margin-top: 20px; flex-wrap: wrap; }
+.record-panel .finance-form { margin-top: 0; }
+.record-panel footer:has(form p) .button { display: none; }
+.record-panel footer:has(form[aria-busy="true"]) { pointer-events: none; }
+@media (max-width: 420px) {
+  .record-panel footer { align-items: stretch; flex-direction: column; }
+  .record-panel .button { width: 100%; }
+}
 .ledger-list { padding: 0; margin: 0; list-style: none; }
 .ledger-list li + li { border-top: 1px solid var(--line); }
 .ledger-row { min-height: 65px; padding-block: 12px; line-height: 1.35; transition: background .15s ease; }
@@ -21,7 +43,7 @@
 .ledger-category { justify-self: start; color: var(--muted); font-size: 13px; }
 .ledger-date { font-size: 14px; color: var(--muted); }
 @container (max-width: 635px) {
-  .ledger-columns { display: none; }
+  .transaction-ledger[data-grouped="true"] .ledger-money { grid-row: span 2; }
   .ledger-list { border-top: 1px solid var(--line); }
   .ledger-row { grid-template-columns: 30px minmax(0, 1fr) minmax(88px, 38%); gap: 3px 9px; }
   .ledger-row .category-mark { width: 30px; height: 30px; grid-row: span 2; }

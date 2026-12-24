@@ -16,6 +16,9 @@ export function MutationForm({ operation, id, version, label, destructive = fals
   const transactionEntry = operation === "createTransaction" || operation === "updateTransaction";
   return <form action={action} className={children ? "finance-form entry-form" : "finance-form"}
     aria-busy={pending} aria-describedby={state.message && !pending ? feedbackId : undefined}
+    onSubmit={event => {
+      if (event.currentTarget.querySelector('.phrase-entry[data-open="true"]')) event.preventDefault();
+    }}
     onReset={(event) => {
       // A rejected submission should keep the draft, including the dependent category.
       if (!state.ok) event.preventDefault();
@@ -28,7 +31,7 @@ export function MutationForm({ operation, id, version, label, destructive = fals
     <fieldset disabled={pending}>
       <Fragment key={fieldsVersion}>{children}</Fragment>
       {destructive && !confirmed ? <button type="button" className="danger" onClick={() => setConfirmed(true)}>{label ?? t("Simpan")}</button> : <>
-        {destructive && <p>{t("Padam rekod ini secara kekal?")} <button type="button" onClick={() => setConfirmed(false)}>{t("Batal")}</button></p>}
+        {destructive && <p>{operation === "deleteTransaction" ? t("Padam transaksi ini? Anda boleh pulihkan pemadaman terakhir dalam 60 saat.") : t("Padam rekod ini secara kekal?")} <button type="button" onClick={() => setConfirmed(false)}>{t("Batal")}</button></p>}
         <button className={destructive ? "danger" : "button"} type="submit">{pending ? destructive ? t("Memadam…") : t("Menyimpan…") : destructive ? t("Sahkan padam") : label ?? t("Simpan")}</button>
       </>}
     </fieldset>

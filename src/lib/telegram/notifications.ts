@@ -214,6 +214,10 @@ export async function runTelegramNotifications(now = new Date()) {
   const summary = { sent: 0, failed: 0, truncated: false };
   const deadline = performance.now() + 48_000;
   const hasTime = () => performance.now() + TELEGRAM_FETCH_TIMEOUT_MS < deadline;
+  // The daily job also sweeps expired web undo snapshots, independently of bot opt-in.
+  await db.$executeRaw`DELETE FROM "TransactionUndo" WHERE "expiresAt" <= now() AND "token" IN (
+    SELECT "token" FROM "TransactionUndo" WHERE "expiresAt" <= now() ORDER BY "expiresAt" LIMIT 500
+  )`;
   await db.$executeRaw`DELETE FROM "TelegramDelivery" WHERE ("connectionId", "eventKey") IN (
     SELECT "connectionId", "eventKey" FROM "TelegramDelivery" WHERE "expiresAt" < ${now} LIMIT 500
   )`;

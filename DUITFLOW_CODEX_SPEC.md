@@ -394,6 +394,9 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] Local checks cover a single editable sentence draft, keyboard-accessible category shortcuts, mobile quick entry, amount visibility, grouped records, transaction details, budget expressions and a recorded savings goal (24 December 2026).
+- [x] Scoped web transaction undo passes local tests for the latest deletion, replay, ownership, expiry, stale forms, category removal and bill conflicts. The production migration was applied and verified on 24 December 2026.
+- [x] Local desktop and mobile checks cover the bilingual loading screen, reduced motion and the transition to the dashboard when records arrive (24 December 2026).
 - [x] Local Telegram tests cover follow-ups without AI, scope across trends and month boundaries, simulation prices, declined offers and cancellation or consent withdrawal during inference. See [verification evidence](docs/STATUS.md).
 
 - [x] AI-first Free chat tests cover informal turns, read-only offers, topic changes, preserved category and dates, scoped illustrations, unavailable AI and cancellation. Eight live conversation cases and five intake cases passed with synthetic input (24 December 2026).

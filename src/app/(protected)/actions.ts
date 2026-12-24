@@ -6,10 +6,34 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { AccessError, requireUser } from "@/lib/auth/session";
+import { todayInMalaysia } from "@/lib/finance/dates";
+import { selectedMonth } from "@/lib/finance/page-params";
+import { parseTelegramText } from "@/lib/telegram/parser";
+import { sensitiveInput } from "@/lib/telegram/text";
 import { ledgerHref, readLedgerFilters } from "@/lib/finance/ledger-links";
-import { copyBudgets, createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, recordBillPayment, updateBill, updateBudget, updateCategory, updateTransaction } from "@/lib/finance/dal";
+import { copyBudgets, createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, listCategories, listEntryCategories, recordBillPayment, undoTransactionDelete, updateBill, updateBudget, updateCategory, updateTransaction } from "@/lib/finance/dal";
 
 export type MutationState = { message: string; ok: boolean };
+
+export async function loadQuickEntry(month?: string) {
+  const user = await requireUser();
+  const today = todayInMalaysia();
+  const period = selectedMonth(month);
+  return { categories: await listEntryCategories(user.id), initialDate: period && !today.startsWith(period) ? `${period}-01` : today };
+}
+
+export async function draftTransaction(text: string) {
+  const user = await requireUser();
+  const t = await getTranslations();
+  if (typeof text !== "string" || !text.trim() || text.length > 500 || sensitiveInput.test(text)) {
+    return { error: t("Tulis satu transaksi tanpa maklumat sulit.") };
+  }
+  const result = parseTelegramText(text, await listCategories(user.id));
+  if (result.kind === "UNSUPPORTED" || result.payload.transactions.length !== 1) {
+    return { error: t("Tulis satu transaksi dengan amaun yang jelas, contohnya Kopi RM8.") };
+  }
+  return { draft: result.payload.transactions[0] };
+}
 
 export async function mutateFinance(_previous: MutationState, form: FormData): Promise<MutationState> {
   const t = await getTranslations();
@@ -18,7 +42,7 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
   let message = t("Perubahan disimpan.");
   try {
     const user = await requireUser();
-    const operation = z.enum(["createCategory", "updateCategory", "deleteCategory", "createTransaction", "updateTransaction", "deleteTransaction", "createBudget", "copyBudgets", "updateBudget", "deleteBudget", "createBill", "updateBill", "deleteBill", "recordBillPayment"]).parse(form.get("operation"));
+    const operation = z.enum(["createCategory", "updateCategory", "deleteCategory", "createTransaction", "updateTransaction", "deleteTransaction", "undoTransaction", "createBudget", "copyBudgets", "updateBudget", "deleteBudget", "createBill", "updateBill", "deleteBill", "recordBillPayment"]).parse(form.get("operation"));
     const id = z.string().max(100).parse(form.get("id") ?? "");
     const fields = (names: string[]) => Object.fromEntries(names.map((name) => [name, form.get(name)]));
     switch (operation) {
@@ -27,6 +51,11 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
       case "deleteCategory": await deleteCategory(user.id, id); break;
       case "createTransaction": await createTransaction(user.id, fields(["amount", "type", "categoryId", "description", "occurredOn"])); break;
       case "updateTransaction": await updateTransaction(user.id, id, form.get("version"), fields(["amount", "type", "categoryId", "description", "occurredOn"])); break;
+      case "undoTransaction": {
+        await undoTransactionDelete(user.id, form.get("token"));
+        message = t("Transaksi dipulihkan.");
+        break;
+      }
       case "deleteTransaction": {
         const query = z.string().max(2400).parse(form.get("ledgerQuery") ?? "");
         const filters = readLedgerFilters(Object.fromEntries(new URLSearchParams(query)));
@@ -76,6 +105,7 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
         NOT_FOUND: t("Rekod tidak ditemui atau tidak tersedia."),
         BILL_CHANGED: t("Bil ini sudah dikemas kini atau tidak tersedia. Muat semula sebelum mencuba lagi."),
         BUDGET_CHANGED: budgetChanged,
+        UNDO_EXPIRED: t("Tempoh pemulihan tamat atau transaksi telah dipulihkan."),
         TRANSACTION_CHANGED: t("Transaksi ini sudah berubah. Muat semula dan semak rekod terkini dahulu."),
       };
       return { ok: false, message: messages[error.code] };
