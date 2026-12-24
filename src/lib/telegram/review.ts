@@ -1,4 +1,5 @@
 import "server-only";
+import { botCategory, botLanguage, botText } from "@/lib/i18n/bot";
 import { getDatabase } from "@/lib/db";
 import { billsDueBetween } from "@/lib/finance/bill-schedule";
 import { monthRange, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
@@ -83,7 +84,13 @@ export async function budgetIdeas(userId: string, sender: string, now: Date) {
 
 export async function buildReview(userId: string, sender: string, request: Review, now: Date, snapshot?: Analysis) {
   const period = todayInMalaysia(now).slice(0, 7);
-  const blocks: string[] = request.intro ? [request.intro] : [];
+  const english = botLanguage() === "en";
+  const blocks: string[] = [];
+  if (request.intro) {
+    if (english) blocks.push(request.intro === "Jom kita tengok apa yang berubah."
+      ? "Let’s see what changed." : "Let’s check your records.");
+    else blocks.push(request.intro === "Let's check your records." ? "Mari kita semak rekod anda." : request.intro);
+  }
   let ids: string[] = [];
   let suggestionCategory: string | undefined;
   for (const tool of request.tools) {
@@ -108,37 +115,37 @@ export async function buildReview(userId: string, sender: string, request: Revie
       case "scenario": {
         if (tool === "commitments" && request.tools.includes("scenario")) break;
         if (tool === "scenario" && !request.amount) {
-          blocks.push("Berapa amaun yang hendak disemak? Cuba ‘Kalau RM150 pula?’");
+          blocks.push(botText("Berapa amaun yang hendak disemak? Cuba ‘Kalau RM150 pula?’"));
           break;
         }
         snapshot ??= await monthlyAnalysis(userId, sender, now);
         const due = await commitments(userId, sender, period);
         const left = new Decimal(snapshot.net).minus(due.total);
         const lines = [
-          `Simulasi hingga akhir ${period} · bersih direkod setakat hari ini ${formatMyr(snapshot.net)}.`,
-          `${due.count} bayaran bil termasuk tunggakan · ${formatMyr(due.total.toFixed(2))}. Selepas bil tinggal ${formatMyr(left.toFixed(2))}.`,
+          botText("Simulasi hingga akhir {0} · bersih direkod setakat hari ini {1}.", period, formatMyr(snapshot.net)),
+          botText("{0} bayaran bil termasuk tunggakan · {1}. Selepas bil tinggal {2}.", due.count, formatMyr(due.total.toFixed(2)), formatMyr(left.toFixed(2))),
         ];
         if (tool === "scenario" && request.amount) {
           const after = left.minus(request.amount);
-          lines.push(`Kalau belanja ${formatMyr(request.amount)}, ${after.isNegative() ? "kurang" : "tinggal"} ${formatMyr(after.abs().toFixed(2))}.`);
+          lines.push(botText("Kalau belanja {0}, {1} {2}.", formatMyr(request.amount), after.isNegative() ? botText("kurang") : botText("tinggal"), formatMyr(after.abs().toFixed(2))));
         }
-        lines.push("Anggaran ini hanya guna rekod DuitFlow. Baki bank, pendapatan akan datang dan belanja harian seterusnya tidak diambil kira.");
+        lines.push(botText("Anggaran ini hanya guna rekod DuitFlow. Baki bank, pendapatan akan datang dan belanja harian seterusnya tidak diambil kira."));
         blocks.push(lines.join("\n"));
         break;
       }
       case "plan": {
         const ideas = await budgetIdeas(userId, sender, now);
         if (!ideas?.length) {
-          blocks.push(!ideas ? "Saya perlukan rekod belanja dalam setiap satu daripada tiga bulan penuh sebelum bulan ini untuk mengira purata."
-            : "Tiada kategori dengan purata yang sesuai untuk bajet baharu. Semak /budget.");
+          blocks.push(!ideas ? botText("Saya perlukan rekod belanja dalam setiap satu daripada tiga bulan penuh sebelum bulan ini untuk mengira purata.")
+            : botText("Tiada kategori dengan purata yang sesuai untuk bajet baharu. Semak /budget."));
           break;
         }
         suggestionCategory = ideas[0].category.id;
         blocks.push([
-          `Cadangan bajet ${period} · purata bulanan ${shiftMonth(period, -3)} hingga ${shiftMonth(period, -1)}.`,
-          "Jumlah setiap kategori dibahagi tiga, termasuk bulan tanpa belanja dalam kategori itu. Bajet sedia ada dikekalkan.",
-          ...ideas.map(({ category, amount }) => `• ${category.name} — ${formatMyr(amount)}`),
-          `Balas “Ikut cadangan tadi” untuk pratonton bajet ${ideas[0].category.name}. Untuk kategori lain, taip “Bajet nama-kategori RM100”.`,
+          botText("Cadangan bajet {0} · purata bulanan {1} hingga {2}.", period, shiftMonth(period, -3), shiftMonth(period, -1)),
+          botText("Jumlah setiap kategori dibahagi tiga, termasuk bulan tanpa belanja dalam kategori itu. Bajet sedia ada dikekalkan."),
+          ...ideas.map(({ category, amount }) => `• ${botCategory(category.name, category.id)} — ${formatMyr(amount)}`),
+          botText("Balas “Ikut cadangan tadi” untuk pratonton bajet {0}. Untuk kategori lain, taip “Bajet nama-kategori RM100”.", botCategory(ideas[0].category.name, ideas[0].category.id)),
         ].join("\n"));
         break;
       }
@@ -147,14 +154,18 @@ export async function buildReview(userId: string, sender: string, request: Revie
   const followup = !request.tools.includes("plan") && (!request.tools.includes("scenario") || request.amount)
     ? request.offer ?? nextCheck(request.question) : undefined;
   const offers = {
-    plan: "Nak saya susun cadangan bajet ikut tiga bulan lepas?",
-    changes: "Nak tengok apa yang paling banyak berubah berbanding bulan lepas?",
-    budgets: "Nak semak baki bajet setiap kategori?",
-    trend: "Nak tengok trend belanja tiga bulan ini?",
-    commitments: "Nak saya kira berapa tinggal selepas semua bil hingga hujung bulan?",
-    summary: "Nak tengok ringkasan kewangan bulan ini?",
+    plan: botText("Nak saya susun cadangan bajet ikut tiga bulan lepas?"),
+    changes: botText("Nak tengok apa yang paling banyak berubah berbanding bulan lepas?"),
+    budgets: botText("Nak semak baki bajet setiap kategori?"),
+    trend: botText("Nak tengok trend belanja tiga bulan ini?"),
+    commitments: botText("Nak saya kira berapa tinggal selepas semua bil hingga hujung bulan?"),
+    summary: botText("Nak tengok ringkasan kewangan bulan ini?"),
   };
-  if (followup) blocks.push(request.offer ? offers[followup] : request.question!);
+  if (followup) {
+    const question = request.question;
+    const matchesLanguage = question && /^(?:shall we|can i|would you like|want to) /i.test(question) === english;
+    blocks.push(!request.offer && matchesLanguage ? question : offers[followup]);
+  }
   return { text: blocks.join("\n\n"), ids, topic: {
     operation: "assistant_review" as const, period, tools: request.tools,
     ...(suggestionCategory ? { suggestionCategory } : {}), ...(followup ? { nextCheck: followup } : {}),

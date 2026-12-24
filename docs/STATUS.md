@@ -8,6 +8,26 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Malay and English — 24 December 2026, local checkout
+
+- [x] Added a browser language switch across the public site, read-only
+  demo and authenticated workspace. Malay is the default. The EN/BM switch
+  keeps the current route, filters, MYR amounts and user-entered text.
+- [x] Added separate Telegram language preferences for linked chats. Users
+  confirm `/language en` or `/bahasa ms` before the bot saves the setting.
+  Bot help, confirmations, reports and scheduled messages use that setting.
+  Clearing all planning memory or unlinking restores the Malay default.
+- [x] On Windows with Node 26.11.1, lint, typecheck, production build and
+  all 509 unit and integration tests across 22 files passed. All 50 desktop
+  and mobile Chromium tests passed with three workers. The desktop finance
+  CRUD test had timed out in the initial six-worker run and passed on rerun.
+  Additional layout checks covered nine pages in both languages at ten
+  widths from 320 to 1280 CSS pixels.
+
+These checks used synthetic records and mocked Telegram transport. No live
+Neon or provider checks, deployment, new packages or database migrations
+were needed for this change.
+
 ## Appearance and wallet feedback — 24 December 2026, local checkout
 
 - [x] Added device-aware light and dark themes across the web app. The

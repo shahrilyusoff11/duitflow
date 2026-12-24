@@ -1,3 +1,4 @@
+import { getTranslations } from "@/lib/i18n/server";
 import Link from "next/link";
 import { requirePageUser } from "@/lib/auth/session";
 import { getDashboard, getUpcomingBills } from "@/lib/finance/dal";
@@ -19,9 +20,10 @@ import "./overview.css";
 export const metadata = { title: "Dashboard — DuitFlow" };
 
 export default async function DashboardPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getTranslations();
   const user = await requirePageUser();
   const period = selectedMonth((await searchParams).month);
-  if (!period) return <p role="alert">{invalidFiltersMessage} <Link href="/dashboard">Tetapkan semula</Link></p>;
+  if (!period) return <p role="alert">{t(invalidFiltersMessage)} <Link href="/dashboard">{t("Tetapkan semula")}</Link></p>;
   const now = new Date();
   const today = todayInMalaysia(now);
   const [dashboard, bills] = await Promise.all([getDashboard(user.id, period), getUpcomingBills(user.id, now)]);
@@ -30,15 +32,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const hasTrend = dashboard.trend.some((row) => !new Decimal(row.income).isZero() || !new Decimal(row.expense).isZero());
   const hasSpending = dashboard.breakdown.length > 0;
   const shortcuts = [
-    { id: "terkini", icon: "net", label: `${recordCount} transaksi` },
-    { id: "bil", icon: "receipt", label: bills.overdue ? `${bills.overdue} bil tertunggak` : `${bills.occurrences.length} bil akan datang`, alert: bills.overdue > 0 },
-    { id: "bajet", icon: warnings ? "alert" : "wallet", label: warnings ? `${warnings} amaran bajet` : budgets.length ? `${budgets.length} bajet` : "Belum ada bajet", alert: warnings > 0 },
-    { id: hasSpending ? "kategori" : "trend", icon: hasSpending ? "pie" : "chart", label: hasSpending ? "Pecahan belanja" : "Trend enam bulan" },
+    { id: "terkini", icon: "net", label: t("{0} transaksi", recordCount) },
+    { id: "bil", icon: "receipt", label: bills.overdue ? t("{0} bil tertunggak", bills.overdue) : t("{0} bil akan datang", bills.occurrences.length), alert: bills.overdue > 0 },
+    { id: "bajet", icon: warnings ? "alert" : "wallet", label: warnings ? t("{0} amaran bajet", warnings) : budgets.length ? t("{0} bajet", budgets.length) : t("Belum ada bajet"), alert: warnings > 0 },
+    { id: hasSpending ? "kategori" : "trend", icon: hasSpending ? "pie" : "chart", label: hasSpending ? t("Pecahan belanja") : t("Trend enam bulan") },
   ] as const;
   return <div className="dashboard-page">
     <header className="workspace-heading dashboard-heading">
       <div className="dashboard-title">
-        <p>Selamat datang, {user.name}.</p>
+        <p>{t("Selamat datang,")} {user.name}.</p>
         <h1 className="account-title">Dashboard</h1>
       </div>
       <div className="workspace-tools">
@@ -47,13 +49,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           <TransactionDetailsFields initialDate={today.startsWith(period) ? today : `${period}-01`}>
             <TypeCategoryFields categories={categories} segmented initialType={categories.some((category) => category.transactionType === "EXPENSE") ? "EXPENSE" : "INCOME"} />
           </TransactionDetailsFields>
-        </QuickTransaction> : <Link className="button" href="/categories">Tambah kategori</Link>}
+        </QuickTransaction> : <Link className="button" href="/categories">{t("Tambah kategori")}</Link>}
       </div>
     </header>
     <div className="month-overview month-change" key={period}>
       <Summary totals={dashboard} period={period} linkRecords />
       {(hasTrend || budgets.length > 0 || bills.overdue > 0 || bills.occurrences.length > 0) &&
-        <nav className="dashboard-shortcuts" aria-label="Bahagian dashboard">
+        <nav className="dashboard-shortcuts" aria-label={t("Bahagian dashboard")}>
           {shortcuts.map((item) => <a key={item.id} href={`#${item.id}`} data-alert={"alert" in item && item.alert}>
             <Icon name={item.icon} />{item.label}<Icon name="chevron" size={15} />
           </a>)}
@@ -63,7 +65,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       <div className="dashboard-column">
         <RecentActivity hasCategories={categories.length > 0} rows={dashboard.recent} period={period} spendingDays={dashboard.spendingDays} />
         <section id="trend" tabIndex={-1} className="dashboard-card" aria-labelledby="trend-title">
-          <header className="activity-heading"><h2 id="trend-title">Trend enam bulan</h2></header>
+          <header className="activity-heading"><h2 id="trend-title">{t("Trend enam bulan")}</h2></header>
           <div className="dashboard-card-body"><TrendChart key={period} rows={dashboard.trend} interactive /></div>
         </section>
       </div>
@@ -71,27 +73,27 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         <UpcomingBills bills={bills} today={today} />
         <section id="bajet" tabIndex={-1} className="dashboard-card" aria-labelledby="budget-title">
           <header className="activity-heading">
-            <h2 id="budget-title">Bajet bulanan</h2>
+            <h2 id="budget-title">{t("Bajet bulanan")}</h2>
             <Link className="activity-link" href={`/budgets?month=${period}`}>
-              {dashboard.budgets.length ? "Urus bajet" : "Tetapkan bajet"} <Icon name="arrow" size={16} />
+              {dashboard.budgets.length ? t("Urus bajet") : t("Tetapkan bajet")} <Icon name="arrow" size={16} />
             </Link>
           </header>
           {budgets.length ? <div className="budget-items">{budgets.map((budget) =>
             <section key={budget.id}>
               <h3><Link prefetch={false} href={categoryHref(period, budget.categoryId)}
-                aria-label={`Semak perbelanjaan bajet ${budget.categoryName}`}>
-                {budget.categoryName} <Icon name="outward" size={14} />
+                aria-label={t("Semak perbelanjaan bajet {0}", t.category(budget.categoryName, budget.categoryId))}>
+                {t.category(budget.categoryName, budget.categoryId)} <Icon name="outward" size={14} />
               </Link></h3>
               <BudgetStatus budget={budget} compact />
             </section>
           )}</div> : <div className="dashboard-empty empty-hint">
             <WalletMascot mood="planning" />
-            <p>Tetapkan had belanja mengikut kategori untuk memantau baki dan menerima amaran.</p>
+            <p>{t("Tetapkan had belanja mengikut kategori untuk memantau baki dan menerima amaran.")}</p>
           </div>}
         </section>
       </div>
       {hasSpending && <section id="kategori" tabIndex={-1} className="dashboard-card" aria-labelledby="breakdown-title">
-        <header className="activity-heading"><h2 id="breakdown-title">Perbelanjaan mengikut kategori</h2></header>
+        <header className="activity-heading"><h2 id="breakdown-title">{t("Perbelanjaan mengikut kategori")}</h2></header>
         <div className="dashboard-card-body"><ExpenseBreakdown rows={dashboard.breakdown} total={dashboard.expense} period={period} /></div>
       </section>}
     </div>

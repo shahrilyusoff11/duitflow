@@ -1,12 +1,14 @@
 "use client";
 
+import { useTranslations } from "@/components/language";
 import { Fragment, useActionState, useId, useState } from "react";
 import { mutateFinance } from "@/app/(protected)/actions";
 import { WalletMascot } from "./wallet-mascot";
 
-export function MutationForm({ operation, id, version, label = "Simpan", destructive = false, ledgerQuery, children }: {
+export function MutationForm({ operation, id, version, label, destructive = false, ledgerQuery, children }: {
   operation: string; id?: string; version?: number | string; label?: string; destructive?: boolean; ledgerQuery?: string; children?: React.ReactNode;
 }) {
+  const t = useTranslations();
   const [state, action, pending] = useActionState(mutateFinance, { message: "", ok: false });
   const [confirmed, setConfirmed] = useState(false);
   const feedbackId = useId();
@@ -25,9 +27,9 @@ export function MutationForm({ operation, id, version, label = "Simpan", destruc
     {version !== undefined && <input type="hidden" name="version" value={version} />}
     <fieldset disabled={pending}>
       <Fragment key={fieldsVersion}>{children}</Fragment>
-      {destructive && !confirmed ? <button type="button" className="danger" onClick={() => setConfirmed(true)}>{label}</button> : <>
-        {destructive && <p>Padam rekod ini secara kekal? <button type="button" onClick={() => setConfirmed(false)}>Batal</button></p>}
-        <button className={destructive ? "danger" : "button"} type="submit">{pending ? destructive ? "Memadam…" : "Menyimpan…" : destructive ? "Sahkan padam" : label}</button>
+      {destructive && !confirmed ? <button type="button" className="danger" onClick={() => setConfirmed(true)}>{label ?? t("Simpan")}</button> : <>
+        {destructive && <p>{t("Padam rekod ini secara kekal?")} <button type="button" onClick={() => setConfirmed(false)}>{t("Batal")}</button></p>}
+        <button className={destructive ? "danger" : "button"} type="submit">{pending ? destructive ? t("Memadam…") : t("Menyimpan…") : destructive ? t("Sahkan padam") : label ?? t("Simpan")}</button>
       </>}
     </fieldset>
     {state.message && !pending && <p id={feedbackId} role={state.ok ? "status" : "alert"} className={state.ok ? "form-success" : "form-error"}>

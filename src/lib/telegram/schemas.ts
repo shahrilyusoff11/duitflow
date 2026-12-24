@@ -77,6 +77,7 @@ export const purchaseSchema = z.object({
 }).strict();
 export type Purchase = z.output<typeof purchaseSchema>;
 export const planningSchema = z.object({
+  language: z.enum(["ms", "en"]).optional(),
   payday: z.number().int().min(1).max(31).optional(),
   goal: goalSchema.optional(),
   funds: z.array(fundSchema).max(7).optional(),
@@ -91,7 +92,7 @@ export const financeMutationSchema = z.discriminatedUnion("operation", [
   z.object({
     operation: z.literal("planning_memory"), version: billVersionValueSchema,
     fundChange: z.object({ name: goalSchema.shape.name, remove: z.boolean() }).strict().optional(),
-    next: planningSchema, field: z.enum(["payday", "goal", "saved", "monthly", "priority", "style", "funds", "extendedChat", "all"]),
+    next: planningSchema, field: z.enum(["payday", "goal", "saved", "monthly", "priority", "style", "funds", "extendedChat", "language", "all"]),
   }).strict(),
   z.object({
     operation: z.literal("delete_budget"), categoryId: idSchema, categoryName: categorySchema.shape.name,

@@ -1,3 +1,4 @@
+import { botText, botCategory, botLanguage } from "@/lib/i18n/bot";
 import { parseDate, todayInMalaysia } from "@/lib/finance/dates";
 import { formatMyr } from "@/lib/finance/money";
 import { billScheduleLabel } from "@/lib/finance/bill-schedule";
@@ -12,8 +13,8 @@ const paidPrefix = /^(?:(?:aku|saya)\s+)?(?:dah|sudah|telah|baru|selesai)\s+baya
 const paidStatus = /^(?:(?:update|kemas\s?kini|tandakan|tanda)\s+)?bil(?:\s+(.+?))?\s+(?:dah|sudah|telah)\s+(?:dibayar|bayar)\b(.*)$/i;
 const billReference = /^(?:ni|ini|tu|itu|tadi|tersebut)$/i;
 const oncePattern = /\b(?:sekali(?:\s+(?:bayar|sahaja|saja|je))?|one[- ]off)\b/i;
-const countPattern = /\b(?:untuk\s+|selama\s+)?(\d+)\s*(?:kali(?:\s+bayar(?:an)?)?|bayaran|ansuran|bulan)\b/i;
-const endPattern = /\b(?:sampai|hingga|sehingga|tamat(?:\s+pada)?)\s+(\d{4}-\d{2}-\d{2})\b/i;
+const countPattern = /\b(?:untuk\s+|selama\s+)?(\d+)\s*(?:kali(?:\s+bayar(?:an)?)?|bayaran|ansuran|bulan|payments?)\b/i;
+const endPattern = /\b(?:sampai|hingga|sehingga|until|tamat(?:\s+pada)?)\s+(\d{4}-\d{2}-\d{2})\b/i;
 const lookupPrefix = /^(?:(?:bila|berapa)\s+(?:(?:aku|saya)\s+)?(?:(?:kena|perlu)\s+bayar\s+)?|(?:status|semak)\s+)(?:bil|ansuran)\b\s*/i;
 const listPattern = /^(?:(?:apa|mana)\s+)?(?:bil(?:-bil)?\s+(?:apa\s+)?(?:(?:yang\s+)?(?:kena bayar|perlu dibayar|belum bayar|tertunggak)(?:\s+(?:apa|tak|ke))?|apa lagi)|(?:ada\s+)?bil(?:-bil)?\s+yang\s+akan datang|ada bil(?:\s+(?:kena bayar|belum bayar|tertunggak))?\s+(?:tak|ke)|(?:senarai|tunjuk)\s+bil(?: aku| saya)?)\s*[?.!]*$/i;
 const nextBillPattern = /^(?:(?:(?:apa(?:kah)?|mana|bila|tunjuk(?:kan)?|semak|bagi|check)\s+)?bil(?:\s+(?:apa|mana|aku|saya|yang))*\s+(?:terdekat|seterusnya|paling\s+dekat)(?:\s+(?:kena bayar|perlu dibayar|apa|bila))?|(?:what(?:'s| is) (?:my|the) )?next bill)\s*[?.!？]*$/i;
@@ -58,6 +59,11 @@ function finiteSchedule(text: string) {
 }
 
 export function parseBillIntent(text: string, now: Date): BillIntent | null {
+  // Normalise only the leading instruction, leaving the user's bill name alone.
+  text = text.replace(/^(?:i )?paid (?:the )?bill\b/i, "dah bayar bil")
+    .replace(/^(?:(?:add|record|log) )?bill\b/i, "bil")
+    .replace(/^(?:show|list) (?:my )?bills$/i, "senarai bil")
+    .replace(/^(?:check|show) bill /i, "semak bil ");
   const paid = paidPrefix.exec(text);
   const status = paidStatus.exec(text);
   const isPayment = Boolean(paid || status);
@@ -69,7 +75,7 @@ export function parseBillIntent(text: string, now: Date): BillIntent | null {
   if (!prefix && !list && !status) return null;
   const details = status ? `${status[1] ?? ""} ${status[2]}`.trim() : text.slice(prefix?.[0].length ?? 0);
   if (unsupportedWrite.test(status ? details : text) || confidentialText.test(text)) {
-    return { kind: "MESSAGE", message: "Untuk semak atau catat bil, hantar nama bil dan butirannya sahaja. Perubahan pada bil sedia ada boleh dibuat di DuitFlow." };
+    return { kind: "MESSAGE", message: botText("Untuk semak atau catat bil, hantar nama bil dan butirannya sahaja. Perubahan pada bil sedia ada boleh dibuat di DuitFlow.") };
   }
   if (list) return { kind: "LIST" };
   const finite = finiteSchedule(isPayment ? "" : details);
@@ -78,7 +84,7 @@ export function parseBillIntent(text: string, now: Date): BillIntent | null {
   const dates = [...scheduleText.matchAll(new RegExp(duePattern, "gi"))];
   const date = dates.length === 1 ? resolveBillDate(dates[0][0], now, isPayment) : undefined;
   const withoutDate = scheduleText.replace(new RegExp(duePattern, "gi"), " ").replace(cadencePattern, " ");
-  if (/[;\n]|\b(?:dan|and)\s+(?:bil|bayar|beli|belanja)\b/i.test(withoutDate)) return { kind: "MESSAGE", message: "Hantar satu bil dalam satu mesej supaya saya boleh semak butiran setiap bil." };
+  if (/[;\n]|\b(?:dan|and)\s+(?:bil|bill|bayar|beli|belanja|pay|buy|spend)\b/i.test(withoutDate)) return { kind: "MESSAGE", message: botText("Hantar satu bil dalam satu mesej supaya saya boleh semak butiran setiap bil.") };
   // A bare list position after "bil" is a reference, unless it has a money unit.
   const numbered = isPayment ? /^(?:yang\s+)?(?:no(?:mbor)?\.?\s*|ke[- ]?)?(\d{1,2})(?!\s+(?:ringgit|sen)\b)(?=\s|[.!]?$)/i.exec(withoutDate.trim()) : null;
   const paymentDetails = numbered ? withoutDate.trim().slice(numbered[0].length) : withoutDate;
@@ -91,11 +97,11 @@ export function parseBillIntent(text: string, now: Date): BillIntent | null {
     paymentLimit: finite.paymentLimit, endsOn: finite.endsOn,
   });
   if (!parsed.success || finite.invalid || amounts.length > 1 || /\d|\brm\b/i.test(name)) {
-    return { kind: "MESSAGE", message: "Semak nama, amaun dan tarikh jadual bil. Cuba ‘Bil ShopeePay RM30 setiap bulan, kena bayar esok’." };
+    return { kind: "MESSAGE", message: botText("Semak nama, amaun dan tarikh jadual bil. Cuba ‘Bil ShopeePay RM30 setiap bulan, kena bayar esok’.") };
   }
   if (isPayment) {
-    if (/[?？]|\b(?:belum|tak|tidak|nak|akan|kalau|kena|bila|berapa|mana)\b/i.test(details) || (amounts.length && !amount) || (dates.length && !date)) return { kind: "MESSAGE", message: "Saya perlukan nama bil serta amaun dan tarikh bayaran yang sah jika dinyatakan. Contoh ‘Dah bayar bil ShopeePay RM30 semalam’." };
-    if (numbered && name) return { kind: "MESSAGE", message: "Beritahu nombor bil dan amaun bayaran, contohnya ‘Dah bayar bil yang ke-2 RM30’." };
+    if (/[?？]|\b(?:belum|tak|tidak|nak|akan|kalau|kena|bila|berapa|mana|not|never|yet|if|when|how)\b/i.test(details) || (amounts.length && !amount) || (dates.length && !date)) return { kind: "MESSAGE", message: botText("Saya perlukan nama bil serta amaun dan tarikh bayaran yang sah jika dinyatakan. Contoh ‘Dah bayar bil ShopeePay RM30 semalam’.") };
+    if (numbered && name) return { kind: "MESSAGE", message: botText("Beritahu nombor bil dan amaun bayaran, contohnya ‘Dah bayar bil yang ke-2 RM30’.") };
     return { kind: "PAY", name: numbered ? `yang ke-${numbered[1]}` : name || undefined, payment: { amount, occurredOn: date ?? todayInMalaysia(now) } };
   }
   if (lookup || /[?？]\s*$/.test(text) || /\b(?:bila|berapa)\b/i.test(details)) return name ? { kind: "LOOKUP", name } : { kind: "LIST" };
@@ -123,12 +129,12 @@ export function missingBillField(bill: BillDraft) {
 
 export function billQuestion(bill: BillDraft, categories: TelegramCategory[]) {
   switch (missingBillField(bill)) {
-    case "name": return "Bil apa yang perlu dibayar? Beritahu nama bil, contohnya ShopeePay.";
-    case "amount": return `Berapa amaun bil ${bill.name}? Balas contohnya RM30.`;
-    case "nextDueOn": return `Bila bil ${bill.name} perlu dibayar? Balas contohnya esok atau YYYY-MM-DD.`;
-    case "cadence": return `Bil ${bill.name} ini bulanan atau tahunan? Balas ‘setiap bulan’, ‘setiap tahun’, ‘sekali bayar’, ‘6 kali bayar’ atau ‘hingga YYYY-MM-DD’.`;
-    case "categoryId": return `Pilih kategori belanja untuk ${bill.name}. Balas nama kategori: ${categories.filter((item) => item.transactionType === "EXPENSE").slice(0, 20).map((item) => item.name).join(", ") || "tambah kategori di DuitFlow dahulu"}.`;
-    default: return "Butiran bil sudah lengkap. Hantar semula untuk semak cadangan.";
+    case "name": return botText("Bil apa yang perlu dibayar? Beritahu nama bil, contohnya ShopeePay.");
+    case "amount": return botText("Berapa amaun bil {0}? Balas contohnya RM30.", bill.name);
+    case "nextDueOn": return botText("Bila bil {0} perlu dibayar? Balas contohnya esok atau YYYY-MM-DD.", bill.name);
+    case "cadence": return botText("Bil {0} ini bulanan atau tahunan? Balas ‘setiap bulan’, ‘setiap tahun’, ‘sekali bayar’, ‘6 kali bayar’ atau ‘hingga YYYY-MM-DD’.", bill.name);
+    case "categoryId": return botText("Pilih kategori belanja untuk {0}. Balas nama kategori: {1}.", bill.name, categories.filter((item) => item.transactionType === "EXPENSE").slice(0, 20).map((item) => botCategory(item.name, item.id)).join(", ") || botText("tambah kategori di DuitFlow dahulu"));
+    default: return botText("Butiran bil sudah lengkap. Hantar semula untuk semak cadangan.");
   }
 }
 
@@ -159,7 +165,9 @@ export function continueBillDraft(bill: BillDraft, text: string, categories: Tel
       return new RegExp(`^${cadencePattern.source}(?:\$|\\s+(?:je|saja|sahaja)\$)`, "i").test(reply) ? { ...bill, cadence: billCadence(reply) } : null;
     }
     case "categoryId": {
-      const category = categories.find((item) => item.transactionType === "EXPENSE" && item.name.toLowerCase() === reply.toLowerCase());
+      const matches = categories.filter((item) => item.transactionType === "EXPENSE" &&
+        [item.name, botCategory(item.name, item.id)].some((name) => name.toLowerCase() === reply.toLowerCase()));
+      const category = matches.length === 1 ? matches[0] : undefined;
       return category ? { ...bill, categoryId: category.id } : null;
     }
     default: return null;
@@ -177,11 +185,11 @@ export function prepareBillDraft(bill: BillDraft, categories: TelegramCategory[]
 export function describeBillProposal(proposal: BillProposal, categories: TelegramCategory[]) {
   if (proposal.operation === "pay_bill") {
     const after = proposal.scheduleAfter;
-    const schedule = !after ? "Jadual bil akan bergerak ke tarikh seterusnya." : after.nextDueOn ? `Bil seterusnya pada ${after.nextDueOn}.` : "Jadual bil akan selesai.";
-    return `Rekod bayaran bil ${proposal.name}\nBayaran ${formatMyr(proposal.payment.amount)} pada ${proposal.payment.occurredOn}\nBil untuk tarikh ${proposal.nextDueOn}. ${schedule}${after?.progress ? `\n${after.progress}` : ""}`;
+    const schedule = !after ? botText("Jadual bil akan bergerak ke tarikh seterusnya.") : after.nextDueOn ? botText("Bil seterusnya pada {0}.", after.nextDueOn) : botText("Jadual bil akan selesai.");
+    return botText("Rekod bayaran bil {0}\nBayaran {1} pada {2}\nBil untuk tarikh {3}. {4}{5}", proposal.name, formatMyr(proposal.payment.amount), proposal.payment.occurredOn, proposal.nextDueOn, schedule, after?.progress ? `\n${after.progress}` : "");
   }
   const { bill } = proposal;
   const category = categories.find((item) => item.id === bill.categoryId);
-  const schedule = billScheduleLabel({ ...bill, paymentLimit: bill.paymentLimit ?? null, endsOn: bill.endsOn ?? null, paymentsMade: 0 });
-  return `Tambah bil ${bill.name}\n${formatMyr(bill.amount)} · ${schedule} · ${category?.name ?? "kategori tidak tersedia"}\nTarikh perlu dibayar ${bill.nextDueOn}.`;
+  const schedule = billScheduleLabel({ ...bill, paymentLimit: bill.paymentLimit ?? null, endsOn: bill.endsOn ?? null, paymentsMade: 0 }, botLanguage());
+  return botText("Tambah bil {0}\n{1} · {2} · {3}\nTarikh perlu dibayar {4}.", bill.name, formatMyr(bill.amount), schedule, category ? botCategory(category.name, category.id) : botText("kategori tidak tersedia"), bill.nextDueOn);
 }

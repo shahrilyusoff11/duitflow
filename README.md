@@ -4,7 +4,8 @@
 
 A personal finance portfolio app for Malaysia: income/expense tracking, monthly
 budgets, a Telegram bot with explicit approval, and an optional AI parser. The
-UI uses Bahasa Melayu, MYR and Malaysian calendar dates.
+local checkout supports Bahasa Melayu and English, with MYR and Malaysian
+calendar dates in both languages.
 
 **Live on Vercel Hobby:** [DuitFlow](https://duitflow-lyart.vercel.app) ·
 [read-only demo](https://duitflow-lyart.vercel.app/demo).
@@ -19,6 +20,21 @@ release includes the expanded bill schedules and Telegram finance tools.
 - [Actual Vercel setup and release record](docs/VERCEL_SETUP.md)
 - [Deployment plan and approval checklist](docs/DEPLOYMENT.md)
 - [Specification](DUITFLOW_CODEX_SPEC.md) and [technical decisions](docs/DECISIONS.md)
+
+## Language options in the local checkout
+
+The web app starts in Bahasa Melayu. Choose **EN** for English or **BM** for
+Bahasa Melayu in the header, or above the theme control in the desktop
+sidebar. The choice stays in this browser for up to one year and applies to
+the landing page, sign-in, demo and signed-in pages. The month, filters and
+currency stay the same. The category editor shows the original saved name.
+
+Telegram uses a separate preference. In a linked private chat, send
+`/language en` or `/bahasa ms`, then tap **Confirm** or **Sahkan**.
+Use `/language` to see both options and `/help` for examples. You can still
+log `Lunch RM12` or `Makan RM12` in either mode. Reminders follow the chat
+preference. Unlinking or clearing all planning memory resets it to Malay.
+Optional AI free chat continues to respond in the language of your message.
 
 ## Local interface preview
 
@@ -222,6 +238,7 @@ src/lib/finance/         Scoped DAL, Decimal money, dates and aggregates
 src/lib/telegram/        Parser, transport, connection DAL and retry state
 src/lib/ai/              Optional adapter, validation, consent and fixed answers
 src/lib/demo/            Synthetic public demo data only
+src/lib/i18n/            Web and Telegram messages, language preferences and display labels
 prisma/migrations/       Reviewed, append-only SQL migrations
 scripts/                Setup and verification utilities
 tests/                  Unit, disposable DB integration, browser and golden cases

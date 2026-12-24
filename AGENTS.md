@@ -90,6 +90,9 @@ is required for lint, tests, typecheck, generate, or build.
 ## Folder conventions
 
 - `src/app/`: App Router pages, layouts and route handlers. UI defaults to ms-MY.
+- `src/lib/i18n/`: Malay and English messages. Read the web language from the
+  browser cookie and the Telegram language from the linked chat. Localise
+  display labels only. Preserve stored user text, category IDs and amounts.
 - `src/lib/config/`: validation that does not log values or secrets.
 - `src/lib/db/`: server-only low-level connection; import only in auth or DAL.
 - `src/lib/finance/`: scoped finance DAL, money/date validation and aggregates.

@@ -16,3 +16,9 @@
   .signin-layout .auth-button { padding-inline: 10px; font-size: 15px; }
   .signin-layout .text-link { margin-top: 18px; }
 }
+
+.demo-link-short { display: none; }
+@media (max-width: 370px) {
+  .demo-link-full { display: none; }
+  .demo-link-short { display: inline; }
+}

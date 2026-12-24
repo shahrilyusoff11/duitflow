@@ -1,4 +1,5 @@
 import "server-only";
+import { botText, botCategory } from "@/lib/i18n/bot";
 import { Prisma, type Transaction } from "@/generated/prisma/client";
 import { getDatabase } from "@/lib/db";
 import { getBillRestoration, lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment } from "@/lib/finance/bill-payments";
@@ -64,7 +65,7 @@ export async function searchHistory(userId: string, sender: string, input: Histo
     const category = query.categoryName && await tx.category.findFirst({
       where: { userId, name: query.categoryName, transactionType: query.type ?? "EXPENSE" }, select: { id: true },
     });
-    if (query.categoryName && !category) return { text: "Kategori tidak ditemui. Taip /kategori dan pilih nama yang sepadan.", ids: [] };
+    if (query.categoryName && !category) return { text: botText("Kategori tidak ditemui. Taip /kategori dan pilih nama yang sepadan."), ids: [] };
     const where: Prisma.TransactionWhereInput = {
       userId, type: query.type, occurredOn: { gte: parseDate(query.from), lte: parseDate(query.to) },
       ...(category ? { categoryId: category.id } : {}),
@@ -72,7 +73,7 @@ export async function searchHistory(userId: string, sender: string, input: Histo
     };
     const groups = await tx.transaction.groupBy({ by: ["type"], where, _sum: { amount: true }, _count: { _all: true } });
     const count = groups.reduce((sum, group) => sum + group._count._all, 0);
-    const range = query.from === query.to ? query.from : `${query.from} hingga ${query.to}`;
+    const range = query.from === query.to ? query.from : botText("{0} hingga {1}", query.from, query.to);
     if (query.view === "NET") {
       const sum = (type: "INCOME" | "EXPENSE") => groups.find((row) => row.type === type)?._sum.amount ?? new Decimal(0);
       const income = sum("INCOME"), expense = sum("EXPENSE");
@@ -80,24 +81,24 @@ export async function searchHistory(userId: string, sender: string, input: Histo
         income: income.toFixed(2), expense: expense.toFixed(2), net: income.minus(expense).toFixed(2),
       }), ids: [] };
     }
-    const filter = query.keyword ? ` · keterangan “${query.keyword}”` : query.categoryName ? ` · ${query.categoryName}` : "";
-    const label = query.type === "INCOME" ? "Pendapatan" : query.type === "EXPENSE" ? "Belanja" : "Transaksi";
+    const filter = query.keyword ? botText(" · keterangan “{0}”", query.keyword) : query.categoryName && category ? ` · ${botCategory(query.categoryName, category.id)}` : "";
+    const label = query.type === "INCOME" ? botText("Pendapatan") : query.type === "EXPENSE" ? botText("Belanja") : botText("Transaksi");
     const title = `${label} · ${range}${filter}`;
-    if (!count) return { text: `${title}\nTiada rekod sepadan. Cuba tempoh lain atau kata kunci yang lebih pendek.`, ids: [] };
+    if (!count) return { text: botText("{0}\nTiada rekod sepadan. Cuba tempoh lain atau kata kunci yang lebih pendek.", title), ids: [] };
     const orderBy: Prisma.TransactionOrderByWithRelationInput[] = [{ occurredOn: "desc" }, { createdAt: "desc" }, { id: "desc" }];
     if (query.order !== "LATEST") orderBy.unshift({ amount: query.order === "LARGEST" ? "desc" : "asc" });
     const rows = await tx.transaction.findMany({
-      where, orderBy, take: 5, select: { id: true, amount: true, type: true, occurredOn: true, description: true, category: { select: { name: true } } },
+      where, orderBy, take: 5, select: { id: true, categoryId: true, amount: true, type: true, occurredOn: true, description: true, category: { select: { name: true } } },
     });
     const totals = groups.map((row) => {
       const amount = row._sum.amount!;
-      return `Jumlah ${row.type === "INCOME" ? "pendapatan" : "belanja"}: ${formatMyr(amount.toFixed(2))} · ${row._count._all} rekod` +
-        (row._count._all > 1 ? ` · purata ${formatMyr(amount.div(row._count._all).toFixed(2))} setiap transaksi` : "");
+      return botText("Jumlah {0}: {1} · {2} rekod", row.type === "INCOME" ? botText("pendapatan") : botText("belanja"), formatMyr(amount.toFixed(2)), row._count._all) +
+        (row._count._all > 1 ? botText(" · purata {0} setiap transaksi", formatMyr(amount.div(row._count._all).toFixed(2))) : "");
     });
-    const order = query.order === "LATEST" ? "terkini" : query.order === "LARGEST" ? "terbesar" : "terkecil";
-    const lines = rows.map((row, index) => `${index + 1}. ${row.description.replace(/\s+/g, " ")} · ${row.type === "INCOME" ? "+" : "−"}${formatMyr(row.amount.toFixed(2))} · ${row.category.name} · ${row.occurredOn.toISOString().slice(0, 10)}`);
-    const text = [title, ...totals, "", `${rows.length} transaksi ${order} daripada ${count}:`, ...lines,
-      "", "Balas dengan nombor untuk butiran, atau tanya ‘yang paling mahal?’ atau ‘bulan lepas pula?’."].join("\n");
+    const order = query.order === "LATEST" ? botText("terkini") : query.order === "LARGEST" ? botText("terbesar") : botText("terkecil");
+    const lines = rows.map((row, index) => `${index + 1}. ${row.description.replace(/\s+/g, " ")} · ${row.type === "INCOME" ? "+" : "−"}${formatMyr(row.amount.toFixed(2))} · ${botCategory(row.category.name, row.categoryId)} · ${row.occurredOn.toISOString().slice(0, 10)}`);
+    const text = [title, ...totals, "", botText("{0} transaksi {1} daripada {2}:", rows.length, order, count), ...lines,
+      "", botText("Balas dengan nombor untuk butiran, atau tanya ‘yang paling mahal?’ atau ‘bulan lepas pula?’.")].join("\n");
     return { text, ids: rows.map((row) => row.id) };
   }, { isolationLevel: "RepeatableRead" });
 }
@@ -127,17 +128,17 @@ export async function proposeLedgerChange(userId: string, sender: string, id: st
   return getDatabase().$transaction(async (tx) => {
     await authorizeTelegram(tx, userId, sender);
     const row = await tx.transaction.findFirst({ where: { id, userId }, include: { category: { select: { name: true } } } });
-    if (!row) return { error: "Transaksi itu sudah tiada. Pilih rekod lain." };
+    if (!row) return { error: botText("Transaksi itu sudah tiada. Pilih rekod lain.") };
     if (row.billId && change.mode === "date" && !paymentDateSchema.safeParse(change.occurredOn).success) {
-      return { error: "Tarikh bayaran tidak boleh selepas hari ini." };
+      return { error: botText("Tarikh bayaran tidak boleh selepas hari ini.") };
     }
     if (change.mode === "category" && !await tx.category.findFirst({
       where: { userId, id: change.categoryId, transactionType: row.type, name: change.categoryName }, select: { id: true },
-    })) return { error: "Kategori mesti sepadan dengan jenis transaksi. Taip /kategori untuk melihat pilihan." };
+    })) return { error: botText("Kategori mesti sepadan dengan jenis transaksi. Taip /kategori untuk melihat pilihan.") };
     if (change.mode !== "undo") return { operation: "change_transaction" as const, change, record: serializeLedgerRecord(row) };
     const restoration = await getBillRestoration(tx, userId, row);
-    if (restoration.kind === "LEGACY") return { error: "Rekod lama ini tiada maklumat pautan bil yang diperlukan untuk undo dengan selamat." };
-    if (restoration.kind === "BILL_CHANGED") return { error: "Jadual bil sudah berubah selepas bayaran ini. Bayaran dan jadual perlu disemak bersama di DuitFlow." };
+    if (restoration.kind === "LEGACY") return { error: botText("Rekod lama ini tiada maklumat pautan bil yang diperlukan untuk undo dengan selamat.") };
+    if (restoration.kind === "BILL_CHANGED") return { error: botText("Jadual bil sudah berubah selepas bayaran ini. Bayaran dan jadual perlu disemak bersama di DuitFlow.") };
     const restore = restoration.kind === "RESTORE"
       ? { name: restoration.name, dueOn: restoration.due.toISOString().slice(0, 10), version: restoration.version } : undefined;
     return { operation: "change_transaction" as const, change, record: serializeLedgerRecord(row), restore };
@@ -158,7 +159,7 @@ export async function proposeBudget(userId: string, sender: string, categoryId: 
     if (amount === null) {
       return row ? { operation: "delete_budget" as const, categoryId, categoryName: category.name, period,
         id: row.id, amount: row.limitAmount.toFixed(2), updatedAt: row.updatedAt.toISOString() }
-        : { error: `Tiada bajet ${category.name} bagi ${period}.` };
+        : { error: botText("Tiada bajet {0} bagi {1}.", category.name, period) };
     }
     return {
       operation: "set_budget" as const, categoryId, categoryName: category.name, period, amount,
@@ -189,11 +190,11 @@ export async function proposeBillChange(userId: string, sender: string, target: 
       select: { id: true, name: true, amount: true, nextDueOn: true, version: true, active: true, completed: true },
       take: 2,
     });
-    if (rows.length !== 1) return { error: rows.length ? "Ada beberapa bil dengan nama itu. Pilih nombor dari /bills atau semak di DuitFlow." : "Bil itu tidak ditemui. Semak nama penuh bil." };
+    if (rows.length !== 1) return { error: rows.length ? botText("Ada beberapa bil dengan nama itu. Pilih nombor dari /bills atau semak di DuitFlow.") : botText("Bil itu tidak ditemui. Semak nama penuh bil.") };
     const [bill] = rows;
-    if (change.mode !== "delete" && bill.completed) return { error: "Jadual bil ini sudah tamat." };
+    if (change.mode !== "delete" && bill.completed) return { error: botText("Jadual bil ini sudah tamat.") };
     if ((change.mode === "pause" && !bill.active) || (change.mode === "resume" && bill.active)) {
-      return { error: bill.active ? "Bil itu sudah aktif." : "Bil itu sudah dijeda." };
+      return { error: bill.active ? botText("Bil itu sudah aktif.") : botText("Bil itu sudah dijeda.") };
     }
     return { operation: "manage_bill" as const, id: bill.id, name: bill.name, active: bill.active, version: bill.version,
       nextDueOn: bill.nextDueOn.toISOString().slice(0, 10), amount: bill.amount.toFixed(2), change };
@@ -217,8 +218,13 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
       data: { planningMemory: Object.keys(payload.next).length ? payload.next : Prisma.DbNull, planningVersion: { increment: 1 },
         ...((payload.field === "extendedChat" || payload.field === "all") && !payload.next.extendedChat ? { dialogue: null } : {}) },
     });
+    if (changed.count && payload.field === "language") {
+      return { kind: "MANAGED" as const, language: payload.next.language, message: payload.next.language === "en"
+        ? "Language set to English. Type /help for examples or /bahasa ms for Bahasa Melayu."
+        : "Bahasa Melayu dipilih. Taip /help untuk contoh atau /language en untuk English." };
+    }
     return changed.count ? { kind: "MANAGED" as const, message: payload.field === "all"
-      ? "Semua memori perancangan dipadam. Rekod kewangan dan bil kekal." : "Memori perancangan dikemas kini. Taip /memori untuk semak." } : stale;
+      ? botText("Semua memori perancangan dipadam. Rekod kewangan dan bil kekal.") : botText("Memori perancangan dikemas kini. Taip /memori untuk semak.") } : stale;
   }
   if (payload.operation === "set_notifications") {
     const saved = await tx.telegramConnection.updateMany({
@@ -232,32 +238,32 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
     const label = category.name;
     if (payload.operation === "create_category") {
       const saved = await tx.category.createMany({ data: { ...category, userId }, skipDuplicates: true });
-      return saved.count ? { kind: "MANAGED" as const, message: `Kategori ${label} ditambah.` } : stale;
+      return saved.count ? { kind: "MANAGED" as const, message: botText("Kategori {0} ditambah.", label) } : stale;
     }
     const where = { id: payload.id, userId, ...category };
     if (payload.change.mode === "delete") {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Category" WHERE "id" = ${where.id} AND "userId" = ${userId} FOR UPDATE`;
       if (!locked.length) return stale;
       const removed = await tx.category.deleteMany({ where: { ...where, transactions: { none: {} }, budgets: { none: {} }, recurringBills: { none: {} } } });
-      return { kind: "MANAGED" as const, message: removed.count ? `Kategori ${label} dipadam.` : "Kategori masih digunakan atau sudah berubah. Tiada perubahan dibuat." };
+      return { kind: "MANAGED" as const, message: removed.count ? botText("Kategori {0} dipadam.", label) : botText("Kategori masih digunakan atau sudah berubah. Tiada perubahan dibuat.") };
     }
     const name = payload.change.name;
     if (await tx.category.findFirst({ where: { userId, name, transactionType: category.transactionType } })) return stale;
     const saved = await tx.category.updateMany({ where, data: { name } });
-    return saved.count ? { kind: "MANAGED" as const, message: `Kategori ${label} ditukar kepada ${name}.` } : stale;
+    return saved.count ? { kind: "MANAGED" as const, message: botText("Kategori {0} ditukar kepada {1}.", label, name) } : stale;
   }
   if (payload.operation === "manage_bill") {
     const { id, version, name, active, change } = payload;
     const where = { userId, id, version, active, name, amount: new Decimal(payload.amount), nextDueOn: parseDate(payload.nextDueOn) };
     if (change.mode === "delete") {
       const removed = await tx.recurringBill.deleteMany({ where });
-      return removed.count ? { kind: "MANAGED" as const, message: `Jadual bil ${name} dipadam. Transaksi lama kekal.` } : stale;
+      return removed.count ? { kind: "MANAGED" as const, message: botText("Jadual bil {0} dipadam. Transaksi lama kekal.", name) } : stale;
     }
     const saved = await tx.recurringBill.updateMany({
       where: { ...where, completed: false },
       data: { version: { increment: 1 }, ...(change.mode === "amount" ? { amount: new Decimal(change.amount) } : { active: change.mode === "resume" }) },
     });
-    return saved.count ? { kind: "MANAGED" as const, message: `Bil ${name} ${change.mode === "pause" ? "dijeda" : change.mode === "resume" ? "diaktifkan" : "dikemas kini"}.` } : stale;
+    return saved.count ? { kind: "MANAGED" as const, message: botText("Bil {0} {1}.", name, change.mode === "pause" ? botText("dijeda") : change.mode === "resume" ? botText("diaktifkan") : botText("dikemas kini")) } : stale;
   }
   if (payload.operation === "set_budget" || payload.operation === "delete_budget") {
     const key = budgetKey(userId, payload.categoryId, payload.period);
@@ -265,7 +271,7 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
     const limitAmount = new Decimal(payload.amount);
     if (payload.operation === "delete_budget") {
       const removed = await tx.budget.deleteMany({ where: { ...key, id: payload.id, updatedAt: new Date(payload.updatedAt), limitAmount } });
-      return removed.count ? { kind: "MANAGED" as const, message: `Bajet ${payload.categoryName} bagi ${payload.period} dipadam. Transaksi kekal.` } : stale;
+      return removed.count ? { kind: "MANAGED" as const, message: botText("Bajet {0} bagi {1} dipadam. Transaksi kekal.", botCategory(payload.categoryName, payload.categoryId), payload.period) } : stale;
     }
     const saved = payload.previous
       ? await tx.budget.updateMany({
@@ -273,7 +279,7 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
         data: { limitAmount },
       })
       : await tx.budget.createMany({ data: { ...key, limitAmount }, skipDuplicates: true });
-    return saved.count ? { kind: "BUDGET_SAVED" as const, label: payload.categoryName, period: payload.period, amount: payload.amount } : stale;
+    return saved.count ? { kind: "BUDGET_SAVED" as const, label: botCategory(payload.categoryName, payload.categoryId), period: payload.period, amount: payload.amount } : stale;
   }
   const { record, change } = payload;
   const current = await lockLedgerRecord(tx, userId, record.id);

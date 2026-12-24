@@ -1,4 +1,6 @@
 import "server-only";
+import { planningSchema } from "./schemas";
+import { botCategory, botText, withBotLanguage } from "@/lib/i18n/bot";
 import type { Prisma } from "@/generated/prisma/client";
 import { getDatabase } from "@/lib/db";
 import { billsDueBetween } from "@/lib/finance/bill-schedule";
@@ -59,7 +61,7 @@ async function readWeeklySpending(tx: Tx, userId: string, start: Date, end: Date
   const total = rows.reduce((sum, row) => sum.plus(row._sum.amount ?? 0), new Decimal(0));
   const top = rows[0];
   const category = top ? await tx.category.findFirst({ where: { id: top.categoryId, userId }, select: { name: true } }) : null;
-  return { total, top: top?._sum.amount && category ? `${category.name} · ${money(top._sum.amount)}` : "Tiada belanja direkod" };
+  return { total, top: top?._sum.amount && category ? `${botCategory(category.name, top.categoryId)} · ${money(top._sum.amount)}` : botText("Tiada belanja direkod") };
 }
 
 // Compare the same number of Malaysian calendar days, even across February.
@@ -100,10 +102,10 @@ async function spendingSpike(tx: Tx, userId: string, month: string, today: Date)
   if (!label) return;
   return {
     eventKey: `spike:${month}`, expiresAt: plusDays(end, 14),
-    text: [`Belanja meningkat · ${label}`,
-      `Hari 1–${days} · ${isoDate(previous).slice(0, 7)} berbanding ${month}`,
-      `${money(top.before)} → ${money(top.amount)} · naik ${money(top.diff)} (${top.diff.times(100).div(top.before).toFixed(1)}%)`,
-      "Semak /carta atau hentikan amaran dengan /amaran off."].join("\n"),
+    text: [botText("Belanja meningkat · {0}", top.key.startsWith("category:") ? botCategory(label, top.key.slice(9)) : label),
+      botText("Hari 1–{0} · {1} berbanding {2}", days, isoDate(previous).slice(0, 7), month),
+      botText("{0} → {1} · naik {2} ({3}%)", money(top.before), money(top.amount), money(top.diff), top.diff.times(100).div(top.before).toFixed(1)),
+      botText("Semak /carta atau hentikan amaran dengan /amaran off.")].join("\n"),
   };
 }
 
@@ -122,7 +124,7 @@ async function collectEvents(tx: Tx, userId: string, settings: NotificationSetti
       if (bill.nextDueOn >= end) break;
       const due = isoDate(bill.nextDueOn);
       events.push({ eventKey: `bill:${bill.id}:${due}`, expiresAt: plusDays(bill.nextDueOn, 31),
-        text: `Peringatan bil\n${bill.name} · ${money(bill.amount)} · matang ${due}` });
+        text: botText("Peringatan bil\n{0} · {1} · matang {2}", bill.name, money(bill.amount), due) });
     }
   }
   if (settings.budgetReminderPercent !== null) {
@@ -130,7 +132,7 @@ async function collectEvents(tx: Tx, userId: string, settings: NotificationSetti
       const percent = budget.spent.times(100).div(budget.limitAmount);
       if (percent.lt(settings.budgetReminderPercent)) continue;
       events.push({ eventKey: `budget:${budget.id}:${month}`, expiresAt: plusDays(monthRange(month).end, 14),
-        text: `Peringatan bajet · ${month}\n${budget.category.name} · ${percent.toFixed(1)}% daripada had\n${money(budget.spent)} / ${money(budget.limitAmount)} · Baki ${money(budget.limitAmount.minus(budget.spent))}` });
+        text: botText("Peringatan bajet · {0}\n{1} · {2}% daripada had\n{3} / {4} · Baki {5}", month, botCategory(budget.category.name, budget.categoryId), percent.toFixed(1), money(budget.spent), money(budget.limitAmount), money(budget.limitAmount.minus(budget.spent))) });
     }
   }
   if (settings.spendingAlerts) {
@@ -143,17 +145,17 @@ async function collectEvents(tx: Tx, userId: string, settings: NotificationSetti
     const spending = await readWeeklySpending(tx, userId, start, monday);
     const end = plusDays(today, 7);
     const upcoming = occurrences.filter((bill) => bill.nextDueOn < end);
-    const remaining = budgets.slice(0, 10).map((row) => `• ${row.category.name}: ${money(row.limitAmount.minus(row.spent))}`);
+    const remaining = budgets.slice(0, 10).map((row) => `• ${botCategory(row.category.name, row.categoryId)}: ${money(row.limitAmount.minus(row.spent))}`);
     const bills = upcoming.slice(0, 10).map((bill) => `• ${bill.name} · ${money(bill.amount)} · ${isoDate(bill.nextDueOn)}`);
     events.push({
       eventKey: `week:${isoDate(monday)}`, expiresAt: plusDays(monday, 21),
       text: [
-        `Ringkasan mingguan · ${isoDate(start)} hingga ${isoDate(plusDays(monday, -1))}`,
-        `Jumlah belanja direkod: ${money(spending.total)}`,
-        `Kategori tertinggi: ${spending.top}`,
-        `Baki bajet ${month} setakat ${isoDate(today)}`, ...(remaining.length ? remaining : ["Tiada bajet bulan ini."]),
-        "Bil dalam 7 hari", ...(bills.length ? bills : ["Tiada bil akan datang."]),
-        ...(budgets.length > 10 || upcoming.length > 10 ? ["Lihat senarai penuh di DuitFlow."] : []),
+        botText("Ringkasan mingguan · {0} hingga {1}", isoDate(start), isoDate(plusDays(monday, -1))),
+        botText("Jumlah belanja direkod: {0}", money(spending.total)),
+        botText("Kategori tertinggi: {0}", spending.top),
+        botText("Baki bajet {0} setakat {1}", month, isoDate(today)), ...(remaining.length ? remaining : [botText("Tiada bajet bulan ini.")]),
+        botText("Bil dalam 7 hari"), ...(bills.length ? bills : [botText("Tiada bil akan datang.")]),
+        ...(budgets.length > 10 || upcoming.length > 10 ? [botText("Lihat senarai penuh di DuitFlow.")] : []),
       ].join("\n"),
     });
   }
@@ -164,7 +166,7 @@ async function scopedConnection(tx: Tx, connection: Connection) {
   const { id } = await authorizeTelegram(tx, connection.userId, connection.telegramUserId);
   if (id !== connection.id) throw new TelegramAccessError();
   return tx.telegramConnection.findFirstOrThrow({
-    where: { id, userId: connection.userId }, select: { ...notificationFields, notificationVersion: true },
+    where: { id, userId: connection.userId }, select: { ...notificationFields, notificationVersion: true, planningMemory: true },
   });
 }
 
@@ -231,7 +233,9 @@ export async function runTelegramNotifications(now = new Date()) {
       try {
         const { version, events } = await db.$transaction(async (tx) => {
           const settings = await scopedConnection(tx, connection);
-          return { version: settings.notificationVersion, events: await collectEvents(tx, connection.userId, settings, today) };
+          const language = planningSchema.safeParse(settings.planningMemory).data?.language ?? "ms";
+          const events = await withBotLanguage(language, () => collectEvents(tx, connection.userId, settings, today));
+          return { version: settings.notificationVersion, events };
         }, { isolationLevel: "RepeatableRead" });
         for (const event of events) {
           if (!hasTime()) break;

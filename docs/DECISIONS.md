@@ -1,5 +1,26 @@
 # Decisions
 
+## 2026-12-24 — Malay and English
+
+Default to Bahasa Melayu. Use the browser's `duitflow-language` cookie for
+the web interface and keep URLs, filters and OAuth callbacks stable.
+Only `en` selects English. Server-rendered pages, metadata and actions read
+the request cookie. Client components receive the same language through
+React context. Reading the cookie makes the landing page, demo and missing
+page dynamic. The public snapshot still has no session or database dependency.
+
+Keep the Telegram preference on the versioned connection profile. A language
+command uses the existing proposal, confirmation and replay checks. Each
+update and scheduled recipient has an isolated language context. During
+linking, an English Telegram client can receive instructions in English.
+Clearing the profile or unlinking removes the preference. No new fields
+are sent to DeepSeek. Free chat continues to follow the incoming language.
+
+Keep the original Malaysian calendar and currency rules. Translate seeded
+category names for display only when the seed ID and original name both
+match. The editor retains the saved name. Interpolate dynamic values once
+into known templates so a description cannot act as a translation key.
+
 ## 2026-12-24 — Web interface redesign
 
 Use a shared monthly summary on the landing page, public demo and dashboard.

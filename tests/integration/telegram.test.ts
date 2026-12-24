@@ -7,7 +7,7 @@ import type { PrismaClient } from "../../src/generated/prisma/client";
 
 const context = vi.hoisted(() => ({ requestHeaders: new Headers(), auth: undefined as DuitFlowAuth | undefined, database: undefined as PrismaClient | undefined }));
 vi.mock("server-only", () => ({}));
-vi.mock("next/headers", () => ({ headers: async () => context.requestHeaders }));
+vi.mock("next/headers", () => ({ headers: async () => context.requestHeaders, cookies: async () => new Map() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
@@ -103,6 +103,56 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     expect(await send(text)).toContain("Memori selepas pengesahan");
     await press((await pending()).id);
   };
+
+  it("requires confirmation and isolates language across senders, replays and unlinking", async () => {
+    await connect();
+    await db.prisma.telegramConnection.create({ data: { userId: bob, telegramUserId: foreignSender } });
+    await remember("Payday 25");
+    expect(await send("/language fr")).toContain("/language en");
+    expect(await send("/language en")).toContain("Switch this Telegram chat to English?");
+    const request = await pending();
+    expect(vi.mocked(sendMessage).mock.lastCall![2]!.inline_keyboard[0][0].text).toBe("Confirm");
+    await press(request.id, "a", foreignSender);
+    expect((await telegram.resolveTelegramUser(sender))?.language).toBe("ms");
+    await press(request.id);
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Language set to English");
+    await press(request.id);
+    expect(vi.mocked(answerCallbackQuery).mock.lastCall![1]).toContain("already been processed");
+    expect(await send("/memory")).toContain("day 25 of the month");
+    expect(await send("/balance", foreignSender)).toContain("Bersih direkod");
+    expect(await send("/balance")).toContain("Recorded net");
+    expect(await send("/bahasa ms")).toContain("Tukar bahasa");
+    await press((await pending()).id, "c");
+    expect(await send("/help")).toContain("Check your records");
+    await telegram.unlinkTelegram(alice);
+    await connect();
+    expect(await send("/balance")).toContain("Bersih direkod");
+  });
+
+  it("localises confirmations, finance answers and scheduled digests without changing stored data", async () => {
+    await connect();
+    await send("/language en");
+    await press((await pending()).id);
+    expect(await send("Lunch")).toContain("How much");
+    expect(await send("RM12.50")).toContain("Food & Drinks");
+    const proposal = await pending();
+    expect(await db.prisma.transaction.count()).toBe(0);
+    await press(proposal.id);
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Saved:");
+    expect(await send("/report")).toContain("Food & Drinks: RM 12.50");
+    expect(await send("How much did I spend this month?")).toContain("RM 12.50");
+    expect(await send("Add bill Internet RM90 monthly due tomorrow")).toContain("Monthly · Bills & Utilities");
+    await press((await pending()).id);
+    expect(await send("/bills")).toContain("Internet");
+    expect(await send("/weekly Monday")).toContain("Summary: Monday");
+    await press((await pending()).id);
+    expect((await runTelegramNotifications(new Date("2026-11-30T03:00:00Z"))).sent).toBe(1);
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Weekly summary");
+    await send("/bahasa ms");
+    await press((await pending()).id);
+    expect(await send("/report")).toContain("Makanan & Minuman: RM 12.50");
+    expect(await db.prisma.transaction.findFirst()).toMatchObject({ description: "Lunch", categoryId: food });
+  });
 
   it("carries a purchase through price, term and protected goals before a single confirmed save", async () => {
     await connect();

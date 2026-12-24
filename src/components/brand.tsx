@@ -1,7 +1,9 @@
+import { getTranslations } from "@/lib/i18n/server";
 import Link from "next/link";
 
-export function Brand({ href = "/" }: { href?: string }) {
-  return <Link href={href} className="brand" aria-label={href === "/" ? "DuitFlow, halaman utama" : "DuitFlow, dashboard"}>
+export async function Brand({ href = "/" }: { href?: string }) {
+  const t = await getTranslations();
+  return <Link href={href} className="brand" aria-label={href === "/" ? t("DuitFlow, halaman utama") : "DuitFlow, dashboard"}>
     <svg className="brand-mark" width="45" height="42" viewBox="0 0 48 44" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" aria-hidden="true">
       <g transform="rotate(-8 24 22)">
         <path d="M4 15Q4 11 9 10L35 7Q39 7 39 12V26H4Z" fill="#ff702d"/>

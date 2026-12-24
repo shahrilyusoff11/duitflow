@@ -1,3 +1,4 @@
+import { botText, botCategory, botLanguage } from "@/lib/i18n/bot";
 import { describeMemory, memoryNotice } from "./planning";
 import { matchCategory } from "@/lib/ai/interpret";
 import { shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
@@ -9,6 +10,7 @@ import { parseChatAmount, sensitiveInput } from "./text";
 
 const ordinals = ["pertama", "kedua", "ketiga", "keempat", "kelima", "keenam", "ketujuh", "kelapan", "kesembilan", "kesepuluh"];
 const englishOrdinals = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+const englishDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export const weekdayNames = ["Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu", "Ahad"];
 export function recordReference(text: string) {
   const english = /^(?:the )?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|this|that|it)(?: (one|transaction|bill))?[.!?]*$/i.exec(text.trim());
@@ -31,7 +33,7 @@ export function parseLedgerChange(text: string, categories: TelegramCategory[], 
   const undo = /^(?:undo|batalkan catatan|padam|hapus|delete|remove)\s+(.+)$/i.exec(text);
   if (!edit && !undo) return null;
   const rawTarget = (edit?.[3] ?? undo![1]).trim().replace(/[.!?]+$/, "");
-  const error = { error: "Cuba ‘Tukar tol tadi kepada RM10’, ‘Ubah tarikh transaksi 1 ke semalam’ atau ‘Padam transaksi terakhir’." };
+  const error = { error: botText("Cuba ‘Tukar tol tadi kepada RM10’, ‘Ubah tarikh transaksi 1 ke semalam’ atau ‘Padam transaksi terakhir’.") };
   if (/^(?:category|kategori|bill|bil|bajet|budget)(?:\s|$)/i.test(rawTarget)) return error;
   if (!rawTarget || rawTarget.length > 100 || sensitiveInput.test(rawTarget) || /[?？\n]|\b(?:semua|all|everything)\b/i.test(text)) return error;
   const reference = recordReference(rawTarget);
@@ -44,10 +46,10 @@ export function parseLedgerChange(text: string, categories: TelegramCategory[], 
     const value = edit[4].trim();
     if (/^(?:tarikh|date)$/i.test(field)) {
       try { change = { mode: "date", occurredOn: resolveTransactionDate(value, now) }; }
-      catch { return { error: "Tarikh tidak sah. Cuba ‘Ubah tarikh transaksi 1 ke 2026-11-05’." }; }
+      catch { return { error: botText("Tarikh tidak sah. Cuba ‘Ubah tarikh transaksi 1 ke 2026-11-05’.") }; }
     } else if (/^(?:kategori|category)$/i.test(field)) {
       const matches = (["EXPENSE", "INCOME"] as const).map((type) => matchCategory(value, categories, type)).filter((item) => item !== undefined);
-      if (matches.length !== 1) return { error: "Pilih nama kategori yang jelas daripada /kategori." };
+      if (matches.length !== 1) return { error: botText("Pilih nama kategori yang jelas daripada /kategori.") };
       change = { mode: "category", categoryId: matches[0].id, categoryName: matches[0].name };
     } else if (/^(?:nama|description|keterangan|rename|namakan semula)$/i.test(field)) {
       if (!value || value.length > 500 || sensitiveInput.test(value)) return error;
@@ -72,16 +74,16 @@ export function parseBudgetChange(text: string, categories: TelegramCategory[], 
   const category = matchCategory(match[1], categories, "EXPENSE");
   const amount = remove ? null : parseChatAmount(match[3]);
   if (!category || amount === undefined || !monthSchema.safeParse(month).success) {
-    return { error: "Pilih nama kategori belanja daripada /kategori dan semak bulan. Cuba ‘Bajet makan bulan depan RM400’ atau ‘Padam bajet makan bulan ini’." };
+    return { error: botText("Pilih nama kategori belanja daripada /kategori dan semak bulan. Cuba ‘Bajet makan bulan depan RM400’ atau ‘Padam bajet makan bulan ini’.") };
   }
   return { category, amount, month };
 }
 
 export function categoryList(categories: TelegramCategory[]) {
   return (["EXPENSE", "INCOME"] as const).map((type) => {
-    const names = categories.filter((row) => row.transactionType === type).map((row) => row.name);
-    return (type === "EXPENSE" ? "Perbelanjaan" : "Pendapatan") + "\n" + (names.slice(0, 40).join(" · ") || "Tiada") + (names.length > 40 ? " …" : "");
-  }).join("\n\n") + "\n\nContoh: Tambah kategori belanja Sukan";
+    const names = categories.filter((row) => row.transactionType === type).map((row) => botCategory(row.name, row.id));
+    return (type === "EXPENSE" ? botText("Perbelanjaan") : botText("Pendapatan")) + "\n" + (names.slice(0, 40).join(" · ") || botText("Tiada")) + (names.length > 40 ? " …" : "");
+  }).join("\n\n") + botText("\n\nContoh: Tambah kategori belanja Sukan");
 }
 
 export function parseManagement(text: string, categories: TelegramCategory[]) {
@@ -95,7 +97,7 @@ export function parseManagement(text: string, categories: TelegramCategory[]) {
     const mode = /^(padam|delete|remove)$/i.test(verb) ? "delete" : /^(jeda|pause)$/i.test(verb) ? "pause"
       : /^(aktifkan|sambung|resume)$/i.test(verb) ? "resume" : "amount";
     if ((mode === "amount" ? !amount : edit) || name.length > 80 || /^(?:semua|all)$/i.test(name)) {
-      return { error: "Cuba ‘Ubah bil internet kepada RM90’ atau ‘Jeda bil internet’." };
+      return { error: botText("Cuba ‘Ubah bil internet kepada RM90’ atau ‘Jeda bil internet’.") };
     }
     const change: Extract<FinanceMutation, { operation: "manage_bill" }>["change"] = mode === "amount" ? { mode, amount: amount! } : { mode };
     return { bill: { name, change } };
@@ -108,9 +110,9 @@ export function parseManagement(text: string, categories: TelegramCategory[]) {
   const pair = rename && /^(.+?)\s+(?:kepada|ke|to)\s+(.+)$/i.exec(target);
   const name = pair ? pair[1] : target;
   const type = direction ? /^(?:pendapatan|income)$/i.test(direction) ? "INCOME" as const : "EXPENSE" as const : undefined;
-  const error = { error: "Nyatakan jenis dan nama kategori. Contoh ‘Tambah kategori belanja Sukan’ atau ‘Tukar nama kategori Sukan kepada Gim’. Taip /kategori untuk semak." };
+  const error = { error: botText("Nyatakan jenis dan nama kategori. Contoh ‘Tambah kategori belanja Sukan’ atau ‘Tukar nama kategori Sukan kepada Gim’. Taip /kategori untuk semak.") };
   if ((rename && !pair) || sensitiveInput.test(target) || name.length > 80 || (pair && pair[2].length > 80)) return error;
-  const matches = categories.filter((item) => (!type || item.transactionType === type) && item.name.toLowerCase() === name.toLowerCase());
+  const matches = categories.filter((item) => (!type || item.transactionType === type) && [item.name, botCategory(item.name, item.id)].some((label) => label.toLowerCase() === name.toLowerCase()));
   if (/^(?:tambah|cipta|create|add)$/i.test(verb)) {
     if (!type || matches.length) return error;
     return { proposal: { operation: "create_category", category: { name, transactionType: type } } satisfies FinanceMutation };
@@ -122,22 +124,22 @@ export function parseManagement(text: string, categories: TelegramCategory[]) {
     change: pair ? { mode: "rename", name: pair[2] } : { mode: "delete" } } satisfies FinanceMutation };
 }
 
-export const notificationHelp = "Tetapan Telegram\n• /peringatan bil 3 — ingatkan sehingga 3 hari sebelum matang (0–30)\n• /peringatan bajet 80 — ingatkan apabila belanja capai 80% had (1–100)\n• /peringatan bil off · /peringatan bajet off · /peringatan off\n• /mingguan Isnin — ringkasan pada hari pilihan, sekitar 9–10 pagi waktu Malaysia\n• /mingguan off — hentikan ringkasan\n• /amaran on atau /amaran off — kenaikan belanja ≥50% dan ≥RM50 berbanding hari yang sama bulan lepas, maksimum sekali sebulan";
+export const notificationHelp = () => botText("Tetapan Telegram\n• /peringatan bil 3 — ingatkan sehingga 3 hari sebelum matang (0–30)\n• /peringatan bajet 80 — ingatkan apabila belanja capai 80% had (1–100)\n• /peringatan bil off · /peringatan bajet off · /peringatan off\n• /mingguan Isnin — ringkasan pada hari pilihan, sekitar 9–10 pagi waktu Malaysia\n• /mingguan off — hentikan ringkasan\n• /amaran on atau /amaran off — kenaikan belanja ≥50% dan ≥RM50 berbanding hari yang sama bulan lepas, maksimum sekali sebulan");
 
 export function describeNotifications(settings: NotificationSettings) {
   return [
-    `Bil: ${settings.billReminderDays === null ? "mati" : settings.billReminderDays === 0 ? "hari matang" : `${settings.billReminderDays} hari sebelum matang`}`,
-    `Bajet: ${settings.budgetReminderPercent === null ? "mati" : `${settings.budgetReminderPercent}% daripada had`}`,
-    `Amaran belanja: ${settings.spendingAlerts ? "hidup (sekali sebulan jika naik sekurang-kurangnya 50% dan RM50)" : "mati"}`,
-    `Ringkasan: ${settings.weeklyDigestDay === null ? "mati" : weekdayNames[settings.weeklyDigestDay - 1]}`,
+    botText("Bil: {0}", settings.billReminderDays === null ? botText("mati") : settings.billReminderDays === 0 ? botText("hari matang") : botText("{0} hari sebelum matang", settings.billReminderDays)),
+    botText("Bajet: {0}", settings.budgetReminderPercent === null ? botText("mati") : botText("{0}% daripada had", settings.budgetReminderPercent)),
+    botText("Amaran belanja: {0}", settings.spendingAlerts ? botText("hidup (sekali sebulan jika naik sekurang-kurangnya 50% dan RM50)") : botText("mati")),
+    botText("Ringkasan: {0}", settings.weeklyDigestDay === null ? botText("mati") : (botLanguage() === "en" ? englishDays : weekdayNames)[settings.weeklyDigestDay - 1]),
   ].join("\n");
 }
 
 export function notificationChange(command: string, input: string) {
-  const value = input.trim().toLowerCase();
+  const value = input.trim().toLowerCase().replace(/^bill\s/, "bil ").replace(/^budget\s/, "bajet ");
   if (command === "amaran") return value === "on" || value === "off" ? { spendingAlerts: value === "on" } : undefined;
   if (command === "mingguan") {
-    const day = weekdayNames.findIndex((name) => name.toLowerCase() === value) + 1;
+    const day = weekdayNames.findIndex((name, index) => name.toLowerCase() === value || englishDays[index].toLowerCase() === value) + 1;
     if (value === "off" || day) return { weeklyDigestDay: day || null };
   } else {
     if (value === "off") return { billReminderDays: null, budgetReminderPercent: null };
@@ -153,48 +155,51 @@ export function notificationChange(command: string, input: string) {
 
 export function describeFinanceMutation(proposal: FinanceMutation) {
   if (proposal.operation === "planning_memory") {
-    if (proposal.field === "all") return "Padam semua memori perancangan, semua tabung dan sejarah sembang sementara? Rekod transaksi, bil dan bajet kekal.";
+    if (proposal.field === "language") return proposal.next.language === "en"
+      ? "Switch this Telegram chat to English? Use /bahasa ms to switch back. Unlinking or clearing all planning memory resets the language."
+      : "Tukar bahasa chat Telegram ini kepada Bahasa Melayu? Taip /language en untuk English. Pilihan bahasa ditetapkan semula apabila sambungan diputuskan atau semua memori perancangan dipadam.";
+    if (proposal.field === "all") return botText("Padam semua memori perancangan, semua tabung dan sejarah sembang sementara? Rekod transaksi, bil dan bajet kekal.");
     if (proposal.field === "extendedChat") return proposal.next.extendedChat
-      ? "Benarkan sehingga 8 pasang soalan dan jawapan umum (24 jam) disimpan secara tersulit dan dihantar kepada DeepSeek apabila Sembang bebas aktif? /konteks 4 untuk kembali."
-      : "Kembali kepada 4 pasang soalan dan jawapan umum dan kosongkan sejarah sembang sementara?";
+      ? botText("Benarkan sehingga 8 pasang soalan dan jawapan umum (24 jam) disimpan secara tersulit dan dihantar kepada DeepSeek apabila Sembang bebas aktif? /konteks 4 untuk kembali.")
+      : botText("Kembali kepada 4 pasang soalan dan jawapan umum dan kosongkan sejarah sembang sementara?");
     if (proposal.field === "funds") {
       const fund = proposal.fundChange;
-      const title = fund?.remove ? `Padam tabung “${fund.name}” bersama jumlah terkumpul dan kadar bulanannya?`
-        : `Kemas kini tabung ${fund?.name ?? "simpanan"}`;
-      return [title, "Memori selepas pengesahan", describeMemory(proposal.next), "Hanya catatan perancangan. Tiada wang dipindahkan.", memoryNotice].join("\n");
+      const title = fund?.remove ? botText("Padam tabung “{0}” bersama jumlah terkumpul dan kadar bulanannya?", fund.name)
+        : botText("Kemas kini tabung {0}", fund?.name ?? botText("simpanan"));
+      return [title, botText("Memori selepas pengesahan"), describeMemory(proposal.next), botText("Hanya catatan perancangan. Tiada wang dipindahkan."), memoryNotice()].join("\n");
     }
-    const labels = { payday: "hari gaji", goal: "sasaran", saved: "jumlah terkumpul", monthly: "simpanan bulanan", priority: "keutamaan", style: "gaya bahasa" };
+    const labels = { payday: botText("hari gaji"), goal: botText("sasaran"), saved: botText("jumlah terkumpul"), monthly: botText("simpanan bulanan"), priority: botText("keutamaan"), style: botText("gaya bahasa") };
     const remove = !(proposal.field in proposal.next);
-    const notice = proposal.field === "style" && !remove ? "\nDalam Sembang bebas, hanya pilihan gaya ini turut dihantar kepada DeepSeek." : "";
-    return `${remove ? "Padam" : "Tetapkan"} ${labels[proposal.field]}\nMemori selepas pengesahan\n${describeMemory(proposal.next)}\n${memoryNotice}${notice}`;
+    const notice = proposal.field === "style" && !remove ? botText("\nDalam Sembang bebas, hanya pilihan gaya ini turut dihantar kepada DeepSeek.") : "";
+    return botText("{0} {1}\nMemori selepas pengesahan\n{2}\n{3}{4}", remove ? botText("Padam") : botText("Tetapkan"), labels[proposal.field], describeMemory(proposal.next), memoryNotice(), notice);
   }
   if (proposal.operation === "manage_category" || proposal.operation === "create_category") {
-    const label = `kategori ${proposal.category.transactionType === "INCOME" ? "pendapatan" : "belanja"} “${proposal.category.name}”`;
-    if (proposal.operation === "create_category") return `Tambah ${label}`;
-    return proposal.change.mode === "rename" ? `Tukar nama ${label} → “${proposal.change.name}”\nNama baharu akan dipaparkan pada semua rekod berkaitan.`
-      : `Padam ${label}\nHanya kategori yang tidak digunakan boleh dipadam.`;
+    const label = botText("kategori {0} “{1}”", proposal.category.transactionType === "INCOME" ? botText("pendapatan") : botText("belanja"), proposal.category.name);
+    if (proposal.operation === "create_category") return botText("Tambah {0}", label);
+    return proposal.change.mode === "rename" ? botText("Tukar nama {0} → “{1}”\nNama baharu akan dipaparkan pada semua rekod berkaitan.", label, proposal.change.name)
+      : botText("Padam {0}\nHanya kategori yang tidak digunakan boleh dipadam.", label);
   }
   if (proposal.operation === "manage_bill") {
     const { change, amount, name, nextDueOn } = proposal;
-    const label = `bil ${name} · ${nextDueOn} · ${formatMyr(amount)}`;
-    const action = change.mode === "amount" ? `Ubah amaun ${label} → ${formatMyr(change.amount)}`
-      : `${change.mode === "pause" ? "Jeda" : change.mode === "resume" ? "Aktifkan" : "Padam jadual"} ${label}`;
-    return `${action}\nTransaksi lama kekal. Perubahan jadual menutup pilihan undo bagi bayaran lama.`;
+    const label = botText("bil {0} · {1} · {2}", name, nextDueOn, formatMyr(amount));
+    const action = change.mode === "amount" ? botText("Ubah amaun {0} → {1}", label, formatMyr(change.amount))
+      : `${change.mode === "pause" ? botText("Jeda") : change.mode === "resume" ? botText("Aktifkan") : botText("Padam jadual")} ${label}`;
+    return botText("{0}\nTransaksi lama kekal. Perubahan jadual menutup pilihan undo bagi bayaran lama.", action);
   }
-  if (proposal.operation === "delete_budget") return `Padam bajet ${proposal.categoryName} · ${proposal.period} · ${formatMyr(proposal.amount)}\nTransaksi kekal.`;
+  if (proposal.operation === "delete_budget") return botText("Padam bajet {0} · {1} · {2}\nTransaksi kekal.", botCategory(proposal.categoryName, proposal.categoryId), proposal.period, formatMyr(proposal.amount));
   if (proposal.operation === "set_budget") {
-    const before = proposal.previous ? formatMyr(proposal.previous.amount) : "belum ditetapkan";
-    return `Bajet ${proposal.categoryName} · ${proposal.period}\nHad lama: ${before}\nHad baharu: ${formatMyr(proposal.amount)}`;
+    const before = proposal.previous ? formatMyr(proposal.previous.amount) : botText("belum ditetapkan");
+    return botText("Bajet {0} · {1}\nHad lama: {2}\nHad baharu: {3}", botCategory(proposal.categoryName, proposal.categoryId), proposal.period, before, formatMyr(proposal.amount));
   }
   if (proposal.operation === "set_notifications") {
-    return `Tetapan lama\n${describeNotifications(proposal.previous)}\n\nTetapan baharu\n${describeNotifications(proposal.next)}`;
+    return botText("Tetapan lama\n{0}\n\nTetapan baharu\n{1}", describeNotifications(proposal.previous), describeNotifications(proposal.next));
   }
   const { record, change, restore } = proposal;
-  const details = `${record.description} · ${record.categoryName} · ${record.occurredOn} · ${record.type === "EXPENSE" ? "belanja" : "pendapatan"}`;
-  if (change.mode === "undo") return `Padam transaksi\n${details} · ${formatMyr(record.amount)}${restore ? `\nBil ${restore.name} akan dibuka semula untuk tarikh ${restore.dueOn}.` : ""}`;
-  if (change.mode === "edit") return `Ubah amaun transaksi\n${details}\n${formatMyr(record.amount)} → ${formatMyr(change.amount)}`;
-  const field = change.mode === "date" ? `Tarikh: ${record.occurredOn} → ${change.occurredOn}`
-    : change.mode === "category" ? `Kategori: ${record.categoryName} → ${change.categoryName}`
-    : `Keterangan: ${record.description} → ${change.description}`;
-  return `Ubah transaksi\n${details} · ${formatMyr(record.amount)}\n${field}`;
+  const details = `${record.description} · ${botCategory(record.categoryName, record.categoryId)} · ${record.occurredOn} · ${record.type === "EXPENSE" ? botText("belanja") : botText("pendapatan")}`;
+  if (change.mode === "undo") return botText("Padam transaksi\n{0} · {1}{2}", details, formatMyr(record.amount), restore ? botText("\nBil {0} akan dibuka semula untuk tarikh {1}.", restore.name, restore.dueOn) : "");
+  if (change.mode === "edit") return botText("Ubah amaun transaksi\n{0}\n{1} → {2}", details, formatMyr(record.amount), formatMyr(change.amount));
+  const field = change.mode === "date" ? botText("Tarikh: {0} → {1}", record.occurredOn, change.occurredOn)
+    : change.mode === "category" ? botText("Kategori: {0} → {1}", botCategory(record.categoryName, record.categoryId), botCategory(change.categoryName, change.categoryId))
+    : botText("Keterangan: {0} → {1}", record.description, change.description);
+  return botText("Ubah transaksi\n{0} · {1}\n{2}", details, formatMyr(record.amount), field);
 }

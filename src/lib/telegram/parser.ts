@@ -1,3 +1,4 @@
+import { botText, botCategory } from "@/lib/i18n/bot";
 import { parseDate, resolveRelativeDate, todayInMalaysia } from "@/lib/finance/dates";
 import { clarificationSchema, proposalSchema, type Clarification, type PartialTransaction, type Proposal } from "./schemas";
 import { financeDiscussion, findChatAmounts, incomeWords, leadingTransactionDate, parseChatAmount, plannedWrite, splitPurchases, transactionDatePattern, unsupportedWrite } from "./text";
@@ -7,25 +8,25 @@ export type ParseResult = { kind: "PROPOSAL"; payload: Proposal } | { kind: "CLA
 const unsupported = (): ParseResult => ({
   kind: "UNSUPPORTED",
   message: [
-    "Saya kurang pasti apa yang anda ingin catat atau semak. Cuba salah satu contoh ini.",
+    botText("Saya kurang pasti apa yang anda ingin catat atau semak. Cuba salah satu contoh ini."),
     "",
-    "• Catat belanja — “Semalam saya isi minyak RM60.”",
-    "• Semak perbelanjaan — “Berapa jumlah perbelanjaan saya bulan ini?”",
-    "• Semak bil — “Apakah bil seterusnya?”",
+    botText("• Catat belanja — “Semalam saya isi minyak RM60.”"),
+    botText("• Semak perbelanjaan — “Berapa jumlah perbelanjaan saya bulan ini?”"),
+    botText("• Semak bil — “Apakah bil seterusnya?”"),
     "",
-    "Taip /help untuk lihat semua arahan.",
+    botText("Taip /help untuk lihat semua arahan."),
   ].join("\n"),
 });
 
 const categoryKeywords: Record<string, RegExp> = {
   "Makanan & Minuman": /\b(makan|makanan|minum|minuman|kopi|nasi|sarapan|lunch|dinner|breakfast|coffee|food|kfc|burger|pizza|roti|teh|supper)\b/i,
-  "Pengangkutan": /\b(minyak|petrol|diesel|tol|parking|grab|bas|train|transport|fuel)\b/i,
-  "Bil & Utiliti": /\b(bil|elektrik|internet|telefon|utiliti|electricity)\b/i,
-  "Keperluan Rumah": /\b(barang dapur|dapur|rumah|groceries)\b/i,
-  "Kesihatan": /\b(ubat|klinik|hospital|doktor|medicine)\b/i,
-  "Hiburan": /\b(wayang|pawagam|hiburan|cinema|movie|karaoke|konsert|concert|netflix)\b/i,
+  "Pengangkutan": /\b(minyak|petrol|diesel|tol|parking|grab|bas|train|transport|fuel|toll|bus|taxi)\b/i,
+  "Bil & Utiliti": /\b(bil|elektrik|internet|telefon|utiliti|electricity|utilities|phone bill)\b/i,
+  "Keperluan Rumah": /\b(barang dapur|dapur|rumah|groceries|household)\b/i,
+  "Kesihatan": /\b(ubat|klinik|hospital|doktor|medicine|clinic|doctor|health)\b/i,
+  "Hiburan": /\b(wayang|pawagam|hiburan|cinema|movie|karaoke|konsert|concert|netflix|entertainment)\b/i,
   "Gaji": /\b(gaji|salary)\b/i,
-  "Pendapatan Sampingan": /\b(freelance|sampingan|bonus|komisen|commission|upah)\b/i,
+  "Pendapatan Sampingan": /\b(freelance|sampingan|bonus|komisen|commission|upah|side income)\b/i,
   "Lain-lain": /\b(duit poket|wang saku|pocket money|elaun|allowance|(?:dapat|terima|received)\s+(?:duit|wang|money))\b/i,
 };
 
@@ -108,7 +109,7 @@ export function continueClarification(payload: unknown, reply: string, categorie
   } else if (state.field === "date") {
     try { item.occurredOn = resolveTransactionDate(reply.trim()); } catch { return null; }
   } else {
-    const matches = categories.filter((category) => category.transactionType === item.type && category.name.toLocaleLowerCase("ms-MY") === reply.trim().toLocaleLowerCase("ms-MY"));
+    const matches = categories.filter((category) => category.transactionType === item.type && [category.name, botCategory(category.name, category.id)].some((name) => name.toLowerCase() === reply.trim().toLowerCase()));
     if (matches.length !== 1) return null;
     item.categoryId = matches[0].id;
   }
@@ -117,8 +118,8 @@ export function continueClarification(payload: unknown, reply: string, categorie
 
 export function clarificationQuestion(payload: Clarification, categories: TelegramCategory[]) {
   const item = payload.transactions[payload.index];
-  if (payload.field === "amount") return `Berapa amaun untuk “${item.description}”? Balas contohnya RM12.50. /cancel untuk batal.`;
-  if (payload.field === "date") return `Tarikh untuk “${item.description}”? Balas YYYY-MM-DD, hari ini, semalam, kelmarin atau minggu lepas. /cancel untuk batal.`;
-  const names = categories.filter((category) => category.transactionType === item.type).map((category) => category.name);
-  return `Kategori untuk “${item.description}”? Balas nama tepat: ${names.slice(0, 20).join(", ") || "tiada kategori tersedia; tambah di web dahulu"}${names.length > 20 ? ", atau kategori lain daripada senarai web anda" : ""}. /cancel untuk batal.`;
+  if (payload.field === "amount") return botText("Berapa amaun untuk “{0}”? Balas contohnya RM12.50. /cancel untuk batal.", item.description);
+  if (payload.field === "date") return botText("Tarikh untuk “{0}”? Balas YYYY-MM-DD, hari ini, semalam, kelmarin atau minggu lepas. /cancel untuk batal.", item.description);
+  const names = categories.filter((category) => category.transactionType === item.type).map((category) => botCategory(category.name, category.id));
+  return botText("Kategori untuk “{0}”? Balas nama tepat: {1}{2}. /cancel untuk batal.", item.description, names.slice(0, 20).join(", ") || botText("tiada kategori tersedia; tambah di web dahulu"), names.length > 20 ? botText(", atau kategori lain daripada senarai web anda") : "");
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/components/language";
 import { Icon } from "./icon";
 
 function toggleTheme() {
@@ -14,8 +15,9 @@ function toggleTheme() {
 }
 
 export function ThemeToggle() {
+  const t = useTranslations();
   return <button type="button" className="theme-toggle" onClick={toggleTheme}>
-    <span className="to-dark" title="Mod gelap"><Icon name="moon" size={20} /><span>Mod gelap</span></span>
-    <span className="to-light" title="Mod terang"><Icon name="sun" size={20} /><span>Mod terang</span></span>
+    <span className="to-dark" title={t("Mod gelap")}><Icon name="moon" size={20} /><span>{t("Mod gelap")}</span></span>
+    <span className="to-light" title={t("Mod terang")}><Icon name="sun" size={20} /><span>{t("Mod terang")}</span></span>
   </button>;
 }

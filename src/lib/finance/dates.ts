@@ -48,6 +48,6 @@ export function resolveRelativeDate(expression: "today" | "semalam" | "kelmarin"
   return date.toISOString().slice(0, 10);
 }
 
-export function displayDate(date: string): string {
-  return new Intl.DateTimeFormat("ms-MY", { dateStyle: "medium", timeZone: "UTC" }).format(parseDate(date));
+export function displayDate(date: string, locale = "ms-MY"): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(parseDate(date));
 }

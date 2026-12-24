@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/components/language";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { useState } from "react";
@@ -14,6 +15,7 @@ export function TypeCategoryFields({ categories, initialType, initialCategory = 
   filter?: boolean;
   segmented?: boolean;
 }) {
+  const t = useTranslations();
   const [type, setType] = useState(initialType);
   const [categoryId, setCategoryId] = useState(initialCategory);
   const choices = categories.filter((category) => !type || category.transactionType === type);
@@ -28,23 +30,23 @@ export function TypeCategoryFields({ categories, initialType, initialCategory = 
   }
 
   return <>
-    {segmented ? <div className="quick-direction" role="radiogroup" aria-label="Jenis">
+    {segmented ? <div className="quick-direction" role="radiogroup" aria-label={t("Jenis")}>
       {(["EXPENSE", "INCOME"] as const).map((direction) => <label key={direction}>
         <input className="sr-only" name="type" type="radio" checked={type === direction}
           value={direction} onChange={() => changeType(direction)} />
         <Icon name={direction === "INCOME" ? "income" : "expense"} />
-        {direction === "INCOME" ? "Pendapatan" : "Perbelanjaan"}
+        {direction === "INCOME" ? t("Pendapatan") : t("Perbelanjaan")}
       </label>)}
-    </div> : <label>Jenis<select name="type" value={type} onChange={(event) => changeType(event.target.value)}>
-      {filter && <option value="">Semua jenis</option>}
-      <option value="EXPENSE">Perbelanjaan</option><option value="INCOME">Pendapatan</option>
+    </div> : <label>{t("Jenis")}<select name="type" value={type} onChange={(event) => changeType(event.target.value)}>
+      {filter && <option value="">{t("Semua jenis")}</option>}
+      <option value="EXPENSE">{t("Perbelanjaan")}</option><option value="INCOME">{t("Pendapatan")}</option>
     </select></label>}
-    <label>Kategori<select name="categoryId" value={selectedId} required={!filter} onChange={(event) => setCategoryId(event.target.value)}>
-      <option value="" disabled={!filter}>{filter ? "Semua kategori" : "Pilih kategori"}</option>
+    <label>{t("Kategori")}<select name="categoryId" value={selectedId} required={!filter} onChange={(event) => setCategoryId(event.target.value)}>
+      <option value="" disabled={!filter}>{filter ? t("Semua kategori") : t("Pilih kategori")}</option>
       {choices.map((category) => <option key={category.id} value={category.id}>
-        {type ? category.name : `${category.name} (${category.transactionType === "INCOME" ? "Pendapatan" : "Perbelanjaan"})`}
+        {type ? t.category(category.name, category.id) : `${t.category(category.name, category.id)} (${category.transactionType === "INCOME" ? t("Pendapatan") : t("Perbelanjaan")})`}
       </option>)}
     </select></label>
-    {!filter && choices.length === 0 && <p className="category-help">Belum ada kategori untuk jenis ini. <Link className="text-link" href="/categories">Tambah kategori</Link></p>}
+    {!filter && choices.length === 0 && <p className="category-help">{t("Belum ada kategori untuk jenis ini.")} <Link className="text-link" href="/categories">{t("Tambah kategori")}</Link></p>}
   </>;
 }

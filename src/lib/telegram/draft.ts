@@ -1,17 +1,18 @@
+import { botText } from "@/lib/i18n/bot";
 import { pendingProposalSchema, type Proposal } from "./schemas";
 import { matchCategory } from "@/lib/ai/interpret";
 import { resolveTransactionDate, type TelegramCategory } from "./parser";
 import { parseChatAmount, sensitiveInput } from "./text";
 
-export const editHelp = "Balas ‘Eh silap, RM25 sebenarnya’, ‘Edit tarikh semalam’, ‘Edit kategori Pengangkutan’ atau ‘Edit nama Tambang’. Untuk senarai, sebut nombor seperti ‘Edit 2 RM25’ atau ‘Buang item 2’.";
-const amountHelp = "Balas ‘Edit RM25’ untuk menukar amaun cadangan.";
+export const editHelp = () => botText("Balas ‘Eh silap, RM25 sebenarnya’, ‘Edit tarikh semalam’, ‘Edit kategori Pengangkutan’ atau ‘Edit nama Tambang’. Untuk senarai, sebut nombor seperti ‘Edit 2 RM25’ atau ‘Buang item 2’.");
+const amountHelp = () => botText("Balas ‘Edit RM25’ untuk menukar amaun cadangan.");
 type Payload = ReturnType<typeof pendingProposalSchema.parse>;
 
 export function editHint(payload: Payload) {
-  if ("transactions" in payload) return editHelp;
+  if ("transactions" in payload) return editHelp();
   if (payload.operation === "set_budget" || payload.operation === "create_bill" || payload.operation === "pay_bill"
     || (payload.operation === "change_transaction" && payload.change.mode === "edit")
-    || (payload.operation === "manage_bill" && payload.change.mode === "amount")) return amountHelp;
+    || (payload.operation === "manage_bill" && payload.change.mode === "amount")) return amountHelp();
   return null;
 }
 
@@ -47,19 +48,19 @@ export function reviseDraft(text: string, payload: unknown, categories: Telegram
   const savedTarget = /^(?:(?:amaun|amount|kategori|category|date|tarikh|nama|description|keterangan)\s+(?:of\s+)?)?(?:transaksi|transaction|catatan|bill|bil|budget|bajet)\b/i;
   if (!remove && !correction && !amountOnly && (!edit || savedTarget.test(edit[1] ?? "") || /\b(?:kepada|jadi|to)\b/i.test(edit[1] ?? ""))) return null;
   const parsed = pendingProposalSchema.safeParse(payload);
-  if (!parsed.success) return amountOnly && !payload ? null : { error: "Tiada draf aktif. Untuk ubah rekod disimpan, taip /report kemudian ‘Tukar transaksi 1 kepada RM25’." };
+  if (!parsed.success) return amountOnly && !payload ? null : { error: botText("Tiada draf aktif. Untuk ubah rekod disimpan, taip /report kemudian ‘Tukar transaksi 1 kepada RM25’.") };
   const draft = parsed.data;
   const hint = editHint(draft);
-  if (!hint) return { error: "Cadangan ini tidak boleh disunting di sini. Gunakan /cancel dan hantar semula." };
+  if (!hint) return { error: botText("Cadangan ini tidak boleh disunting di sini. Gunakan /cancel dan hantar semula.") };
   const input = (correction?.[1] ?? edit?.[1] ?? body).replace(/\s+(?:sebenarnya|actually)$/i, "").trim();
   if ("transactions" in draft) {
     const target = /^(?:(?:item|yang|no\.?)\s+)?(\d{1,2})\s+(?:(?:ke|kepada|jadi|to)\s+)?(.+)$/i.exec(input);
     const number = remove?.[1] ?? target?.[1];
-    if (!number && draft.transactions.length !== 1) return { error: "Item mana yang nak diubah? Contoh ‘Edit 2 RM25’." };
+    if (!number && draft.transactions.length !== 1) return { error: botText("Item mana yang nak diubah? Contoh ‘Edit 2 RM25’.") };
     const index = number ? Number(number) - 1 : 0;
-    if (!draft.transactions[index]) return { error: "Nombor item tiada dalam draf. " + hint };
+    if (!draft.transactions[index]) return { error: botText("Nombor item tiada dalam draf. ") + hint };
     if (remove) {
-      if (draft.transactions.length === 1) return { error: "Hanya satu item tinggal. Taip /cancel untuk batal." };
+      if (draft.transactions.length === 1) return { error: botText("Hanya satu item tinggal. Taip /cancel untuk batal.") };
       draft.transactions.splice(index, 1);
     } else if (!reviseItem(draft.transactions, index, target?.[2] ?? input, categories, now)) return { error: hint };
     delete draft.duplicates;

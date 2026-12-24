@@ -1,4 +1,5 @@
 import "server-only";
+import { botText } from "@/lib/i18n/bot";
 import { getDatabase } from "@/lib/db";
 import { parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { billsDueBetween } from "@/lib/finance/bill-schedule";
@@ -26,22 +27,22 @@ export function payWindow(date: string, payday: number) {
 
 export function savingsProjection(memory: PlanningMemory, today: string, target?: string) {
   const goal = target ?? memory.goal?.target;
-  if (!goal) return "Berapa sasaran anda? Cuba ‘Aku nak kumpul RM5000 untuk kahwin’.";
+  if (!goal) return botText("Berapa sasaran anda? Cuba ‘Aku nak kumpul RM5000 untuk kahwin’.");
   const amount = new Decimal(goal);
   const saved = new Decimal(memory.saved ?? "0");
   const left = amount.minus(saved);
-  const label = !target && memory.goal ? memory.goal.name : "simpanan";
-  const lines = [`Sasaran ${label} · ${money(amount)}`, `Terkumpul ${money(saved)}${memory.saved ? " mengikut memori" : " (andaian kerana belum ditetapkan)"}.`];
-  if (left.lte(0)) return [...lines, "Sasaran sudah dicapai berdasarkan jumlah ini."].join("\n");
-  lines.push(`Masih perlu ${money(left)}.`);
-  if (!memory.monthly) return [...lines, "Berapa nak disimpan sebulan? Tetapkan dengan ‘Simpan RM300 sebulan’ kemudian tanya semula."].join("\n");
+  const label = !target && memory.goal ? memory.goal.name : botText("simpanan");
+  const lines = [botText("Sasaran {0} · {1}", label, money(amount)), botText("Terkumpul {0}{1}.", money(saved), memory.saved ? botText(" mengikut memori") : botText(" (andaian kerana belum ditetapkan)"))];
+  if (left.lte(0)) return [...lines, botText("Sasaran sudah dicapai berdasarkan jumlah ini.")].join("\n");
+  lines.push(botText("Masih perlu {0}.", money(left)));
+  if (!memory.monthly) return [...lines, botText("Berapa nak disimpan sebulan? Tetapkan dengan ‘Simpan RM300 sebulan’ kemudian tanya semula.")].join("\n");
   const monthly = new Decimal(memory.monthly);
   const count = left.div(monthly).ceil();
   const day = parseDate(today);
   const monthsLeft = (2100 - day.getUTCFullYear()) * 12 + 11 - day.getUTCMonth();
-  const when = count.lte(monthsLeft) ? ` · sekitar ${shiftMonth(today.slice(0, 7), count.toNumber())}` : "";
-  lines.push(`Pada kadar ${money(monthly)} sebulan, perlu ${count.toFixed(0)} bulan${when}.`,
-    "Andaian simpanan bermula bulan depan dan kekal setiap bulan, tanpa pulangan atau pengeluaran.");
+  const when = count.lte(monthsLeft) ? botText(" · sekitar {0}", shiftMonth(today.slice(0, 7), count.toNumber())) : "";
+  lines.push(botText("Pada kadar {0} sebulan, perlu {1} bulan{2}.", money(monthly), count.toFixed(0), when),
+    botText("Andaian simpanan bermula bulan depan dan kekal setiap bulan, tanpa pulangan atau pengeluaran."));
   return lines.join("\n");
 }
 
@@ -59,10 +60,10 @@ export async function getPlanningMemory(userId: string, sender: string, connecti
 export async function planAnswer(userId: string, sender: string, connectionId: string, request: PlanRequest, now: Date) {
   if (request.kind === "help") return request.message;
   const { memory, version } = await getPlanningMemory(userId, sender, connectionId);
-  if (request.kind === "view") return [describeMemory(memory), "", memoryGuide, "Bil dan ansuran diambil daripada /bills. /cancel tidak memadam memori perancangan."].join("\n");
-  if (request.kind === "funds") return ["Tabung simpanan", ...funds(memory).map(progress),
-    "Contoh ‘Aku nak kumpul RM2300 untuk PS5’, ‘Simpan RM230 sebulan untuk PS5’, ‘Tambah RM50 ke tabung PS5’ atau ‘Padam tabung PS5’.",
-    "Anggaran ikut catatan anda. Tiada wang dipindahkan."].join("\n\n");
+  if (request.kind === "view") return [describeMemory(memory), "", memoryGuide(), botText("Bil dan ansuran diambil daripada /bills. /cancel tidak memadam memori perancangan.")].join("\n");
+  if (request.kind === "funds") return [botText("Tabung simpanan"), ...funds(memory).map(progress),
+    botText("Contoh ‘Aku nak kumpul RM2300 untuk PS5’, ‘Simpan RM230 sebulan untuk PS5’, ‘Tambah RM50 ke tabung PS5’ atau ‘Padam tabung PS5’."),
+    botText("Anggaran ikut catatan anda. Tiada wang dipindahkan.")].join("\n\n");
   if (request.kind === "change" && request.field === "goal" && request.change?.goal) {
     const { name, target } = request.change.goal;
     request = { kind: "fund", action: "target", name, amount: target };
@@ -75,14 +76,14 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
   }
   if (request.kind === "change") {
     if (memory.funds?.length && ["saved", "monthly", "goal"].includes(request.field))
-      return "Tabung mana? Contoh ‘Dah simpan RM100 untuk kahwin’, ‘Simpan RM30 sebulan untuk PS5’ atau ‘Padam tabung PS5’. Semak /tabung.";
+      return botText("Tabung mana? Contoh ‘Dah simpan RM100 untuk kahwin’, ‘Simpan RM30 sebulan untuk PS5’ atau ‘Padam tabung PS5’. Semak /tabung.");
     const next = request.field === "all" ? {} : { ...memory, ...request.change };
     if (!request.change && request.field !== "all") delete next[request.field];
-    if (request.field !== "extendedChat" && JSON.stringify(memory) === JSON.stringify(next)) return "Tiada perubahan pada memori. Taip /memori untuk semak.";
+    if (request.field !== "extendedChat" && JSON.stringify(memory) === JSON.stringify(next)) return botText("Tiada perubahan pada memori. Taip /memori untuk semak.");
     return { operation: "planning_memory" as const, version, next, field: request.field };
   }
   const date = todayInMalaysia(now);
-  if (request.kind === "goal" && memory.funds?.length) return "Sebut nama tabung, contoh ‘Bila boleh capai sasaran PS5?’ atau lihat /tabung.";
+  if (request.kind === "goal" && memory.funds?.length) return botText("Sebut nama tabung, contoh ‘Bila boleh capai sasaran PS5?’ atau lihat /tabung.");
   if (request.kind === "goal") return savingsProjection(memory, date, request.target);
   const today = parseDate(date);
   return getDatabase().$transaction(async (tx) => {
@@ -93,13 +94,13 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
       const rows = await tx.recurringBill.findMany({
         where: { ...schedules, name: { equals: request.name, mode: "insensitive" } }, take: 2,
       });
-      if (rows.length !== 1) return "Saya perlukan satu bil aktif yang sepadan. Semak nama penuh di /bills.";
+      if (rows.length !== 1) return botText("Saya perlukan satu bil aktif yang sepadan. Semak nama penuh di /bills.");
       const bill = rows[0];
       const end = paymentDay(today, today.getUTCDate(), 12);
       const count = billsDueBetween(bill, today, end).length;
-      return [`Jika hentikan ${bill.name} hari ini, potensi penjimatan 12 bulan ialah ${money(bill.amount.times(count))}.`,
-        `${count} bayaran × ${money(bill.amount)} mengikut jadual mulai ${date}. Tunggakan dan caj pembatalan tidak termasuk.`,
-        "Ini simulasi sahaja. Langganan dan jadual bil masih aktif."].join("\n");
+      return [botText("Jika hentikan {0} hari ini, potensi penjimatan 12 bulan ialah {1}.", bill.name, money(bill.amount.times(count))),
+        botText("{0} bayaran × {1} mengikut jadual mulai {2}. Tunggakan dan caj pembatalan tidak termasuk.", count, money(bill.amount), date),
+        botText("Ini simulasi sahaja. Langganan dan jadual bil masih aktif.")].join("\n");
     }
     const { start, end, days } = payWindow(date, memory.payday ?? 1);
     const totals = await tx.transaction.groupBy({
@@ -113,27 +114,27 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
     const after = net.minus(due).minus(purchase ?? "0");
     const cap = Decimal.max(after, 0).div(days).toDecimalPlaces(2, Decimal.ROUND_FLOOR);
     const lines = [
-      memory.payday ? `Sebelum gaji ${iso(end)} · ${days} hari termasuk hari ini` : `Hingga akhir bulan · ${days} hari termasuk hari ini. Untuk kira sampai gaji, taip ‘Gaji aku masuk setiap 25 hari bulan’.`,
-      `Bersih direkod ${iso(start)} hingga ${date} · ${money(net)}`,
-      `Bil belum dibayar termasuk tunggakan · ${money(due)}`,
+      memory.payday ? botText("Sebelum gaji {0} · {1} hari termasuk hari ini", iso(end), days) : botText("Hingga akhir bulan · {0} hari termasuk hari ini. Untuk kira sampai gaji, taip ‘Gaji aku masuk setiap 25 hari bulan’.", days),
+      botText("Bersih direkod {0} hingga {1} · {2}", iso(start), date, money(net)),
+      botText("Bil belum dibayar termasuk tunggakan · {0}", money(due)),
     ];
     if (purchase) {
-      lines.push(`Simulasi belian · ${formatMyr(purchase)}`);
+      lines.push(botText("Simulasi belian · {0}", formatMyr(purchase)));
       const before = Decimal.max(net.minus(due), 0).div(days).toDecimalPlaces(2, Decimal.ROUND_FLOOR);
-      lines.push(`Had harian sebelum dan selepas belian · ${money(before)} → ${money(cap)}`);
+      lines.push(botText("Had harian sebelum dan selepas belian · {0} → {1}", money(before), money(cap)));
     }
-    if (after.lt(0)) lines.push(`Tidak cukup mengikut rekod ini. Kekurangan ${money(after.abs())} sebelum belanja harian.`);
-    else lines.push(`Tinggal ${money(after)} · sehingga ${money(cap)} sehari.`);
+    if (after.lt(0)) lines.push(botText("Tidak cukup mengikut rekod ini. Kekurangan {0} sebelum belanja harian.", money(after.abs())));
+    else lines.push(botText("Tinggal {0} · sehingga {1} sehari.", money(after), money(cap)));
     const reserve = reservedSavings(memory);
     if (reserve.total.gt(0)) {
       const remaining = after.minus(reserve.total);
       const reserved = Decimal.max(remaining, 0).div(days).toDecimalPlaces(2, Decimal.ROUND_FLOOR);
-      lines.push(`Jika masih perlu asingkan ${money(reserve.total)} untuk ${reserve.names}, had jadi ${money(reserved)} sehari.`);
-      if (remaining.lt(0)) lines.push(`Kurang ${money(remaining.abs())} untuk kekalkan rancangan ini.`);
+      lines.push(botText("Jika masih perlu asingkan {0} untuk {1}, had jadi {2} sehari.", money(reserve.total), reserve.names, money(reserved)));
+      if (remaining.lt(0)) lines.push(botText("Kurang {0} untuk kekalkan rancangan ini.", money(remaining.abs())));
     }
-    if (!sum("INCOME").gt(0)) lines.push("Tiada pendapatan direkod dalam tempoh ini. Semak rekod gaji dahulu.");
-    lines.push("Anggaran berdasarkan rekod DuitFlow sahaja. Baki awal, pendapatan akan datang dan belanja yang belum direkod tidak termasuk.");
-    const headline = memory.style === "santai" ? "Jom kira ruang belanja." : "Unjuran perbelanjaan";
+    if (!sum("INCOME").gt(0)) lines.push(botText("Tiada pendapatan direkod dalam tempoh ini. Semak rekod gaji dahulu."));
+    lines.push(botText("Anggaran berdasarkan rekod DuitFlow sahaja. Baki awal, pendapatan akan datang dan belanja yang belum direkod tidak termasuk."));
+    const headline = memory.style === "santai" ? botText("Jom kira ruang belanja.") : botText("Unjuran perbelanjaan");
     return [headline, ...lines].join("\n");
   }, { isolationLevel: "RepeatableRead" });
 }

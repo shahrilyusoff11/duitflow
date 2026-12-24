@@ -1,5 +1,6 @@
 "use server";
 
+import { getTranslations } from "@/lib/i18n/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -9,11 +10,12 @@ import { ledgerHref, readLedgerFilters } from "@/lib/finance/ledger-links";
 import { copyBudgets, createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, recordBillPayment, updateBill, updateBudget, updateCategory, updateTransaction } from "@/lib/finance/dal";
 
 export type MutationState = { message: string; ok: boolean };
-const budgetChanged = "Bajet sudah berubah. Muat semula halaman dan semak pilihan anda.";
 
 export async function mutateFinance(_previous: MutationState, form: FormData): Promise<MutationState> {
+  const t = await getTranslations();
+  const budgetChanged = t("Bajet sudah berubah. Muat semula halaman dan semak pilihan anda.");
   let redirectTo: string | undefined;
-  let message = "Perubahan disimpan.";
+  let message = t("Perubahan disimpan.");
   try {
     const user = await requireUser();
     const operation = z.enum(["createCategory", "updateCategory", "deleteCategory", "createTransaction", "updateTransaction", "deleteTransaction", "createBudget", "copyBudgets", "updateBudget", "deleteBudget", "createBill", "updateBill", "deleteBill", "recordBillPayment"]).parse(form.get("operation"));
@@ -44,7 +46,7 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
       }
       case "copyBudgets": {
         const count = await copyBudgets(user.id, { period: form.get("period"), selections: form.getAll("selection") });
-        message = `${count} bajet disalin. Had dan ambang amaran dikekalkan.`;
+        message = t("{0} bajet disalin. Had dan ambang amaran dikekalkan.", count);
         break;
       }
       case "deleteBudget": await deleteBudget(user.id, id, form.get("version")); break;
@@ -65,26 +67,26 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
     revalidatePath("/bills");
     revalidatePath("/bills/[id]/payment", "page");
   } catch (error) {
-    if (error instanceof AccessError) return { ok: false, message: "Sesi tidak sah. Sila log masuk semula." };
-    if (error instanceof z.ZodError) return { ok: false, message: "Input tidak sah. Semak amaun, tarikh, kategori dan medan wajib." };
+    if (error instanceof AccessError) return { ok: false, message: t("Sesi tidak sah. Sila log masuk semula.") };
+    if (error instanceof z.ZodError) return { ok: false, message: t("Input tidak sah. Semak amaun, tarikh, kategori dan medan wajib.") };
     if (error instanceof FinanceError) {
       const messages = {
-        CATEGORY_MISMATCH: "Kategori tidak sepadan dengan jenis transaksi atau tidak tersedia.",
-        DEMO_READ_ONLY: "Akaun demo hanya boleh dibaca.",
-        NOT_FOUND: "Rekod tidak ditemui atau tidak tersedia.",
-        BILL_CHANGED: "Bil ini sudah dikemas kini atau tidak tersedia. Muat semula sebelum mencuba lagi.",
+        CATEGORY_MISMATCH: t("Kategori tidak sepadan dengan jenis transaksi atau tidak tersedia."),
+        DEMO_READ_ONLY: t("Akaun demo hanya boleh dibaca."),
+        NOT_FOUND: t("Rekod tidak ditemui atau tidak tersedia."),
+        BILL_CHANGED: t("Bil ini sudah dikemas kini atau tidak tersedia. Muat semula sebelum mencuba lagi."),
         BUDGET_CHANGED: budgetChanged,
-        TRANSACTION_CHANGED: "Transaksi ini sudah berubah. Muat semula dan semak rekod terkini dahulu.",
+        TRANSACTION_CHANGED: t("Transaksi ini sudah berubah. Muat semula dan semak rekod terkini dahulu."),
       };
       return { ok: false, message: messages[error.code] };
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === "P2034" && form.get("operation") === "copyBudgets") return { ok: false, message: budgetChanged };
-      if (error.code === "P2002") return { ok: false, message: "Kategori atau bajet bagi bulan ini sudah wujud." };
-      if (["P2003", "P2014"].includes(error.code)) return { ok: false, message: "Kategori masih digunakan atau tidak sepadan. Semak transaksi, bajet dan bil yang berkaitan dahulu." };
+      if (error.code === "P2002") return { ok: false, message: t("Kategori atau bajet bagi bulan ini sudah wujud.") };
+      if (["P2003", "P2014"].includes(error.code)) return { ok: false, message: t("Kategori masih digunakan atau tidak sepadan. Semak transaksi, bajet dan bil yang berkaitan dahulu.") };
     }
     // Never return/log raw database exceptions or financial form contents.
-    return { ok: false, message: "Perubahan tidak dapat disimpan. Sila cuba lagi." };
+    return { ok: false, message: t("Perubahan tidak dapat disimpan. Sila cuba lagi.") };
   }
   if (redirectTo) redirect(redirectTo);
   return { ok: true, message };

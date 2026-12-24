@@ -6,7 +6,7 @@ import type { PrismaClient } from "../../src/generated/prisma/client";
 
 const context = vi.hoisted(() => ({ requestHeaders: new Headers(), auth: undefined as DuitFlowAuth | undefined, database: undefined as PrismaClient | undefined }));
 vi.mock("server-only", () => ({}));
-vi.mock("next/headers", () => ({ headers: async () => context.requestHeaders }));
+vi.mock("next/headers", () => ({ headers: async () => context.requestHeaders, cookies: async () => new Map() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
 vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));

@@ -1,3 +1,4 @@
+import { getTranslations } from "@/lib/i18n/server";
 import { CategoryMark } from "@/components/finance/category-mark";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,9 +11,13 @@ import type { SearchParams } from "@/lib/finance/page-params";
 import { MutationForm } from "@/components/finance/mutation-form";
 import { TransactionFields } from "@/components/finance/views";
 
-export const metadata = { title: "Butiran transaksi — DuitFlow" };
+export async function generateMetadata() {
+  const t = await getTranslations();
+  return { title: t("Butiran transaksi — DuitFlow") };
+}
 
 export default async function TransactionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
+  const t = await getTranslations();
   const user = await requirePageUser();
   const { id } = await params;
   let transaction;
@@ -24,8 +29,8 @@ export default async function TransactionPage({ params, searchParams }: { params
   const back = filters.success && query ? ledgerHref(filters.data) : null;
   return <>
     <header className="workspace-heading">
-      <h1 className="account-title">Butiran transaksi</h1>
-      <Link className="inline-link" href={back ?? "/transactions#rekod"}>← {back ? "Kembali ke rekod" : "Semua transaksi"}</Link>
+      <h1 className="account-title">{t("Butiran transaksi")}</h1>
+      <Link className="inline-link" href={back ?? "/transactions#rekod"}>← {back ? t("Kembali ke rekod") : t("Semua transaksi")}</Link>
     </header>
     <div className="detail-layout">
       <section className="account-card record-summary">
@@ -33,16 +38,16 @@ export default async function TransactionPage({ params, searchParams }: { params
         <h2>{transaction.description}</h2>
         <strong data-flow={transaction.type}>{transaction.type === "INCOME" ? "+" : "−"}{formatMyr(transaction.amount)}</strong>
         <dl>
-          <div><dt>Tarikh</dt><dd>{displayDate(transaction.occurredOn)}</dd></div>
-          <div><dt>Kategori</dt><dd>{transaction.categoryName}</dd></div>
-          <div><dt>Sumber</dt><dd>{transaction.source === "WEB" ? "Web" : "Telegram"}</dd></div>
-          <div><dt>Dicipta</dt><dd><time dateTime={transaction.createdAt}>{new Intl.DateTimeFormat("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" }).format(new Date(transaction.createdAt))}</time></dd></div>
+          <div><dt>{t("Tarikh")}</dt><dd>{displayDate(transaction.occurredOn, t.locale)}</dd></div>
+          <div><dt>{t("Kategori")}</dt><dd>{t.category(transaction.categoryName, transaction.categoryId)}</dd></div>
+          <div><dt>{t("Sumber")}</dt><dd>{transaction.source === "WEB" ? "Web" : "Telegram"}</dd></div>
+          <div><dt>{t("Dicipta")}</dt><dd><time dateTime={transaction.createdAt}>{new Intl.DateTimeFormat(t.locale, { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" }).format(new Date(transaction.createdAt))}</time></dd></div>
         </dl>
       </section>
       <section className="account-card">
-        <h2>Ubah transaksi</h2>
-        <MutationForm operation="updateTransaction" id={transaction.id} version={transaction.updatedAt} label="Simpan transaksi"><TransactionFields categories={categories} value={transaction} /></MutationForm>
-        <MutationForm operation="deleteTransaction" id={transaction.id} version={transaction.updatedAt} label="Padam transaksi" destructive ledgerQuery={query} />
+        <h2>{t("Ubah transaksi")}</h2>
+        <MutationForm operation="updateTransaction" id={transaction.id} version={transaction.updatedAt} label={t("Simpan transaksi")}><TransactionFields categories={categories} value={transaction} /></MutationForm>
+        <MutationForm operation="deleteTransaction" id={transaction.id} version={transaction.updatedAt} label={t("Padam transaksi")} destructive ledgerQuery={query} />
       </section>
     </div>
   </>;

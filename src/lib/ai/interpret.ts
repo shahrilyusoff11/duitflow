@@ -1,3 +1,4 @@
+import { categoryLabel } from "@/lib/i18n/language";
 import { defaultCategories } from "@/lib/finance/default-categories";
 import { finishParse, resolveTransactionDate, type ParseResult, type TelegramCategory } from "@/lib/telegram/parser";
 import type { PartialTransaction } from "@/lib/telegram/schemas";
@@ -21,6 +22,8 @@ export function matchCategory(name: string, categories: TelegramCategory[], type
   const exact = eligible.filter((item) => normalize(item.name) === target);
   if (exact.length === 1) return exact[0];
   if (exact.length > 1) return undefined;
+  const translated = eligible.filter((item) => normalize(categoryLabel("en", item.name, item.id)) === target);
+  if (translated.length === 1) return translated[0];
   if (Object.hasOwn(aliases, target)) {
     const alias = eligible.filter((item) => normalize(item.name) === normalize(aliases[target]));
     if (alias.length === 1) return alias[0];

@@ -23,7 +23,15 @@ const priorMonths = [
   { month: "2026-10", income: "3500.00", expense: "2030.50" },
 ];
 
-export function getDemoSnapshot() {
+const sampleLabels = new Map([
+  ["Nasi ayam contoh", "Chicken rice"], ["Kopi contoh", "Coffee"], ["Petrol contoh", "Petrol"],
+  ["Barang dapur contoh", "Groceries"], ["Kerja sambilan contoh", "Part-time work"],
+  ["Bil utiliti contoh", "Utility bill"], ["Bekalan makanan contoh", "Food supplies"], ["Gaji contoh", "Salary"],
+  ["Makanan", "Food"], ["Bil", "Bills"], ["Pengangkutan", "Transport"], ["Gaji", "Salary"], ["Pendapatan lain", "Other income"],
+]);
+
+export function getDemoSnapshot(language: "ms" | "en" = "ms") {
+  const label = (value: string) => language === "en" ? sampleLabels.get(value) ?? value : value;
   const sum = (type: "INCOME" | "EXPENSE") => records
     .filter((record) => record.type === type)
     .reduce((total, record) => total.plus(record.amount), new Decimal(0));
@@ -38,8 +46,8 @@ export function getDemoSnapshot() {
     income: income.toFixed(2),
     expense: expense.toFixed(2),
     net: income.minus(expense).toFixed(2),
-    records,
-    breakdown: ["Makanan", "Bil", "Pengangkutan"].map((name) => ({ name, amount: categorySpend(name) })),
+    records: records.map((row) => ({ ...row, categoryName: label(row.categoryName), description: label(row.description) })),
+    breakdown: ["Makanan", "Bil", "Pengangkutan"].map((name) => ({ name: label(name), amount: categorySpend(name) })),
     trend: [...priorMonths, { month: period, income: income.toFixed(2), expense: expense.toFixed(2) }],
     budgets: [
       { categoryName: "Makanan", limitAmount: "500.00" },
@@ -48,7 +56,7 @@ export function getDemoSnapshot() {
     ].map((budget) => {
       const spent = categorySpend(budget.categoryName);
       return {
-        ...budget, id: `sample-${budget.categoryName}`, categoryId: `sample-${budget.categoryName}`,
+        ...budget, categoryName: label(budget.categoryName), id: `sample-${budget.categoryName}`, categoryId: `sample-${budget.categoryName}`,
         period, spent, warningAt: 80, ...budgetProgress(spent, budget.limitAmount, 80),
       };
     }),

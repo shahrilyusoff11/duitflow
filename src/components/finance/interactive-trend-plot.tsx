@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/components/language";
 import { useEffect, useState } from "react";
 
 export type TrendPoint = {
@@ -16,6 +17,7 @@ export type TrendPoint = {
 export function InteractiveTrendPlot({ points, scale, expenseScale }: {
   points: TrendPoint[]; scale: string; expenseScale: string | null;
 }) {
+  const t = useTranslations();
   const [spendingOnly, setSpendingOnly] = useState(false);
   const focusedOnExpenses = spendingOnly && expenseScale !== null;
   const [hovered, setHovered] = useState<string | null>(null);
@@ -38,11 +40,11 @@ export function InteractiveTrendPlot({ points, scale, expenseScale }: {
   return <>
     <figcaption className="trend-controls">
       <span className="legend">
-        <span hidden={focusedOnExpenses}>Pendapatan</span><span>Perbelanjaan</span>
+        <span hidden={focusedOnExpenses}>{t("Pendapatan")}</span><span>{t("Perbelanjaan")}</span>
       </span>
       {expenseScale && <label>
         <input type="checkbox" checked={focusedOnExpenses} onChange={(event) => setSpendingOnly(event.target.checked)} />
-        Belanja sahaja
+        {t("Belanja sahaja")}
       </label>}
     </figcaption>
     <div className="chart-frame">
@@ -59,8 +61,8 @@ export function InteractiveTrendPlot({ points, scale, expenseScale }: {
             key={point.month}
             type="button"
             className="plot-month"
-            aria-label={focusedOnExpenses ? `${point.period}, perbelanjaan ${point.expense}` :
-              `${point.period}, pendapatan ${point.income}, perbelanjaan ${point.expense}`}
+            aria-label={focusedOnExpenses ? t("{0}, perbelanjaan {1}", point.period, point.expense) :
+              t("{0}, pendapatan {1}, perbelanjaan {2}", point.period, point.income, point.expense)}
             data-active={point === active}
             onPointerMove={(event) => {
               if (event.pointerType !== "touch" && hovered !== point.month) setHovered(point.month);
@@ -83,8 +85,8 @@ export function InteractiveTrendPlot({ points, scale, expenseScale }: {
           >
             <strong>{active.period}</strong>
             <dl>
-              {!focusedOnExpenses && <div><dt>Pendapatan</dt><dd>{active.income}</dd></div>}
-              <div><dt>Perbelanjaan</dt><dd>{active.expense}</dd></div>
+              {!focusedOnExpenses && <div><dt>{t("Pendapatan")}</dt><dd>{active.income}</dd></div>}
+              <div><dt>{t("Perbelanjaan")}</dt><dd>{active.expense}</dd></div>
             </dl>
           </div>
         )}

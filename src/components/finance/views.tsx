@@ -1,3 +1,4 @@
+import { getTranslations } from "@/lib/i18n/server";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
@@ -11,10 +12,11 @@ import { InteractiveTrendPlot, type TrendPoint } from "./interactive-trend-plot"
 
 export type Categories = Awaited<ReturnType<typeof listCategories>>;
 
-export function CategorySelect({ categories, value, expenseOnly = false }: { categories: Categories; value?: string; expenseOnly?: boolean }) {
-  return <label>Kategori<select name="categoryId" defaultValue={value ?? ""} required>
-    <option value="" disabled>Pilih kategori</option>
-    {categories.filter((category) => !expenseOnly || category.transactionType === "EXPENSE").map((category) => <option key={category.id} value={category.id}>{category.name} ({category.transactionType === "INCOME" ? "Pendapatan" : "Perbelanjaan"})</option>)}
+export async function CategorySelect({ categories, value, expenseOnly = false }: { categories: Categories; value?: string; expenseOnly?: boolean }) {
+  const t = await getTranslations();
+  return <label>{t("Kategori")}<select name="categoryId" defaultValue={value ?? ""} required>
+    <option value="" disabled>{t("Pilih kategori")}</option>
+    {categories.filter((category) => !expenseOnly || category.transactionType === "EXPENSE").map((category) => <option key={category.id} value={category.id}>{t.category(category.name, category.id)} ({category.transactionType === "INCOME" ? t("Pendapatan") : t("Perbelanjaan")})</option>)}
   </select></label>;
 }
 
@@ -26,50 +28,51 @@ export function TransactionFields({ categories, value }: { categories: Categorie
   </>;
 }
 
-export function TransactionDetailsFields({ value, payment = false, initialDate, children }: {
+export async function TransactionDetailsFields({ value, payment = false, initialDate, children }: {
   value?: { amount: string; description: string; occurredOn: string };
   payment?: boolean;
   initialDate?: string;
   children?: ReactNode;
 }) {
+  const t = await getTranslations();
   return <>
-    <label>Amaun (MYR)<input name="amount" type="text" inputMode="decimal" defaultValue={value?.amount} placeholder="RM12.50" maxLength={80} title="Amaun positif, maksimum dua tempat perpuluhan. Contoh: RM12.50 atau 12 ringgit 50 sen." required /></label>
+    <label>{t("Amaun (MYR)")}<input name="amount" type="text" inputMode="decimal" defaultValue={value?.amount} placeholder="RM12.50" maxLength={80} title={t("Amaun positif, maksimum dua tempat perpuluhan. Contoh: RM12.50 atau 12 ringgit 50 sen.")} required /></label>
     {children}
-    <label>Keterangan<input name="description" defaultValue={value?.description} placeholder="Contoh: Makan tengah hari" maxLength={500} required /></label>
-    <label>Tarikh<input name="occurredOn" type="date" defaultValue={value?.occurredOn ?? initialDate ?? todayInMalaysia()} min="2000-01-01" max={payment ? todayInMalaysia() : "2100-12-31"} required /></label>
+    <label>{t("Keterangan")}<input name="description" defaultValue={value?.description} placeholder={t("Contoh: Makan tengah hari")} maxLength={500} required /></label>
+    <label>{t("Tarikh")}<input name="occurredOn" type="date" defaultValue={value?.occurredOn ?? initialDate ?? todayInMalaysia()} min="2000-01-01" max={payment ? todayInMalaysia() : "2100-12-31"} required /></label>
   </>;
 }
 
-export function MonthPicker({ period }: { period: string }) {
+export async function MonthPicker({ period }: { period: string }) {
+  const t = await getTranslations();
   const current = todayInMalaysia().slice(0, 7);
   const arrow = (step: -1 | 1) => {
     const month = shiftMonth(period, step);
-    const label = step === -1 ? "Bulan sebelumnya" : "Bulan seterusnya";
+    const label = step === -1 ? t("Bulan sebelumnya") : t("Bulan seterusnya");
     return month < "2000-01" || month > "2100-12"
       ? <span className="month-step" aria-hidden="true"><Icon name="chevron" /></span>
       : <Link className="month-step" prefetch={false} href={`?month=${month}`} aria-label={label}><Icon name="chevron" /></Link>;
   };
-  return <nav className="month-picker" aria-label="Pilihan bulan">
+  return <nav className="month-picker" aria-label={t("Pilihan bulan")}>
     {arrow(-1)}
     <MonthMenu period={period} current={current} />
     {arrow(1)}
   </nav>;
 }
 
-export function BudgetStatus({ budget, compact = false }: { budget: Omit<Awaited<ReturnType<typeof listBudgets>>[number], "version">; compact?: boolean }) {
+export async function BudgetStatus({ budget, compact = false }: { budget: Omit<Awaited<ReturnType<typeof listBudgets>>[number], "version">; compact?: boolean }) {
+  const t = await getTranslations();
   return <div className="budget-status" data-status={budget.status}>
-    <div className="budget-usage"><strong>{budget.percent}%</strong><span>digunakan</span></div>
-    <progress aria-label={`Penggunaan bajet ${budget.categoryName}`} max={100} value={budget.bar} />
-    <p>{formatMyr(budget.spent)} daripada {formatMyr(budget.limitAmount)}</p>
-    <p className="budget-remaining"><span>Baki</span><strong>{formatMyr(budget.remaining)}</strong></p>
-    {(!compact || budget.status !== "OK") && <p className={budget.status === "OK" ? "" : "budget-warning"}>{budget.status === "EXCEEDED" ? "Had bajet dicapai atau dilebihi (100%)." : budget.status === "WARNING" ? `Amaran: sekurang-kurangnya ${budget.warningAt}% telah digunakan.` : `Amaran bermula pada ${budget.warningAt}%.`}</p>}
+    <div className="budget-usage"><strong>{budget.percent}%</strong><span>{t("digunakan")}</span></div>
+    <progress aria-label={t("Penggunaan bajet {0}", t.category(budget.categoryName, budget.categoryId))} max={100} value={budget.bar} />
+    <p>{formatMyr(budget.spent)} {t("daripada")} {formatMyr(budget.limitAmount)}</p>
+    <p className="budget-remaining"><span>{t("Baki")}</span><strong>{formatMyr(budget.remaining)}</strong></p>
+    {(!compact || budget.status !== "OK") && <p className={budget.status === "OK" ? "" : "budget-warning"}>{budget.status === "EXCEEDED" ? t("Had bajet dicapai atau dilebihi (100%).") : budget.status === "WARNING" ? t("Amaran: sekurang-kurangnya {0}% telah digunakan.", budget.warningAt) : t("Amaran bermula pada {0}%.", budget.warningAt)}</p>}
   </div>;
 }
 
-const shortMonth = new Intl.DateTimeFormat("ms-MY", { month: "short", timeZone: "UTC" });
-const fullMonth = new Intl.DateTimeFormat("ms-MY", { month: "long", year: "numeric", timeZone: "UTC" });
-
-export function TrendChart({ rows, interactive = false }: { rows: { month: string; income: string; expense: string }[]; interactive?: boolean }) {
+export async function TrendChart({ rows, interactive = false }: { rows: { month: string; income: string; expense: string }[]; interactive?: boolean }) {
+  const t = await getTranslations();
   const maximum = rows.reduce((max, row) => Decimal.max(max, row.income, row.expense), new Decimal(0));
   const expenseMax = rows.reduce((max, row) => Decimal.max(max, row.expense), new Decimal(0));
   const height = (value: string, scale = maximum) => scale.isZero() ? "0%" : `${new Decimal(value).div(scale).mul(100).toFixed(2)}%`;
@@ -77,8 +80,8 @@ export function TrendChart({ rows, interactive = false }: { rows: { month: strin
     const date = new Date(`${row.month}-01T00:00:00Z`);
     return {
       month: row.month,
-      label: shortMonth.format(date),
-      period: fullMonth.format(date),
+      label: t.shortMonth.format(date),
+      period: t.month.format(date),
       income: formatMyr(row.income),
       expense: formatMyr(row.expense),
       incomeHeight: height(row.income),
@@ -87,10 +90,10 @@ export function TrendChart({ rows, interactive = false }: { rows: { month: strin
     };
   });
   return <figure className="trend-chart">
-    {!points.length ? <p className="chart-empty">Belum ada transaksi dalam tempoh enam bulan ini.</p> :
+    {!points.length ? <p className="chart-empty">{t("Belum ada transaksi dalam tempoh enam bulan ini.")}</p> :
       interactive ? <InteractiveTrendPlot points={points} scale={formatMyr(maximum.toFixed(2))}
         expenseScale={expenseMax.isZero() ? null : formatMyr(expenseMax.toFixed(2))} /> : <>
-      <figcaption className="legend"><span>Pendapatan</span><span>Perbelanjaan</span></figcaption>
+      <figcaption className="legend"><span>{t("Pendapatan")}</span><span>{t("Perbelanjaan")}</span></figcaption>
       <div className="chart-frame">
         <div className="plot-scale" aria-hidden="true"><span>{formatMyr(maximum.toFixed(2))}</span><span>RM 0</span></div>
         <div className="plot" aria-hidden="true">{points.map((point) => <div key={point.month} className="plot-month">
@@ -99,9 +102,9 @@ export function TrendChart({ rows, interactive = false }: { rows: { month: strin
           </div>)}</div>
       </div>
     </>}
-    <details className="chart-data"><summary>Lihat angka bulanan</summary><table>
-      <caption className="sr-only">Pendapatan dan perbelanjaan mengikut bulan</caption>
-      <thead><tr><th scope="col">Bulan</th><th scope="col">Pendapatan</th><th scope="col">Perbelanjaan</th></tr></thead>
+    <details className="chart-data"><summary>{t("Lihat angka bulanan")}</summary><table>
+      <caption className="sr-only">{t("Pendapatan dan perbelanjaan mengikut bulan")}</caption>
+      <thead><tr><th scope="col">{t("Bulan")}</th><th scope="col">{t("Pendapatan")}</th><th scope="col">{t("Perbelanjaan")}</th></tr></thead>
       <tbody>{rows.map((row) => <tr key={row.month}>
         <th scope="row">{interactive && row.month >= "2000-01"
           ? <Link prefetch={false} href={`/dashboard?month=${row.month}`}>{row.month}</Link>
@@ -129,8 +132,9 @@ function ringBackground(rows: BreakdownRow[], total: string) {
   return `conic-gradient(${segments.join(", ")})`;
 }
 
-export function ExpenseBreakdown({ rows, total, period }: { rows: BreakdownRow[]; total: string; period?: string }) {
-  if (!rows.length || new Decimal(total).isZero()) return <p className="empty-state">Belum ada perbelanjaan bulan ini.</p>;
+export async function ExpenseBreakdown({ rows, total, period }: { rows: BreakdownRow[]; total: string; period?: string }) {
+  const t = await getTranslations();
+  if (!rows.length || new Decimal(total).isZero()) return <p className="empty-state">{t("Belum ada perbelanjaan bulan ini.")}</p>;
   const showRing = rows.length > 1 && rows.length <= categoryColors.length;
   const shares = rows.toSorted((a, b) => new Decimal(b.amount).cmp(a.amount)).map((row, index) => ({
     ...row, color: showRing ? categoryColors[index] : undefined,
@@ -140,21 +144,21 @@ export function ExpenseBreakdown({ rows, total, period }: { rows: BreakdownRow[]
   return <div className="category-chart">
     <div className={showRing ? "category-split" : undefined}>
       {showRing && <div className="category-ring" style={{ background: ringBackground(shares, total) }}>
-        <div><span>Jumlah</span><strong>{formatMyr(total)}</strong></div>
+        <div><span>{t("Jumlah")}</span><strong>{formatMyr(total)}</strong></div>
       </div>}
       <ul className="breakdown">{shares.map((row) => <li key={row.name}>
         <div className="category-line">
           {showRing && <i style={{ background: row.color }} />}
           {period && row.categoryId
             ? <Link prefetch={false} className="category-records" href={categoryHref(period, row.categoryId)}>
-              {row.name} <Icon name="outward" size={14} />
+              {t.category(row.name, row.categoryId)} <Icon name="outward" size={14} />
             </Link>
-            : <span>{row.name}</span>}
+            : <span>{t.category(row.name, row.categoryId)}</span>}
           <strong>{formatMyr(row.amount)}</strong>
         </div>
         <div className="breakdown-share">
           <div className="breakdown-meter"><i style={{ width: `${row.percent}%`, background: row.color }} /></div>
-          <small>{row.percent}%<span className="sr-only"> daripada perbelanjaan</span></small>
+          <small>{row.percent}%<span className="sr-only"> {t("daripada perbelanjaan")}</span></small>
         </div>
       </li>)}</ul>
     </div>

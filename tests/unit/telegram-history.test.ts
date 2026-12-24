@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import { continueHistory, historyFollowup, parseHistory } from "../../src/lib/telegram/history";
 import { parseLedgerChange, parseManagement } from "../../src/lib/telegram/finance-tools";
 

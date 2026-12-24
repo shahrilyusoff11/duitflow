@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import { interpretChat } from "../../src/lib/ai/chat";
 import { isAiProjection, prepareAiInput } from "../../src/lib/ai/input";
 

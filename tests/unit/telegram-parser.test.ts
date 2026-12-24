@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import { clarificationQuestion, continueClarification, parseTelegramText, type TelegramCategory } from "../../src/lib/telegram/parser";
 import { clarificationSchema, proposalSchema } from "../../src/lib/telegram/schemas";
 

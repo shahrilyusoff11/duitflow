@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const identifier = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const chat = z.object({ id: z.number().int().min(Number.MIN_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER), type: z.enum(["private", "group", "supergroup", "channel"]) });
-const sender = z.object({ id: identifier, is_bot: z.boolean() });
+const sender = z.object({ id: identifier, is_bot: z.boolean(), language_code: z.string().max(35).optional().catch(undefined) });
 
 // Strip Telegram's unrelated fields; never persist names, usernames, or the raw update.
 export const telegramUpdateSchema = z.object({

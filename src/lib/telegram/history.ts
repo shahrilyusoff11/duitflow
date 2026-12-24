@@ -1,3 +1,4 @@
+import { botText } from "@/lib/i18n/bot";
 import { matchCategory } from "@/lib/ai/interpret";
 import { historySchema, type FinanceTopicQuery, type HistoryQuery } from "@/lib/ai/schemas";
 import { parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
@@ -6,7 +7,7 @@ import type { TelegramCategory } from "./parser";
 import { sensitiveInput, unsupportedWrite } from "./text";
 
 const periodPattern = /\b(?:\d{4}-\d{2}(?:-\d{2})?|hari (?:ini|ni)|harini|today|semalam|yesterday|kelmarin|(?:minggu|bulan|tahun) (?:ini|ni|lepas|lalu)|(?:this|last|previous) (?:week|month|year)|last \d{1,3} days|\d{1,3} hari (?:lepas|terakhir))\b/gi;
-const askDates = "Pilih satu tempoh, contohnya ‘minggu lepas’ atau ‘2026-11-01 hingga 2026-11-15’.";
+const askDates = () => botText("Pilih satu tempoh, contohnya ‘minggu lepas’ atau ‘2026-11-01 hingga 2026-11-15’.");
 type Range = Pick<HistoryQuery, "from" | "to">;
 
 function resolveRange(period: string, today: string): Range {
@@ -84,7 +85,7 @@ export function continueHistory(topic: HistoryQuery | FinanceTopicQuery, next: N
     };
   }
   const parsed = historySchema.safeParse({ ...base, ...(next.order ? { order: next.order, view: undefined } : next.range) });
-  return parsed.success ? { query: parsed.data } : { error: askDates };
+  return parsed.success ? { query: parsed.data } : { error: askDates() };
 }
 
 export function parseHistory(text: string, categories: TelegramCategory[], now: Date): HistoryRequest | null {
@@ -98,9 +99,9 @@ export function parseHistory(text: string, categories: TelegramCategory[], now: 
       /\b(?:baki|bersih|balance|net)\b/i.test(words) &&
       !/\b(?:bulan|month|\d{4}-\d{2}(?!-))\b/i.test(text)) {
     const range = historyRange(text, now);
-    if (!range) return { error: askDates };
+    if (!range) return { error: askDates() };
     const parsed = historySchema.safeParse({ operation: "search_records", view: "NET", order: "LATEST", ...range });
-    return parsed.success ? { query: parsed.data } : { error: askDates };
+    return parsed.success ? { query: parsed.data } : { error: askDates() };
   }
   if (!read && !question) return null;
   const records = /\b(?:transaksi|transactions?|rekod|records?|catatan|entries|purchases?)\b/i.test(words);
@@ -115,7 +116,7 @@ export function parseHistory(text: string, categories: TelegramCategory[], now: 
   const subject = words.replace(/\b(?:duit|money|ringgit|punya|sebenarnya|really|actually|exactly|je|saja|please|pula|pulak|boleh|can|you|could|myself|during|pada|sepanjang)\b/gi, " ").replace(/\b(?:cari(?:kan)?|find|search|senarai(?:kan)?|tunjuk(?:kan)?|list|show|me|my|for|semak|check|berapa(?:kah)?|apa|what|was|is|how|many|times|which|much|did|have|i|bila|when|jumlah|purata|average|total|kali|aku|saya|dah|telah|yang|semua|all|the|transaksi|transactions?|rekod|records?|catatan|entries|belanja|perbelanjaan|spend|spent|spending|expenses?|bayar|paid|beli|bought|purchases?|income|pendapatan|earned|earn|masuk|received|tertinggi|terbesar|paling mahal|largest|biggest|most expensive|highest|terendah|terkecil|paling murah|smallest|cheapest|lowest|recent|latest|terkini|untuk|kat|di|dekat|on|at|in|from|dari|hingga|sampai|through|to|kategori|category)\b/gi, " ")
     .replace(/\s+/g, " ").trim();
   if (/\d/.test(subject) || subject.length > 80) {
-    if (/\b(?:\d{1,2}[/.]\d{1,2}[/.]\d{2,4})\b/.test(subject)) return { error: askDates };
+    if (/\b(?:\d{1,2}[/.]\d{1,2}[/.]\d{2,4})\b/.test(subject)) return { error: askDates() };
     return null;
   }
   // Leave conversational questions with an unclear subject for the consented interpreter.
@@ -125,10 +126,10 @@ export function parseHistory(text: string, categories: TelegramCategory[], now: 
   if (simpleMonth && !records && !read && order === "LATEST" && (!subject || category) && !/\b(?:kali|times|many|purata|average)\b/i.test(words)) return null;
   if (/\b(?:kategori|category)\b/i.test(words) && !category) return null;
   const range = historyRange(text, now);
-  if (!range) return { error: askDates };
+  if (!range) return { error: askDates() };
   const parsed = historySchema.safeParse({ operation: "search_records", ...range, order,
     type: income ? "INCOME" : expense || category ? "EXPENSE" : undefined,
     ...(category ? { categoryName: category.name } : subject ? { keyword: subject } : {}),
   });
-  return parsed.success ? { query: parsed.data } : { error: askDates };
+  return parsed.success ? { query: parsed.data } : { error: askDates() };
 }

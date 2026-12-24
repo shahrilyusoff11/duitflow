@@ -267,7 +267,9 @@ Browser (Next.js React UI)        Telegram User
 - Clean, modern, responsive (desktop and mobile).
 - Pages (Core): Landing (optional), Sign in, Dashboard, Transactions, Budgets, Settings / Telegram connection. Recurring Commitments only if built (Stretch).
 - Loading skeletons, error feedback, success toasts, accessible labels, keyboard navigation.
-- Default Bahasa Melayu labels, MYR, Malaysian date formatting (`ms-MY`).
+- Default Bahasa Melayu labels (`ms-MY`) with an English option (`en-MY`).
+  Keep MYR and Malaysian dates in both languages. The browser and linked
+  Telegram chat have independent choices.
 - **Demo mode (strongly preferred):** a seeded demo account with fake data only.
   - Make it **read-only** or auto-reset on a schedule/lazily (e.g. reset on login if stale).
   - **Block Telegram linking and AI parsing** for the demo user.
@@ -390,6 +392,8 @@ Recurring bills were approved after Phase 5. Other Stretch features remain gated
 Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV export, Telegram proposal editing, expanded Playwright suite.
 
 ## 12. Acceptance criteria
+
+- [x] Local bilingual checks cover browser persistence, changing language without losing the selected month, English form validation, original stored names, confirmed Telegram language changes, replay protection and scheduled summaries (24 December 2026).
 
 - [x] Local interface redesign verified on desktop and mobile, including the read-only preview, navigation, transaction draft recovery and monthly review (24 December 2026, see docs/STATUS.md).
 - [x] Local web tests cover light and dark preferences, illustrated empty states, confirmed transaction feedback, month changes and reduced motion (24 December 2026).

@@ -29,7 +29,13 @@ export function billAfterPayment(bill: BillSchedule & { paymentsMade: number }) 
 
 export function billScheduleLabel(bill: {
   cadence: BillCadence; paymentLimit: number | null; endsOn: string | null; paymentsMade: number;
-}) {
+}, language: "ms" | "en" = "ms") {
+  if (language === "en") {
+    if (bill.paymentLimit === 1) return "One-off";
+    if (bill.paymentLimit !== null) return `Instalments · ${bill.paymentsMade}/${bill.paymentLimit} paid`;
+    if (bill.endsOn) return `Instalments until ${bill.endsOn} · ${bill.paymentsMade} paid`;
+    return bill.cadence === "YEARLY" ? "Yearly" : "Monthly";
+  }
   if (bill.paymentLimit === 1) return "Sekali bayar";
   if (bill.paymentLimit !== null) return `Ansuran · ${bill.paymentsMade}/${bill.paymentLimit} dibayar`;
   if (bill.endsOn) return `Ansuran hingga ${bill.endsOn} · ${bill.paymentsMade} dibayar`;

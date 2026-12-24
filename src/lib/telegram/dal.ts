@@ -9,6 +9,8 @@ import { getTelegramConfig } from "@/lib/config/telegram";
 import { matchedMonthRanges, monthRange, parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { Decimal } from "@/lib/finance/money";
 import { idSchema, monthSchema, transactionSchema } from "@/lib/finance/validation";
+import { botCategory, botLanguage } from "@/lib/i18n/bot";
+import { readLanguage } from "@/lib/i18n/language";
 import { pendingClarificationSchema, pendingProposalSchema, type Proposal } from "./schemas";
 import { financeQuerySchema, financeTopicSchema } from "@/lib/ai/schemas";
 import { matchCategory } from "@/lib/ai/interpret";
@@ -109,8 +111,15 @@ export async function unlinkTelegram(userId: string) {
 // secret-authenticated private Telegram update, never from a browser form.
 export async function resolveTelegramUser(sender: string) {
   telegramId.parse(sender);
-  const connection = await getDatabase().telegramConnection.findUnique({ where: { telegramUserId: sender }, select: { id: true, userId: true, user: { select: { isDemo: true, deepseekAssistantEnabled: true, deepseekFreeChatEnabled: true } } } });
-  return connection && !connection.user.isDemo ? { id: connection.userId, connectionId: connection.id, assistant: connection.user.deepseekAssistantEnabled, freeChat: connection.user.deepseekFreeChatEnabled } : null;
+  // Project just the language preference, never the financial planning profile.
+  const [connection] = await getDatabase().$queryRaw<Array<{
+    id: string; connectionId: string; language: string | null; assistant: boolean; freeChat: boolean;
+  }>>`
+    SELECT c."userId" AS "id", c."id" AS "connectionId", c."planningMemory"->>'language' AS "language",
+      u."deepseekAssistantEnabled" AS "assistant", u."deepseekFreeChatEnabled" AS "freeChat"
+    FROM "TelegramConnection" c JOIN "User" u ON u."id" = c."userId"
+    WHERE c."telegramUserId" = ${sender} AND NOT u."isDemo"`;
+  return connection ? { ...connection, language: readLanguage(connection.language) } : null;
 }
 
 export async function getTelegramCategories(userId: string, sender: string) {
@@ -206,15 +215,15 @@ async function readMonthlyAnalysis(tx: Tx, userId: string, month: string, today:
   const category = top[0] && await tx.category.findFirst({
     where: { id: top[0].categoryId, userId, transactionType: "EXPENSE" }, select: { name: true },
   });
-  const warnings = await tx.$queryRaw<Array<{ categoryName: string; limit: Decimal; spent: Decimal }>>`
-    SELECT c."name" AS "categoryName", b."limitAmount" AS "limit", SUM(t."amount") AS "spent"
+  const warnings = await tx.$queryRaw<Array<{ categoryId: string; categoryName: string; limit: Decimal; spent: Decimal }>>`
+    SELECT c."id" AS "categoryId", c."name" AS "categoryName", b."limitAmount" AS "limit", SUM(t."amount") AS "spent"
     FROM "Budget" b
     JOIN "Category" c ON c."id" = b."categoryId" AND c."userId" = b."userId"
     JOIN "Transaction" t ON t."userId" = b."userId" AND t."categoryId" = b."categoryId"
       AND t."type" = 'EXPENSE' AND t."occurredOn" >= ${start.toISOString().slice(0, 10)}::date
       AND t."occurredOn" < ${end.toISOString().slice(0, 10)}::date
     WHERE b."userId" = ${userId} AND b."year" = ${start.getUTCFullYear()} AND b."month" = ${start.getUTCMonth() + 1}
-    GROUP BY b."id", c."name"
+    GROUP BY b."id", c."id", c."name"
     HAVING SUM(t."amount") * 100 >= b."limitAmount" * b."warningAt"
     ORDER BY SUM(t."amount") / b."limitAmount" DESC, c."name" ASC, b."id" ASC
     LIMIT 3`;
@@ -234,9 +243,9 @@ async function readMonthlyAnalysis(tx: Tx, userId: string, month: string, today:
   return {
     monthToDate, hasRecords: totals.length > 0,
     income: income.toFixed(2), expense: expense.toFixed(2), net: income.minus(expense).toFixed(2),
-    top: category ? { name: category.name, amount: top[0]._sum.amount!.toFixed(2) } : null,
+    top: category ? { name: botCategory(category.name, top[0].categoryId), amount: top[0]._sum.amount!.toFixed(2) } : null,
     warnings: warnings.map((row) => ({
-      categoryName: row.categoryName, limit: row.limit.toFixed(2), spent: row.spent.toFixed(2),
+      categoryName: botCategory(row.categoryName, row.categoryId), limit: row.limit.toFixed(2), spent: row.spent.toFixed(2),
       remaining: row.limit.minus(row.spent).toFixed(2),
     })),
     previousMonth,
@@ -298,7 +307,7 @@ export async function queryTelegramFinance(userId: string, sender: string, input
           where: { userId, categoryId, year: range!.start.getUTCFullYear(), month: range!.start.getUTCMonth() + 1 },
           select: { limitAmount: true },
         });
-        const result = { kind: "PURCHASE" as const, month: month!, categoryName, amount: query.amount };
+        const result = { kind: "PURCHASE" as const, month: month!, categoryName, categoryId, amount: query.amount };
         if (!budget) return { ...result, budget: null };
         const totals = await tx.transaction.aggregate({ where: { ...where, categoryId, type: "EXPENSE" }, _sum: { amount: true } });
         const spent = totals._sum.amount ?? new Decimal(0);
@@ -314,7 +323,7 @@ export async function queryTelegramFinance(userId: string, sender: string, input
       }
       case "spend_by_category": {
         const total = await tx.transaction.aggregate({ where: { ...where, categoryId, type: "EXPENSE" }, _sum: { amount: true } });
-        return { kind: "SPEND" as const, month: month!, categoryName: categoryName!, amount: (total._sum.amount ?? new Decimal(0)).toFixed(2) };
+        return { kind: "SPEND" as const, month: month!, categoryName: botCategory(categoryName!, categoryId!), amount: (total._sum.amount ?? new Decimal(0)).toFixed(2) };
       }
       case "total_for_period": {
         const total = await tx.transaction.aggregate({ where: { ...where, type: query.type }, _sum: { amount: true } });
@@ -323,14 +332,14 @@ export async function queryTelegramFinance(userId: string, sender: string, input
       case "top_categories": {
         const totals = await tx.transaction.groupBy({ by: ["categoryId"], where: { ...where, type: "EXPENSE" }, _sum: { amount: true }, orderBy: { _sum: { amount: "desc" } }, take: query.limit });
         const categories = await tx.category.findMany({ where: { userId, id: { in: totals.map((row) => row.categoryId) } }, select: { id: true, name: true } });
-        return { kind: "TOP" as const, month: month!, rows: totals.map((row) => ({ categoryName: categories.find((item) => item.id === row.categoryId)!.name, amount: row._sum.amount!.toFixed(2) })) };
+        return { kind: "TOP" as const, month: month!, rows: totals.map((row) => ({ categoryName: botCategory(categories.find((item) => item.id === row.categoryId)!.name, row.categoryId), amount: row._sum.amount!.toFixed(2) })) };
       }
       case "budget_status": {
         const budgets = await tx.budget.findMany({ where: { userId, year: range!.start.getUTCFullYear(), month: range!.start.getUTCMonth() + 1, ...(categoryId ? { categoryId } : {}) }, include: { category: { select: { name: true } } }, take: 20, orderBy: { category: { name: "asc" } } });
         const totals = await tx.transaction.groupBy({ by: ["categoryId"], where: { ...where, type: "EXPENSE", categoryId: { in: budgets.map((row) => row.categoryId) } }, _sum: { amount: true } });
         return { kind: "BUDGET" as const, month: month!, rows: budgets.map((row) => {
           const spent = totals.find((item) => item.categoryId === row.categoryId)?._sum.amount ?? new Decimal(0);
-          return { categoryName: row.category.name, limit: row.limitAmount.toFixed(2), spent: spent.toFixed(2), remaining: row.limitAmount.minus(spent).toFixed(2), percent: spent.dividedBy(row.limitAmount).times(100).toFixed(2) };
+          return { categoryName: botCategory(row.category.name, row.categoryId), limit: row.limitAmount.toFixed(2), spent: spent.toFixed(2), remaining: row.limitAmount.minus(spent).toFixed(2), percent: spent.dividedBy(row.limitAmount).times(100).toFixed(2) };
         }) };
       }
       case "recent_transactions": {
@@ -375,10 +384,10 @@ export async function getTelegramBills(userId: string, sender: string, filter?: 
       const endsOn = row.endsOn?.toISOString().slice(0, 10) ?? null;
       return {
         ...row, amount: row.amount.toFixed(2), nextDueOn: row.nextDueOn.toISOString().slice(0, 10), endsOn,
-        progress: row.paymentLimit || endsOn ? billScheduleLabel({ ...row, endsOn }) : "",
+        progress: row.paymentLimit || endsOn ? billScheduleLabel({ ...row, endsOn }, botLanguage()) : "",
         scheduleAfter: next ? {
           nextDueOn: next.active ? next.nextDueOn.toISOString().slice(0, 10) : null,
-          progress: row.paymentLimit || endsOn ? billScheduleLabel({ ...row, endsOn, paymentsMade: next.paymentsMade }) : "",
+          progress: row.paymentLimit || endsOn ? billScheduleLabel({ ...row, endsOn, paymentsMade: next.paymentsMade }, botLanguage()) : "",
         } : undefined,
       };
     });
@@ -526,7 +535,7 @@ async function insertTelegramTransaction(tx: Tx, userId: string, proposed: z.out
     data: { ...proposed, amount: new Decimal(proposed.amount), occurredOn: parseDate(proposed.occurredOn), createdAt, userId, source: "TELEGRAM" },
     include: { category: { select: { name: true } } },
   });
-  return { id: record.id, categoryName: record.category.name, amount: record.amount.toFixed(2), type: record.type, description: record.description, occurredOn: record.occurredOn.toISOString().slice(0, 10) };
+  return { id: record.id, categoryName: botCategory(record.category.name, record.categoryId), amount: record.amount.toFixed(2), type: record.type, description: record.description, occurredOn: record.occurredOn.toISOString().slice(0, 10) };
 }
 
 // Keep the intake UUID stable for webhook replays. The short action code binds
@@ -615,7 +624,7 @@ export async function getTelegramReport(userId: string, sender: string, month: s
     const categories = await tx.category.findMany({ where: { userId, id: { in: grouped.map((row) => row.categoryId) } }, select: { id: true, name: true } });
     const recent = await tx.transaction.findMany({ where, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], take: 5, select: { id: true, amount: true, type: true, description: true, occurredOn: true } });
     return { income: income.toFixed(2), expense: expense.toFixed(2), net: income.minus(expense).toFixed(2),
-      breakdown: grouped.map((row) => ({ categoryName: categories.find((category) => category.id === row.categoryId)!.name, amount: row._sum.amount!.toFixed(2) })),
+      breakdown: grouped.map((row) => ({ categoryName: botCategory(categories.find((category) => category.id === row.categoryId)!.name, row.categoryId), amount: row._sum.amount!.toFixed(2) })),
       recent: recent.map((row) => ({ ...row, amount: row.amount.toFixed(2), occurredOn: row.occurredOn.toISOString().slice(0, 10) })) };
   }, { isolationLevel: "RepeatableRead" });
 }
@@ -628,7 +637,7 @@ export async function getTelegramBudgets(userId: string, sender: string, month: 
     const totals = await tx.transaction.groupBy({ by: ["categoryId"], where: { userId, type: "EXPENSE", occurredOn: { gte: start, lt: end }, categoryId: { in: budgets.map((row) => row.categoryId) } }, _sum: { amount: true } });
     return budgets.map((row) => {
       const spent = totals.find((total) => total.categoryId === row.categoryId)?._sum.amount ?? new Decimal(0);
-      return { categoryName: row.category.name, limitAmount: row.limitAmount.toFixed(2), spent: spent.toFixed(2), remaining: row.limitAmount.minus(spent).toFixed(2) };
+      return { categoryName: botCategory(row.category.name, row.categoryId), limitAmount: row.limitAmount.toFixed(2), spent: spent.toFixed(2), remaining: row.limitAmount.minus(spent).toFixed(2) };
     });
   }, { isolationLevel: "RepeatableRead" });
 }
