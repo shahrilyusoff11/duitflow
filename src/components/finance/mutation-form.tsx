@@ -2,6 +2,7 @@
 
 import { Fragment, useActionState, useId, useState } from "react";
 import { mutateFinance } from "@/app/(protected)/actions";
+import { WalletMascot } from "./wallet-mascot";
 
 export function MutationForm({ operation, id, version, label = "Simpan", destructive = false, ledgerQuery, children }: {
   operation: string; id?: string; version?: number | string; label?: string; destructive?: boolean; ledgerQuery?: string; children?: React.ReactNode;
@@ -12,7 +13,7 @@ export function MutationForm({ operation, id, version, label = "Simpan", destruc
   const [fieldsVersion, setFieldsVersion] = useState(0);
   const transactionEntry = operation === "createTransaction" || operation === "updateTransaction";
   return <form action={action} className={children ? "finance-form entry-form" : "finance-form"}
-    aria-busy={pending} aria-describedby={state.message ? feedbackId : undefined}
+    aria-busy={pending} aria-describedby={state.message && !pending ? feedbackId : undefined}
     onReset={(event) => {
       // A rejected submission should keep the draft, including the dependent category.
       if (!state.ok) event.preventDefault();
@@ -29,6 +30,9 @@ export function MutationForm({ operation, id, version, label = "Simpan", destruc
         <button className={destructive ? "danger" : "button"} type="submit">{pending ? destructive ? "Memadam…" : "Menyimpan…" : destructive ? "Sahkan padam" : label}</button>
       </>}
     </fieldset>
-    {state.message && <p id={feedbackId} role={state.ok ? "status" : "alert"} className={state.ok ? "form-success" : "form-error"}>{state.message}</p>}
+    {state.message && !pending && <p id={feedbackId} role={state.ok ? "status" : "alert"} className={state.ok ? "form-success" : "form-error"}>
+      {state.ok && transactionEntry && <WalletMascot key={fieldsVersion} mood="saved" />}
+      {state.message}
+    </p>}
   </form>;
 }

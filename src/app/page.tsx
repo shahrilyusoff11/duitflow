@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Icon } from "@/components/icon";
 import { Summary } from "@/components/finance/summary";
 import { MonthPreview } from "@/components/finance/month-preview";
@@ -33,7 +34,10 @@ export default function Home() {
           <Link className="nav-link" href="/demo">Demo</Link>
           <a className="nav-link" href="#soalan">Soalan lazim</a>
         </nav>
-        <Link className="button button-dark" href="/sign-in">Log masuk <Icon name="outward" size={18} /></Link>
+        <div className="header-actions">
+          <ThemeToggle />
+          <Link className="button button-dark" href="/sign-in">Log masuk <Icon name="outward" size={18} /></Link>
+        </div>
       </div>
     </header>
     <main id="kandungan" tabIndex={-1} className="home">

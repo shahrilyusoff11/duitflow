@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignInButton } from "@/components/auth/auth-buttons";
 import { Brand } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 import "./sign-in.css";
 import { userFromHeaders } from "@/lib/auth/session";
 import { isAuthConfigured } from "@/lib/config/auth";
@@ -15,7 +16,13 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const available = isAuthConfigured(process.env);
   const { error } = await searchParams;
   return <main className="signin-page">
-    <div className="site-header wrap"><Brand /><Link className="quiet-button" href="/demo">Teroka demo</Link></div>
+    <div className="site-header wrap">
+      <Brand />
+      <div className="header-actions">
+        <ThemeToggle />
+        <Link className="quiet-button" href="/demo">Teroka demo</Link>
+      </div>
+    </div>
     <div className="signin-layout wrap">
     <div className="signin-art">
       <Image src="/wallet.png" alt="" width={1452} height={1083} sizes="(max-width: 760px) 180px, 42vw" preload />

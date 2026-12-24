@@ -4,6 +4,7 @@ import "../finance.css";
 import "./demo.css";
 import { CategoryMark } from "@/components/finance/category-mark";
 import { Brand } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Icon } from "@/components/icon";
 import { Summary } from "@/components/finance/summary";
 import { BudgetStatus, ExpenseBreakdown, TrendChart } from "@/components/finance/views";
@@ -28,7 +29,10 @@ export default function DemoPage() {
           <a href="#bajet"><Icon name="chart" />Bajet<span> contoh</span></a>
           <a href="#transaksi"><Icon name="net" />Transaksi<span> contoh</span></a>
         </nav>
-        <Link className="button button-dark" href="/sign-in">Log masuk <Icon name="outward" /></Link>
+        <div className="header-actions">
+          <ThemeToggle />
+          <Link className="button button-dark" href="/sign-in">Log masuk <Icon name="outward" /></Link>
+        </div>
       </div>
     </header>
     <main id="kandungan" className="account-main wrap demo-main" tabIndex={-1}>

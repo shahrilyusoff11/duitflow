@@ -17,6 +17,8 @@ export function MonthPreview({ months }: { months: { period: string; summary: Re
         </button>;
       })}
     </div>
-    <div aria-live="polite" aria-atomic="true">{months[selected].summary}</div>
+    <div aria-live="polite" aria-atomic="true">
+      <div key={months[selected].period} className="month-change">{months[selected].summary}</div>
+    </div>
   </>;
 }

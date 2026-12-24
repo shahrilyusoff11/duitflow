@@ -23,7 +23,9 @@ test("public demo shows exact synthetic totals and remains read-only", async ({ 
   await expect(page.locator(".record-amount").first()).toContainText("−RM 12.50");
   await expect(page.getByRole("progressbar", { name: "Penggunaan bajet Makanan" })).toHaveAttribute("value", "88.1");
   await expect(page.locator("#bajet")).toContainText("−RM 20.00");
-  await expect(page.locator("form, input, select, textarea, button")).toHaveCount(0);
+  await expect(page.locator("form, input, select, textarea, button:not(.theme-toggle)")).toHaveCount(0);
+  await expect(page.locator("header button.theme-toggle")).toHaveCount(1);
+  await expect(page.locator("main button")).toHaveCount(0);
   await expect(page.locator('a[href^="/transactions"], a[href^="/settings"], a[href^="https://t.me"]')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("demo.png"), fullPage: true, scale: "css" });
 

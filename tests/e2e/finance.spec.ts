@@ -37,17 +37,25 @@ test("dashboard quick entry keeps errors editable and refreshes totals, alerts a
   await page.route("**/dashboard?month=2026-11", (route) => route.abort("failed"), { times: 1 });
   await save.click();
   await expect(entry.getByRole("alert")).toContainText("Semak senarai transaksi");
+  await expect(page.locator('[data-mood="saved"]')).toHaveCount(0);
   await expect(amount).toHaveValue("12.50");
   await save.click();
   await expect(entry).toBeHidden();
   await expect(page.getByRole("status")).toContainText("12 Nov 2026");
+  await expect(page.getByRole("status").locator(".wallet-wink")).toHaveCSS("animation-name", "wallet-wink");
+  await expect(page.getByRole("status").locator("time")).toHaveAttribute("datetime", "2026-11-12");
   await expect(page.locator(".net-panel .metric-amount")).toHaveText("RM 2,362.00");
   await expect(page.getByRole("link", { name: "6 transaksi" })).toBeVisible();
   await expect(page.getByRole("link", { name: "1 amaran bajet" })).toBeVisible();
   await expect(page.locator(".activity-ledger .ledger-row")).toHaveCount(5);
   await page.getByRole("button", { name: "Tutup pemberitahuan" }).click();
   await page.mouse.move(0, 0);
-  await page.screenshot({ path: testInfo.outputPath("overview.png"), fullPage: device === "desktop", scale: "css" });
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.screenshot({ path: testInfo.outputPath("overview.png"), fullPage: device === "desktop", scale: "css", animations: "disabled" });
+  await page.getByRole("button", { name: "Mod gelap" }).click();
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: testInfo.outputPath("overview-dark.png"), fullPage: device === "desktop", scale: "css", animations: "disabled" });
+  await page.getByRole("button", { name: "Mod terang" }).click();
   const chart = page.getByRole("region", { name: "Trend enam bulan" });
   const spendingOnly = chart.getByRole("checkbox", { name: "Belanja sahaja" });
   await spendingOnly.check();
@@ -92,6 +100,7 @@ test("month shortcuts and Malay month menu work across years and supported date 
   const picker = page.getByRole("navigation", { name: "Pilihan bulan" });
   await picker.getByRole("link", { name: "Bulan sebelumnya" }).click();
   await expect(page.locator(".net-panel time")).toHaveText("Disember 2027");
+  await expect(page.locator(".month-overview")).toHaveCSS("animation-name", "month-in");
   const trigger = picker.locator("summary");
   await trigger.press("Enter");
   await expect(picker.getByLabel("Tahun")).toHaveValue("2027");
@@ -105,6 +114,7 @@ test("month shortcuts and Malay month menu work across years and supported date 
   await expect(page.locator(".net-panel time")).toHaveText("Januari 2000");
   await expect(picker.getByRole("link", { name: "Bulan sebelumnya" })).toHaveCount(0);
   await page.goto("/budgets?month=2100-12");
+  await expect(page.locator('.empty-card [data-mood="planning"]')).toBeVisible();
   await expect(picker.getByRole("link", { name: "Bulan seterusnya" })).toHaveCount(0);
   await picker.getByRole("link", { name: "Bulan sebelumnya" }).click();
   await expect(page.getByLabel("Bulan bajet")).toHaveValue("2100-11");
@@ -159,11 +169,13 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await add.getByLabel("Amaun (MYR)").fill("80.123");
   await submit.click();
   await expect(add.getByRole("alert")).toBeVisible();
+  await expect(add.locator(".wallet-mascot")).toHaveCount(0);
   await expect(add.getByLabel("Keterangan")).toHaveValue("Synthetic lunch");
   await expect(entryCategory.locator("option:checked")).toHaveText("Synthetic meals");
   await add.getByLabel("Amaun (MYR)").fill("RM80");
   await submit.click();
   await expect(add.getByLabel("Keterangan")).toHaveValue("");
+  await expect(add.getByRole("status").locator('[data-mood="saved"]')).toBeVisible();
   await expect(page.getByRole("link", { name: "Synthetic lunch", exact: true })).toBeVisible();
 
   await page.goto("/budgets?month=2026-11");
@@ -201,6 +213,7 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await expect(filterCategory).toHaveValue("");
   await filter.getByRole("button", { name: "Tapis" }).click();
   await expect(page.getByText("Tiada transaksi sepadan dengan penapis anda.")).toBeVisible();
+  await expect(page.locator('.records-empty [data-mood="searching"]')).toBeVisible();
   await page.getByText("Cari dan tapis").click();
   await filter.getByRole("link", { name: "Tetapkan semula" }).click();
   await page.getByRole("link", { name: "Synthetic lunch", exact: true }).click();

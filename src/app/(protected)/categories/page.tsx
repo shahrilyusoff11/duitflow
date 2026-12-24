@@ -2,6 +2,7 @@ import { requirePageUser } from "@/lib/auth/session";
 import { listCategories } from "@/lib/finance/dal";
 import { MutationForm } from "@/components/finance/mutation-form";
 import { CategoryMark } from "@/components/finance/category-mark";
+import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { Icon } from "@/components/icon";
 
 export const metadata = { title: "Kategori — DuitFlow" };
@@ -33,7 +34,7 @@ export default async function CategoriesPage() {
                 <MutationForm operation="updateCategory" id={category.id}><Fields name={category.name} type={category.transactionType} /></MutationForm>
                 <MutationForm operation="deleteCategory" id={category.id} label="Padam kategori" destructive />
               </details>
-            </section>) : <p>Belum ada kategori.</p>}
+            </section>) : <div className="empty-hint"><WalletMascot mood="planning" /><p>Belum ada kategori.</p></div>}
           </section>;
         })}
       </div>

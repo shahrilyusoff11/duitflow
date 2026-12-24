@@ -26,7 +26,7 @@
   border-radius: 20px;
 }
 .dashboard-card:target { box-shadow: var(--shadow); }
-.dashboard-card:focus-visible { outline: 2px solid #39715d; outline-offset: 2px; }
+.dashboard-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .activity-heading {
   display: flex;
   flex-wrap: wrap;
@@ -46,7 +46,7 @@
 .dashboard-empty { padding: 16px var(--activity-inset); color: var(--muted); font-size: 14px; }
 .dashboard-empty .activity-link { display: flex; width: fit-content; }
 .empty-ledger { display: grid; justify-items: center; text-align: center; gap: 6px; padding-block: 26px 16px; }
-.empty-ledger img { width: 112px; height: auto; margin-block: 2px; }
+.empty-ledger .wallet-mascot { width: 140px; }
 .empty-ledger h3 { color: var(--ink); font-size: 18px; font-weight: 600; margin-top: 6px; }
 .empty-ledger p { max-width: 420px; line-height: 1.6; }
 .activity-ledger :is(.ledger-columns, .ledger-list) { border-top: 0; }
@@ -82,12 +82,12 @@
 .calendar-grid span { color: var(--muted); align-content: center; }
 .calendar-grid span:nth-child(-n+7) { font-size: 11px; font-weight: 650; }
 .calendar-grid :nth-child(n+8) { min-height: 38px; border-radius: 7px; }
-.calendar-grid label { cursor: pointer; color: #813b1a; background: var(--peach); padding: 6px 4px 4px; font-weight: 650; }
-.calendar-grid i { display: block; height: 3px; margin-top: 3px; min-width: 3px; background: #a1401c; border-radius: 2px; }
-.calendar-grid label:hover { box-shadow: inset 0 0 0 1px #a1401c; }
-.calendar-grid label:has(:checked) { background: var(--ink); color: white; }
+.calendar-grid label { cursor: pointer; color: var(--warning); background: var(--peach); padding: 6px 4px 4px; font-weight: 650; }
+.calendar-grid i { display: block; height: 3px; margin-top: 3px; min-width: 3px; background: var(--warning); border-radius: 2px; }
+.calendar-grid label:hover { box-shadow: inset 0 0 0 1px var(--warning); }
+.calendar-grid label:has(:checked) { background: var(--ink); color: var(--paper); }
 .calendar-grid label:has(:checked) i { background: var(--peach); }
-.calendar-grid label:has(:focus-visible) { outline: 3px solid #387db0; outline-offset: 1px; }
+.calendar-grid label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 1px; }
 .calendar-selection {
   display: flex;
   flex-direction: column;
@@ -129,7 +129,7 @@
   border: 1px solid var(--ink);
   border-radius: 9px;
   background: var(--ink);
-  color: #fffefa;
+  color: var(--surface);
   box-shadow: 0 4px 14px #172e3426;
   font-size: 12px;
 }
@@ -150,7 +150,7 @@
 }
 .bill-forecast span { color: var(--muted); font-size: 13px; }
 .bill-forecast strong { font-size: 19px; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
-.overdue-link { color: #884027; margin-inline: var(--activity-inset); }
+.overdue-link { color: var(--warning); margin-inline: var(--activity-inset); }
 .bill-due-list { list-style: none; margin: 0; padding: 0 var(--activity-inset); }
 .bill-due-list li {
   display: grid;
@@ -175,12 +175,12 @@
   border-radius: 10px;
 }
 .bill-date small { margin-top: 4px; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
-.bill-due-list [data-soon="true"] :is(.bill-date, .bill-due-name span) { color: #91411d; }
+.bill-due-list [data-soon="true"] :is(.bill-date, .bill-due-name span) { color: var(--warning); }
 .bill-due-list [data-soon="true"] .bill-date { background: var(--peach); }
 .bill-due-name span { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
 .bill-due-amount { max-width: 124px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
 .bill-payment { display: grid; place-items: center; min-height: 44px; border-radius: 7px; color: var(--ink); background: var(--mint); font-size: 12px; font-weight: 650; }
-.bill-payment:hover { background: #8fdeb6; }
+.bill-payment:hover { background: light-dark(#8fdeb6, #2c574a); }
 @media (max-width: 385px) {
   .bill-due-list li { grid-template-columns: 37px minmax(0, 1fr) minmax(0, auto); gap: 4px 8px; }
   .bill-date { grid-row: span 2; }
@@ -196,8 +196,8 @@
 .budget-items h3 a { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--ink); }
 .budget-items h3 a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .budget-items h3 a svg { flex: none; }
-.budget-items .budget-warning { padding: 6px 9px; border-radius: 6px; background: #fff1e3; }
-.budget-items [data-status="EXCEEDED"] .budget-warning { color: #942f27; background: #fce8e6; }
+.budget-items .budget-warning { padding: 6px 9px; border-radius: 6px; background: light-dark(#fff1e3, var(--peach)); }
+.budget-items [data-status="EXCEEDED"] .budget-warning { color: var(--danger); background: var(--danger-bg); }
 .budget-items .budget-status { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 5px 8px; margin: 4px 0 0; }
 .budget-items .budget-usage { grid-column: 2; grid-row: 1; }
 .budget-items .budget-usage strong { font-size: 17px; }

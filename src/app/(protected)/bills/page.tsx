@@ -7,6 +7,7 @@ import { billScheduleLabel } from "@/lib/finance/bill-schedule";
 import { MutationForm } from "@/components/finance/mutation-form";
 import { CategorySelect, type Categories } from "@/components/finance/views";
 import { CategoryMark } from "@/components/finance/category-mark";
+import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { Icon } from "@/components/icon";
 import "./bills.css";
 
@@ -73,7 +74,11 @@ export default async function BillsPage() {
               </details>
             </section>),
           ])}
-        </div> : <section className="account-card"><h2>Bil anda</h2><p>Belum ada bil. Tambah bil bulanan atau tahunan untuk melihat tarikh bayaran di dashboard.</p></section>}
+        </div> : <section className="account-card empty-card">
+          <WalletMascot mood="resting" />
+          <h2>Belum ada bil</h2>
+          <p>Tambah bil bulanan atau tahunan untuk melihat tarikh bayaran di dashboard.</p>
+        </section>}
       </div>
       <section className="account-card manage-create bill-create" id="tambah-bil" tabIndex={-1} aria-labelledby="add-bill-heading">
         <h2 id="add-bill-heading"><Icon name="plus" />Tambah bil</h2>

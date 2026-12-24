@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/icon";
+import { WalletMascot } from "./wallet-mascot";
 import type { getUpcomingBills } from "@/lib/finance/dal";
 import { displayDate } from "@/lib/finance/dates";
 import { formatMyr } from "@/lib/finance/money";
@@ -37,8 +38,11 @@ export function UpcomingBills({ bills, today }: { bills: BillForecast; today: st
     </div>}
     {bills.overdue > 0 && <Link className="activity-link overdue-link" href="/bills#tertunggak">{bills.overdue} bil tertunggak <Icon name="arrow" size={15} /></Link>}
     {preview.length ? <BillDueList rows={preview} today={today} /> :
-      <div className="dashboard-empty">Tiada bil dijadualkan dalam 30 hari ini.
-        <Link className="activity-link" href="/bills#tambah-bil"><Icon name="plus" size={16} />Tambah bil</Link>
+      <div className="dashboard-empty empty-hint">
+        <WalletMascot mood="resting" />
+        <div>Tiada bil dijadualkan dalam 30 hari ini.
+          <Link className="activity-link" href="/bills#tambah-bil"><Icon name="plus" size={16} />Tambah bil</Link>
+        </div>
       </div>}
     {remaining.length > 0 && <details className="bill-disclosure">
       <summary>Lihat {remaining.length} lagi</summary>

@@ -8,6 +8,7 @@ import { invalidFiltersMessage, selectedMonth, type SearchParams } from "@/lib/f
 import { MutationForm } from "@/components/finance/mutation-form";
 import { BudgetStatus, CategorySelect, type Categories, MonthPicker } from "@/components/finance/views";
 import { CategoryMark } from "@/components/finance/category-mark";
+import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { Icon } from "@/components/icon";
 import { categoryHref } from "@/lib/finance/ledger-links";
 import { CopyBudgets } from "./copy-budgets";
@@ -43,7 +44,7 @@ function BudgetOverview({ plan }: { plan: Plan }) {
     <strong>{formatMyr(summary.outside)}</strong>
     <span>{unbudgeted.length ? <>{unbudgeted.length} kategori <Icon name="down" size={15} /></> : "Tiada belanja di luar bajet"}</span>
   </>;
-  return <section className="budget-overview" aria-label="Ringkasan bajet">
+  return <section className="budget-overview month-change" aria-label="Ringkasan bajet">
     <div className="budget-balance" data-negative={summary.remaining.startsWith("-")}>
       <div className="budget-dial" style={{ background: `conic-gradient(var(--usage) ${usage.clamp(0, 100).toFixed(1)}%, #ffffff30 0)` }}>
         <strong>
@@ -107,7 +108,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
         <a className="button" href="#tambah-bajet"><Icon name="plus" size={17} />Tambah bajet</a>
       </div>
     </header>
-    <BudgetOverview plan={plan} />
+    <BudgetOverview key={period} plan={plan} />
     <div className="manage-layout">
       <div className="manage-records">
         {previous >= "2000-01" && <CopyBudgets key={period} period={period}
@@ -136,7 +137,8 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
           ))}
         </div>}
         <Unbudgeted key={period} plan={plan} period={period} />
-        {!budgets.length && !plan.unbudgeted.length && !available.length && <section className="account-card">
+        {!budgets.length && !plan.unbudgeted.length && !available.length && <section className="account-card empty-card">
+          <WalletMascot mood="planning" />
           <h2>Belum ada bajet bulan ini</h2>
           <p>Tetapkan had untuk satu kategori dahulu. Bulan depan, anda boleh salin had dan ambang amaran yang sama.</p>
         </section>}

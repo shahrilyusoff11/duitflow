@@ -36,18 +36,24 @@
   border-radius: 14px;
   font-size: 15px;
   font-weight: 650;
-  color: #4a4941;
+  color: light-dark(#4a4941, #e0d9cc);
 }
 .workspace-nav a:hover { background: var(--sand); }
-.workspace-nav a[aria-current="page"] { color: var(--ink); border-color: currentColor; background: var(--orange); box-shadow: 2px 2px var(--ink); font-weight: 800; }
+.workspace-nav a[aria-current="page"] { color: var(--print); border-color: currentColor; background: var(--orange); box-shadow: 2px 2px var(--shade); font-weight: 800; }
 .workspace-nav a:nth-child(5) { margin-top: 22px; }
 .nav-short { display: none; }
 .account-menu { margin-top: auto; }
+@media (min-width: 1025px) {
+  .account-menu .theme-toggle { width: 100%; padding-inline: 15px; border-radius: 14px; border-color: transparent; background: transparent; margin-bottom: 8px; }
+  .account-menu .theme-toggle:hover { background: var(--sun); }
+  .account-menu .theme-toggle > span { justify-content: start; }
+  .account-menu .theme-toggle > span > span { position: static; clip-path: none; width: auto; height: auto; color: var(--ink); font-size: 14px; font-weight: 650; }
+}
 .account-owner { display: flex; align-items: center; gap: 10px; padding: 18px 6px 10px; border-top: 1px solid var(--line); }
 .account-owner strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
 .account-owner span { flex: none; width: 36px; height: 36px; display: grid; place-items: center; background: var(--lilac); border: var(--outline); font-weight: 800; border-radius: 50%; }
 .workspace-bar .quiet-button { font-size: 14px; width: 100%; justify-content: start; }
-.workspace-bar .quiet-button:hover { background: #ffefea; color: #8d3214; }
+.workspace-bar .quiet-button:hover { background: var(--danger-bg); color: var(--danger); }
 .workspace-main {
   width: min(1300px, 100%);
   margin-inline: auto;
@@ -109,7 +115,7 @@ span.month-step { opacity: .3; }
 }
 .month-options label { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 6px 8px; border-bottom: 1px solid var(--line); }
 .month-options select { min-height: 44px; padding-inline: 12px; font-size: 16px; border-radius: 8px; border: 1px solid var(--line); }
-.month-picker .month-options [aria-current] { color: white; background: var(--ink); }
+.month-picker .month-options [aria-current] { color: var(--paper); background: var(--ink); }
 .month-options .current-month { grid-column: 1 / -1; background: var(--sand); color: var(--green); }
 .workspace-tools :is(.button, .quiet-button) { min-height: 46px; }
 .workspace-main .button svg { flex: none; }
@@ -146,21 +152,21 @@ span.month-step { opacity: .3; }
 .settings-guide { margin-top: 14px; border-top: 1px solid var(--line); }
 .settings-guide[open] { padding-bottom: 8px; }
 
-.manage-create { background: #fffefe; }
+.manage-create { background: var(--surface); }
 .manage-create > h2 { display: flex; align-items: center; gap: 10px; }
 .manage-create > h2 svg { width: 32px; height: 32px; padding: 5px; stroke-width: 2; border: var(--outline); border-radius: 50%; background: var(--sun); }
 .manage-create:target { box-shadow: var(--shadow); }
 .settings-index .account-card { background: var(--lilac); }
-.settings-profile > div { border-color: #1e1d1938; }
+.settings-profile > div { border-color: light-dark(#1e1d1938, #ffffff38); }
 .settings-profile dt { color: var(--ink); }
 .settings-index nav { border: var(--outline); border-radius: 16px; padding: 8px; background: var(--surface); }
 .settings-heading :is(h2,h3) { display: flex; gap: 12px; align-items: center; }
 .settings-heading svg { box-sizing: content-box; background: var(--lilac); padding: 9px; border-radius: 12px; border: var(--outline); }
-#telegram .settings-heading svg { background: #c4e7fd; }
+#telegram .settings-heading svg { background: light-dark(#c4e7fd, #234362); }
 #telegram .finance-form { padding-block: 5px; }
 .ai-settings .account-card:target, #telegram:target { box-shadow: var(--shadow); }
 .ai-settings .account-card p, .settings-guide p { font-size: 14px; line-height: 1.65; }
-.settings-guide p { margin-block: 8px; color: #45443f; }
+.settings-guide p { margin-block: 8px; color: light-dark(#45443f, var(--muted)); }
 .ai-settings p > strong { color: var(--ink); }
 @media (min-width: 1025px) and (min-height: 820px) {
   .manage-create { position: sticky; top: 24px; }
@@ -170,7 +176,7 @@ span.month-step { opacity: .3; }
   .workspace::before { display: none; }
   .workspace-header { position: static; height: auto; overflow: visible; border: 0; border-bottom: var(--outline); }
   .workspace-bar { flex-direction: row; align-items: center; justify-content: space-between; min-height: 72px; gap: 12px; padding: 10px 4%; }
-  .account-menu { margin-top: 0; }
+  .account-menu { display: flex; align-items: center; gap: 10px; margin-top: 0; }
   .workspace-bar .quiet-button { min-height: 44px; border-color: var(--ink); border-radius: 40px; color: var(--ink); padding-inline: 14px; gap: 8px; }
   .signout-control .form-feedback { position: absolute; right: 12px; top: 60px; padding: 8px; background: var(--surface); z-index: 1; }
   .workspace-nav {
@@ -219,6 +225,9 @@ span.month-step { opacity: .3; }
 @media (max-width: 357px) {
   .workspace-heading:has(.month-picker) { grid-template-columns: 1fr; }
   .workspace-tools .button { grid-column: 1; grid-row: auto; width: 100%; }
+  .workspace-bar { gap: 6px; padding-inline: 12px; }
+  .account-menu { gap: 6px; }
+  .workspace-bar .quiet-button { padding-inline: 10px; }
   .workspace-bar .quiet-button svg { display: none; }
   .workspace-heading .button { padding-inline: 10px; }
   .workspace-nav a { font-size: 9.5px; }
@@ -232,7 +241,7 @@ span.month-step { opacity: .3; }
 .record-summary > strong { font-size: clamp(24px, 2.6vw, 36px); letter-spacing: -.04em; }
 .record-summary > strong[data-flow="INCOME"] { color: var(--green); }
 .record-summary dl { margin-top: 20px; font-size: 14px; }
-.record-summary dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; border-top: 1px dashed #b8b4ab; padding-block: 12px; }
+.record-summary dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; border-top: 1px dashed var(--line); padding-block: 12px; }
 .record-summary dt { color: var(--muted); }
 .record-summary dd { text-align: end; font-weight: 700; }
 .detail-layout .entry-form + form { border-top: 1px solid var(--line); padding-top: 18px; }

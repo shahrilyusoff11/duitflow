@@ -27,7 +27,7 @@
   padding: 6px 11px;
   border-radius: 8px;
   color: var(--ink);
-  background: #eee7ff;
+  background: var(--iris);
   font-size: 13px;
   font-weight: 600;
   min-height: 36px;
@@ -37,11 +37,11 @@
 .date-presets { margin: 2px 0 14px; }
 .date-presets a { border: 1px solid var(--line); background: var(--surface); }
 .active-filters a:hover, .date-presets a:hover { background: var(--lilac); }
-.ledger-totals { display: flex; flex-wrap: wrap; gap: 12px 18px; padding: 16px var(--activity-inset); background: var(--ink); color: white; }
+.ledger-totals { display: flex; flex-wrap: wrap; gap: 12px 18px; padding: 16px var(--activity-inset); background: var(--inverse); color: white; }
 .ledger-totals > div { flex: 1 1 120px; min-width: 0; }
-.ledger-totals dt { font-size: 12px; color: var(--surface); }
+.ledger-totals dt { font-size: 12px; color: #fffefa; }
 .ledger-totals dd { font-size: clamp(18px, 1.7vw, 24px); font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
-.ledger-totals div:last-child:not(:first-child) dd { color: var(--sun); }
+.ledger-totals div:last-child:not(:first-child) dd { color: #ffda66; }
 .ledger-totals div:last-child:not(:first-child) { flex-basis: 142px; }
 .record-filters { padding: 0 var(--activity-inset) 8px; }
 .record-filters summary { display: flex; width: fit-content; align-items: center; gap: 8px; list-style: none; }

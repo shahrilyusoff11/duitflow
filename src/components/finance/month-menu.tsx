@@ -39,7 +39,7 @@ export function MonthMenu({ period, current }: { period: string; current: string
   }} onKeyDown={(event) => {
     if (event.key === "Escape" && open) dismiss();
   }}>
-    <summary aria-label={`Pilih bulan, ${label}`}><Icon name="calendar" />{label}<Icon name="chevron" size={15} /></summary>
+    <summary aria-label={`Pilih bulan, ${label}`}><Icon name="calendar" /><span className="month-change">{label}</span><Icon name="chevron" size={15} /></summary>
     <div className="month-options">
       <label>Tahun
         <select value={year} onChange={(event) => setYear(event.target.value)}>

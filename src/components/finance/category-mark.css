@@ -5,12 +5,12 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--edge);
   background: var(--peach);
   color: var(--ink);
 }
 .category-mark:is([data-icon="income"], [data-icon="wallet"], [data-icon="briefcase"]) { background: var(--mint); }
-.category-mark:is([data-icon="home"], [data-icon="car"]) { background: #c6e5fc; }
+.category-mark:is([data-icon="home"], [data-icon="car"]) { background: light-dark(#c6e5fc, #26465f); }
 .category-mark[data-icon="receipt"] { background: var(--sun); }
-.category-mark[data-icon="health"] { background: #ffb8c8; }
+.category-mark[data-icon="health"] { background: light-dark(#ffb8c8, #653245); }
 .category-mark[data-icon="ticket"] { background: var(--lilac); }

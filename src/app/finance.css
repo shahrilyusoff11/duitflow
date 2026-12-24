@@ -7,8 +7,8 @@
   font: 500 16px/1.4 var(--dm), sans-serif;
   min-height: 46px;
   padding: 10px 12px;
-  border: 1px solid #a09f98;
-  background: white;
+  border: 1px solid light-dark(#a09f98, #827b72);
+  background: light-dark(white, #1d1b19);
   color: var(--ink);
   border-radius: 11px;
   width: 100%;
@@ -16,15 +16,15 @@
 }
 .finance-form :is(input, select):hover, .filter-form :is(input,select):hover { border-color: var(--ink); }
 .finance-form :is(input,select):not([type=radio]):focus, .filter-form :is(input,select):focus { outline: 2px solid var(--ink); outline-offset: 1px; }
-.finance-form input::placeholder { color: #73726b; }
+.finance-form input::placeholder { color: light-dark(#73726b, #a39b90); }
 .finance-form .consent-label { flex-direction: row; align-items: start; padding: 16px; background: var(--sand); border-radius: 12px; gap: 12px; cursor: pointer; max-width: 75ch; }
 .finance-form .consent-label input { flex: 0 0 20px; width: 20px; height: 20px; min-height: 20px; padding: 0; margin-top: 2px; accent-color: var(--ink); }
 .finance-form button:not(.button,.quiet-button) { min-height: 44px; border: 1px solid var(--line); border-radius: 30px; padding: 9px 15px; font-size: 14px; font-weight: 650; }
-.finance-form button.danger:not(.button) { border-color: #d5a495; color: #982d1b; background: #fff4ed; }
-.finance-form button.danger:hover { background: #ffe0d4; }
-.form-error, .budget-warning { color: #8f3819; }
-.form-error { background: #ffeadb; }
-.form-success { background: #def6e8; color: var(--green); }
+.finance-form button.danger:not(.button) { border-color: light-dark(#d5a495, #99564e); color: var(--danger); background: var(--danger-bg); }
+.finance-form button.danger:hover { background: var(--danger-hover); }
+.form-error, .budget-warning { color: var(--warning); }
+.form-error { background: light-dark(#ffeadb, var(--peach)); }
+.form-success { background: light-dark(#def6e8, var(--mint)); color: var(--green); }
 .form-success, .form-error { padding: 12px 14px; margin-block: 16px 4px; font-size: 14px; font-weight: 650; border-radius: 10px; }
 .empty-state { padding-block: 22px; color: var(--muted); }
 .budget-status { --bar: var(--green); font-size: 14px; margin-block: 12px; }
@@ -32,9 +32,9 @@
 .budget-usage strong { color: var(--bar); font-size: 26px; font-weight: 650; letter-spacing: -.045em; line-height: 1.2; }
 .budget-remaining { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--line); }
 .trend-chart .chart-empty { margin-block: 18px 4px; }
-.budget-status[data-status="WARNING"] { --bar: #97400d; }
-.budget-status[data-status="EXCEEDED"] { --bar: #a12c23; }
-.budget-status progress { appearance: none; display: block; height: 11px; border: 1px solid var(--ink); border-radius: 9px; overflow: hidden; width: 100%; margin-block: 12px; background: var(--sand); }
+.budget-status[data-status="WARNING"] { --bar: var(--warning); }
+.budget-status[data-status="EXCEEDED"] { --bar: var(--danger); }
+.budget-status progress { appearance: none; display: block; height: 11px; border: 1px solid var(--edge); border-radius: 9px; overflow: hidden; width: 100%; margin-block: 12px; background: var(--sand); }
 .budget-status progress::-webkit-progress-bar { background: var(--sand); }
 .budget-status progress::-webkit-progress-value { background: var(--fill); border-radius: 9px; }
 .budget-status progress::-moz-progress-bar { background: var(--fill); }
@@ -45,14 +45,14 @@
 .budget-status p:last-child { margin-top: 8px; font-size: 12px; }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--ink); font-weight: 600; }
 .legend span { display: inline-flex; align-items: center; gap: 7px; }
-.legend span::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #6bd1a2; border: 1px solid var(--ink); }
+.legend span::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #6bd1a2; border: 1px solid var(--edge); }
 .legend span + span::before { background: #b5a1f1; }
 .chart-frame { display: grid; grid-template-columns: fit-content(28%) 1fr; gap: 10px; margin: 22px 0 8px; }
 .plot-scale { display: flex; flex-direction: column; justify-content: space-between; height: 146px; font-size: 10px; line-height: 1.2; color: var(--muted); }
 .plot { display: flex; gap: 4px; background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 48px) top / 100% 145px no-repeat; }
 .plot-month { flex: 1; text-align: center; min-width: 0; font-size: 12px; }
-.plot-pair { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 145px; border-bottom: 1px solid var(--ink); margin-bottom: 7px; }
-.plot-pair i { width: min(24px, 40%); background: #6bd1a2; border-radius: 6px 6px 0 0; box-shadow: inset 0 0 0 1px var(--ink); }
+.plot-pair { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 145px; border-bottom: 1px solid var(--edge); margin-bottom: 7px; }
+.plot-pair i { width: min(24px, 40%); background: #6bd1a2; border-radius: 6px 6px 0 0; box-shadow: inset 0 0 0 1px var(--print); }
 .plot-pair i + i { background: #b5a1f1; }
 details summary { min-height: 44px; align-content: center; color: var(--ink); font-size: 14px; font-weight: 650; }
 .chart-data table { width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -86,9 +86,9 @@ details summary { min-height: 44px; align-content: center; color: var(--ink); fo
 .category-editor summary > svg { margin-left: auto; }
 .category-editor summary:hover strong { text-decoration: underline; text-underline-offset: 4px; }
 .category-editor .finance-form:last-child { margin-bottom: 20px; }
-.account-card code { padding: 2px 5px; border-radius: 4px; background: var(--sand); color: #443735; }
+.account-card code { padding: 2px 5px; border-radius: 4px; background: var(--sand); color: var(--ink); }
 .loading-state { padding-block: 20px; }
-.skeleton-heading, .skeleton-card span { display: block; background: #e8e4d8; border-radius: 6px; }
+.skeleton-heading, .skeleton-card span { display: block; background: var(--line); border-radius: 6px; }
 .skeleton-heading { width: min(360px, 80%); height: 34px; margin-block: 20px; }
 .skeleton-card span:first-child { width: 55%; height: 18px; margin-bottom: 20px; }
 .skeleton-card span:last-child { width: 75%; height: 30px; }

@@ -26,6 +26,12 @@ The redesigned interface is in the local checkout. The public release has
 its own deployment history. See the [design notes and artwork](docs/DESIGN.md)
 and the [mobile landing page](docs/screenshots/landing-mobile.png).
 
+The web app follows the device theme until you choose **Mod gelap** or
+**Mod terang**. The button is in the top bar or, on a signed-in desktop,
+above the account name. The browser remembers your choice. Preview the
+[dark dashboard](docs/screenshots/dashboard-dark-desktop.png) and
+[wallet illustrations](docs/screenshots/dashboard-empty-dark.png).
+
 ![DuitFlow local landing page](docs/screenshots/landing-desktop.png)
 
 ## Explore the read-only demo

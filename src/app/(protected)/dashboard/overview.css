@@ -17,9 +17,9 @@
   border-radius: 24px;
 }
 .dashboard-shortcuts a svg:last-child { color: var(--muted); }
-.dashboard-shortcuts a:hover { background: #ede8db; }
-.dashboard-shortcuts a[data-alert="true"] { background: #ffe1c9; color: #802f0a; }
-.dashboard-shortcuts a[data-alert="true"]:hover { background: #ffd0ab; }
+.dashboard-shortcuts a:hover { background: var(--sand); }
+.dashboard-shortcuts a[data-alert="true"] { background: light-dark(#ffe1c9, var(--peach)); color: var(--warning); }
+.dashboard-shortcuts a[data-alert="true"]:hover { background: light-dark(#ffd0ab, #6a422d); }
 @media (max-width: 915px) {
   .dashboard-shortcuts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; margin-top: 16px; }
   .dashboard-shortcuts a { justify-content: start; padding: 6px 10px; }

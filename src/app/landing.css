@@ -6,17 +6,17 @@
 }
 .hero-art { width: 100%; height: auto; }
 .hero h1 { font: 800 min(5.78vw, 78px)/.99 var(--display); letter-spacing: -.038em; text-wrap: initial; }
-.hero h1 em, .how h2 em { color: #f35a20; font-style: normal; }
+.hero h1 em, .how h2 em { color: light-dark(#e95319, var(--orange)); font-style: normal; }
 .hero h1 span { position: relative; display: inline-block; }
 .hero h1 svg { position: absolute; bottom: -.185em; left: 0; width: 99%; height: .22em; color: var(--ink); }
-.hero-copy p { max-width: min(92%, 466px); margin-block: 36px 30px; color: #46443f; font-size: clamp(17px, 1.48vw, 20px); line-height: 1.55; letter-spacing: -.02em; }
+.hero-copy p { max-width: min(92%, 466px); margin-block: 36px 30px; color: light-dark(#46443f, var(--muted)); font-size: clamp(17px, 1.48vw, 20px); line-height: 1.55; letter-spacing: -.02em; }
 .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px clamp(16px, 2.4vw, 36px); }
-.hero-actions .button, .how .button { padding: 16px 26px; font-size: 17px; gap: 18px; border: 2px solid var(--ink); box-shadow: var(--shadow); }
+.hero-actions .button, .how .button { padding: 16px 26px; font-size: 17px; gap: 18px; border: 2px solid var(--print); box-shadow: var(--shadow); }
 .hero-actions .button:active, .how .button:active { box-shadow: none; }
 .hero-secondary { display: inline-flex; align-items: center; min-height: 44px; gap: 10px; font-weight: 700; font-size: 15px; }
 .hero-secondary svg { width: 30px; height: 30px; padding: 5px; border: var(--outline); border-radius: 50%; transition: background .18s, translate .18s; }
 .hero-secondary:hover svg { background: var(--sun); translate: 0 3px; }
-.preview-band { background: #f5f1e6; border-block: var(--outline); padding-block: clamp(32px, 3.2vw, 50px) 24px; }
+.preview-band { background: light-dark(#f5f1e6, #201f1d); border-block: var(--outline); padding-block: clamp(32px, 3.2vw, 50px) 24px; }
 .preview-layout { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 26px 16px; }
 .preview-title, .preview-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
 .home h2 { font: 800 clamp(30px, 3.1vw, 42px)/1.05 var(--display); letter-spacing: -.028em; }
@@ -33,19 +33,24 @@
 .how { text-align: center; }
 .how h2, .faq h2 { font-size: clamp(36px, 4.5vw, 62px); }
 .step-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 40px; margin-block: 52px 42px; }
-.step-grid article > span { display: inline-grid; place-items: center; background: var(--sun); border: 2px solid var(--ink); border-radius: 22px; width: 64px; height: 64px; transform: rotate(-8deg); box-shadow: var(--shadow); }
+.step-grid article > span { display: inline-grid; place-items: center; background: var(--sun); border: 2px solid var(--print); border-radius: 22px; width: 64px; height: 64px; transform: rotate(-8deg); box-shadow: var(--shadow); }
 .step-grid article:nth-child(2) span { background: var(--lilac); transform: rotate(7deg); }
 .step-grid article:nth-child(3) span { background: var(--mint); }
 .step-grid h3 { font: 800 26px/1.15 var(--display); margin-block: 24px 10px; letter-spacing: -.03em; }
 .step-grid p, .faq p { line-height: 1.65; color: var(--muted); }
 .step-grid p { margin-inline: auto; max-width: 34ch; }
 .faq { display: grid; grid-template-columns: 1fr 1.5fr; gap: 28px; border-top: var(--outline); }
-.faq details { border-bottom: 1px solid #c4bfb3; }
+.faq details { border-bottom: 1px solid var(--line); }
 .faq summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 18px; font-weight: 700; padding-block: 18px; list-style: none; color: var(--ink); }
 .faq summary::-webkit-details-marker { display: none; }
 .faq details[open] svg { transform: rotate(45deg); }
 .faq p { padding: 0 30px 22px 0; }
 
+@media (min-width: 761px) and (max-width: 990px) {
+  .header-nav { gap: 18px; }
+  .site-header .brand { font-size: 26px; }
+  .site-header .button { padding-inline: 16px; }
+}
 @media (max-width: 990px) {
   .hero-actions { gap: 16px; }
   .hero-actions .button { padding: 13px 17px; font-size: 15px; gap: 9px; }

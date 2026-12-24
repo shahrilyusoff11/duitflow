@@ -7,7 +7,7 @@ body:has(.quick-entry[open]) { overflow: hidden; }
   padding: 20px clamp(16px, 4vw, 28px) 26px;
   color: var(--ink);
   background: var(--surface);
-  border: 2px solid var(--ink);
+  border: 2px solid var(--edge);
   border-radius: 22px;
   box-shadow: 0 24px 80px #0c222c40;
   overscroll-behavior: contain;
@@ -31,7 +31,7 @@ body:has(.quick-entry[open]) { overflow: hidden; }
 }
 .quick-direction label:has(:checked) { box-shadow: 0 0 0 1px var(--ink); background: var(--lilac); color: var(--ink); }
 .quick-direction label:last-child:has(:checked) { background: var(--mint); }
-.quick-direction label:has(:focus-visible) { outline: 3px solid #387db0; }
+.quick-direction label:has(:focus-visible) { outline: 3px solid var(--focus); }
 .quick-entry .quick-direction input { width: 1px; min-height: 0; padding: 0; border: 0; }
 .quick-entry input[name="amount"] { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .quick-entry footer { margin-top: 6px; }
@@ -48,12 +48,13 @@ body:has(.quick-entry[open]) { overflow: hidden; }
   padding: 8px 8px 8px 18px;
   font-size: 14px;
   color: white;
-  background: var(--ink);
+  background: var(--inverse);
+  border: var(--outline);
   border-radius: 14px;
   box-shadow: 0 6px 24px #182f3338;
 }
-.entry-receipt > svg { color: #a7eac3; flex: none; }
-.entry-receipt a { display: block; text-decoration: underline; color: var(--peach); padding-block: 6px; }
+.entry-receipt time { white-space: nowrap; font-weight: 700; }
+.entry-receipt a { display: block; text-decoration: underline; color: #ffcfb6; padding-block: 6px; }
 @media (max-width: 1024px) {
   .entry-receipt { bottom: calc(88px + env(safe-area-inset-bottom)); }
 }

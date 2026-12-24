@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { mutateFinance } from "@/app/(protected)/actions";
 import { Icon } from "@/components/icon";
+import { WalletMascot } from "./wallet-mascot";
 import { displayDate } from "@/lib/finance/dates";
 import "./quick-transaction.css";
 
@@ -73,8 +74,8 @@ export function QuickTransaction({ period, children }: { period: string; childre
       </form>
     </dialog>}
     {savedDate && <div className="entry-receipt" role="status">
-      <Icon name="check" />
-      <div>Transaksi disimpan untuk {displayDate(savedDate)}.
+      <WalletMascot mood="saved" />
+      <div>Transaksi disimpan untuk <time dateTime={savedDate}>{displayDate(savedDate)}</time>.
         {otherMonth && <Link href={`/dashboard?month=${savedDate.slice(0, 7)}`}>Lihat bulan tersebut</Link>}
       </div>
       <button aria-label="Tutup pemberitahuan" onClick={() => setSavedDate("")}><Icon name="close" /></button>

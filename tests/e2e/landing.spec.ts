@@ -1,11 +1,60 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function waitForArtwork(page: Page) {
+  await page.locator(".hero-art").evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+    await document.fonts.ready;
+    // Decoding can resolve before the first painted frame on mobile.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
+
+test("appearance follows the device until an explicit choice and respects reduced motion", async ({ page }, testInfo) => {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/");
+  const light = page.getByRole("button", { name: "Mod terang" });
+  const dark = page.getByRole("button", { name: "Mod gelap" });
+  const paper = () => page.locator("body").evaluate(el => getComputedStyle(el).backgroundColor);
+  await expect(light).toBeVisible();
+  const night = await paper();
+  await waitForArtwork(page);
+  await page.screenshot({ path: testInfo.outputPath("landing-dark.png"), scale: "css" });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await expect(dark).toBeVisible();
+  expect(await paper()).not.toBe(night);
+  await dark.press("Enter");
+  await expect(light).toBeVisible();
+  await page.getByRole("button", { name: "Jun 2026" }).click();
+  await expect(page.locator(".month-change")).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".net-panel .metric-amount")).toHaveText("RM 1,359.70");
+  await page.reload();
+  await expect(light).toBeVisible();
+  expect(await paper()).toBe(night);
+  await page.goto("/demo");
+  expect(await paper()).toBe(night);
+  await light.click();
+  await page.goto("/sign-in");
+  await expect(dark).toBeVisible();
+  expect(await paper()).not.toBe(night);
+});
+
+test("theme choice still works when site storage is blocked", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Blocked", "SecurityError"); } });
+  });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Mod gelap" }).click();
+  await expect(page.getByRole("button", { name: "Mod terang" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
 
 test("Malay landing page supports keyboard navigation and working section links", async ({ page }, testInfo) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto("/");
-  await page.locator(".hero-art").evaluate((image: HTMLImageElement) => image.decode());
-  await page.screenshot({ path: testInfo.outputPath("landing.png"), fullPage: true, scale: "css" });
+  await waitForArtwork(page);
+  await page.screenshot({ path: testInfo.outputPath("landing.png"), fullPage: true, scale: "css", animations: "disabled" });
   await expect(page.locator("html")).toHaveAttribute("lang", "ms-MY");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Kewangan harian,");
   await expect(page.getByText("Demo portfolio", { exact: true })).toBeVisible();

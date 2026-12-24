@@ -12,6 +12,7 @@ import { categoryHref } from "@/lib/finance/ledger-links";
 import { Decimal } from "@/lib/finance/money";
 import { RecentActivity } from "@/components/finance/recent-activity";
 import { UpcomingBills } from "@/components/finance/upcoming-bills";
+import { WalletMascot } from "@/components/finance/wallet-mascot";
 import "./activity.css";
 import "./overview.css";
 
@@ -49,7 +50,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         </QuickTransaction> : <Link className="button" href="/categories">Tambah kategori</Link>}
       </div>
     </header>
-    <div className="month-overview">
+    <div className="month-overview month-change" key={period}>
       <Summary totals={dashboard} period={period} linkRecords />
       {(hasTrend || budgets.length > 0 || bills.overdue > 0 || bills.occurrences.length > 0) &&
         <nav className="dashboard-shortcuts" aria-label="Bahagian dashboard">
@@ -83,7 +84,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
               </Link></h3>
               <BudgetStatus budget={budget} compact />
             </section>
-          )}</div> : <p className="dashboard-empty">Tetapkan had belanja mengikut kategori untuk memantau baki dan menerima amaran.</p>}
+          )}</div> : <div className="dashboard-empty empty-hint">
+            <WalletMascot mood="planning" />
+            <p>Tetapkan had belanja mengikut kategori untuk memantau baki dan menerima amaran.</p>
+          </div>}
         </section>
       </div>
       {hasSpending && <section id="kategori" tabIndex={-1} className="dashboard-card" aria-labelledby="breakdown-title">

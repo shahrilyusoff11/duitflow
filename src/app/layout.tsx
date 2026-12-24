@@ -12,7 +12,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ms-MY" className={`${sans.variable} ${display.variable}`}>
+    <html lang="ms-MY" className={`${sans.variable} ${display.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Restore only an explicit choice before first paint. CSS follows the device otherwise. */}
+        <script dangerouslySetInnerHTML={{ __html: `
+          try {
+            const theme = localStorage.getItem("duitflow-theme");
+            if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
+          } catch {}
+        ` }} />
+      </head>
       <body>{children}</body>
     </html>
   );

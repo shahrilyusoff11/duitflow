@@ -9,6 +9,7 @@ import { MutationForm } from "@/components/finance/mutation-form";
 import { TransactionFields } from "@/components/finance/views";
 import { TypeCategoryFields } from "@/components/finance/type-category-fields";
 import { TransactionLedger } from "@/components/finance/transaction-ledger";
+import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { Icon } from "@/components/icon";
 import "./transactions.css";
 
@@ -71,7 +72,9 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           {!direction && <div><dt>Pendapatan bersih</dt><dd>{formatMyr(result.net)}</dd></div>}
         </dl>}
         {result.rows.length ? <TransactionLedger rows={result.rows} query={ledgerQuery(filters)} /> :
-          <div className="records-empty"><Icon name="book" size={26} /><p>{result.total ? "Tiada rekod pada halaman ini." : active.length ? "Tiada transaksi sepadan dengan penapis anda." : "Belum ada transaksi pada halaman ini."}</p>
+          <div className="records-empty">
+            <WalletMascot mood={result.total || active.length ? "searching" : "welcome"} />
+            <p>{result.total ? "Tiada rekod pada halaman ini." : active.length ? "Tiada transaksi sepadan dengan penapis anda." : "Belum ada transaksi. Mulakan dengan catatan pertama anda."}</p>
             {result.total > 0 ? <Link className="text-link" href={ledgerHref({ ...filters, page: 1 })}>Halaman pertama</Link> :
               active.length > 0 && <Link className="text-link" href="/transactions#rekod">Papar semua transaksi</Link>}
           </div>}

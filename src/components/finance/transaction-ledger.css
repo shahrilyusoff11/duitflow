@@ -12,12 +12,12 @@
 .ledger-list { padding: 0; margin: 0; list-style: none; }
 .ledger-list li + li { border-top: 1px solid var(--line); }
 .ledger-row { min-height: 65px; padding-block: 12px; line-height: 1.35; transition: background .15s ease; }
-.ledger-row:hover { background: #fff5d6; }
+.ledger-row:hover { background: light-dark(#fff5d6, var(--sand)); }
 .ledger-list li:last-child .ledger-row { border-radius: 0 0 20px 20px; }
 .ledger-row:focus-visible { outline-offset: -4px; }
 .ledger-name, .ledger-money { min-width: 0; font-size: 15px; font-weight: 700; letter-spacing: -.015em; }
 .ledger-money { font-variant-numeric: tabular-nums; }
-.ledger-row[data-flow="INCOME"] .ledger-money { color: #206747; }
+.ledger-row[data-flow="INCOME"] .ledger-money { color: var(--green); }
 .ledger-category { justify-self: start; color: var(--muted); font-size: 13px; }
 .ledger-date { font-size: 14px; color: var(--muted); }
 @container (max-width: 635px) {

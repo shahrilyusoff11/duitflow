@@ -1,4 +1,5 @@
 import { Brand } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 import "../finance.css";
 import "./workspace.css";
 import { SignOutButton } from "@/components/auth/auth-buttons";
@@ -14,6 +15,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
         <Brand href="/dashboard" />
         <FinanceNavigation />
         <div className="account-menu">
+          <ThemeToggle />
           <div className="account-owner">
             <span aria-hidden="true">{Array.from(user.name.trim())[0]?.toUpperCase()}</span>
             <strong>{user.name}</strong>

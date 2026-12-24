@@ -16,6 +16,24 @@ The skip link goes directly to the main content. The month picker supports
 the keyboard and Escape. The public demo uses section links with a fixed
 set of synthetic examples.
 
+## Appearance and motion
+
+The initial palette follows the device. The moon switches to **Mod gelap**
+and the sun to **Mod terang**. Only this preference is saved in browser
+storage under `duitflow-theme`. If storage is blocked the switch still works
+until the page reloads. Dark mode keeps the orange actions and uses gold,
+mint and lavender text on darker summary cards.
+
+The [small wallet illustrations](../src/components/finance/wallet-mascot.tsx)
+are inline SVGs. A coin introduces the first transaction, a pencil marks an
+empty budget and a sleeping wallet marks an empty bill schedule. A magnifier
+appears when filters find no records. After a confirmed transaction save,
+the wallet winks beside the text confirmation. The illustration is decorative
+and the text remains available to screen readers.
+
+The device's reduced motion setting disables the animations, including
+button presses and month transitions. The confirmation keeps a static wink.
+
 ## Type and artwork
 
 The Latin variable font files in [src/app/fonts](../src/app/fonts) come from

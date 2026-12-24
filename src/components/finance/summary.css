@@ -14,12 +14,12 @@
   overflow-wrap: anywhere;
   box-shadow: var(--shadow);
 }
-.net-panel { background: var(--sun); }
-.flow-income { background: var(--mint); }
-.flow-expense { background: var(--lilac); }
+.summary-grid .net-panel { background: var(--sun); color: light-dark(var(--print), #ffe293); border-color: light-dark(var(--print), #b79137); }
+.summary-grid .flow-income { background: var(--mint); color: light-dark(var(--print), #a7f1cd); border-color: light-dark(var(--print), #5eae89); }
+.summary-grid .flow-expense { background: var(--lilac); color: light-dark(var(--print), #e1d2ff); border-color: light-dark(var(--print), #9a85c9); }
 .summary-grid :is(h2,h3) { display: flex; gap: 10px; align-items: center; font-weight: 750; font-size: clamp(14px, 1.52cqi, 18px); letter-spacing: -.025em; line-height: 1.25; text-wrap: initial; }
 .summary-grid :is(h2,h3) svg { stroke-width: 2; }
-.summary-grid p { font-weight: 500; font-size: clamp(12px, 1.2cqi, 14px); line-height: 1.35; margin-top: 8px; color: #39382f; letter-spacing: -.015em; }
+.summary-grid p { font-weight: 500; font-size: clamp(12px, 1.2cqi, 14px); line-height: 1.35; margin-top: 8px; color: light-dark(#39382f, #e3dcd2); letter-spacing: -.015em; }
 .summary-grid p span { white-space: nowrap; font-weight: 700; }
 .metric-amount { display: block; font-size: clamp(26px, 3.48cqi, 46px); font-weight: 800; line-height: 1.08; letter-spacing: -.055em; margin-top: 22px; }
 .metric-amount small { font-size: .64em; letter-spacing: -.04em; }
@@ -28,7 +28,7 @@
 .summary-grid section:has(.metric-amount[data-long="true"]) .mini-trend { display: none; }
 .metric-link { position: absolute; inset: 0; border-radius: inherit; transition: background .18s; }
 .metric-link svg { position: absolute; right: 6%; top: clamp(17px, 2cqi, 28px); }
-.metric-link:hover { background: #ffffff34; }
+.metric-link:hover { background: light-dark(#ffffff34, #ffffff0f); }
 .metric-link:hover svg { translate: 2px -2px; }
 @container (max-width: 920px) {
   .mini-trend { width: 21%; bottom: 33%; }
@@ -42,7 +42,7 @@
   .net-panel .metric-amount { font-size: clamp(32px, 8vw, 44px); }
   .net-panel .metric-amount[data-long="true"] { font-size: clamp(24px, 6vw, 38px); }
   .net-panel .mini-trend { width: min(27%, 132px); right: 5%; bottom: 29%; }
-  .summary-grid > section { border-radius: 16px; box-shadow: 2px 2px var(--ink); }
+  .summary-grid > section { border-radius: 16px; box-shadow: 2px 2px var(--shade); }
   .metric-link svg { top: 17px; right: 12px; }
 }
 @container (max-width: 547px) {

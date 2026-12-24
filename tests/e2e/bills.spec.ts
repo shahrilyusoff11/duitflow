@@ -15,6 +15,7 @@ test("dashboard shows a recurring bill and confirmation records its actual payme
   const upcoming = page.getByRole("region", { name: "Bil akan datang", exact: true });
   await billsTab.click();
   await expect(billsTab).toHaveAttribute("aria-current", "page");
+  await expect(page.locator('.empty-card [data-mood="resting"]')).toBeVisible();
   await page.getByRole("link", { name: "Tambah bil", exact: true }).click();
   await expect(page).toHaveURL(/\/bills#tambah-bil$/);
   const create = page.getByRole("region", { name: "Tambah bil", exact: true });

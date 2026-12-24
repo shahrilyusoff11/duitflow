@@ -8,6 +8,24 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Appearance and wallet feedback — 24 December 2026, local checkout
+
+- [x] Added device-aware light and dark themes across the web app. The
+  manual choice persists in the browser. The read-only demo has the
+  appearance switch in its header and still has no finance controls.
+- [x] Added [wallet illustrations](screenshots/dashboard-empty-dark.png)
+  for empty lists and filtered results. The wallet [winks after a confirmed
+  save](screenshots/saved-dark-mobile.png). Reduced motion disables the wink
+  animation, button movement and month transitions. See the
+  [dark dashboard](screenshots/dashboard-dark-desktop.png).
+- [x] ESLint, typecheck, the production build, 501 unit and integration
+  tests and 46 desktop and mobile Chromium tests passed on Node 26.11.1.
+  Additional checks verified the open, closed and reopened eye states and
+  checked the signed-in layouts at 14 widths from 320 to 1440 CSS pixels.
+  Both quick-entry tests passed again after adjusting screenshot position.
+  All browser accounts and records were synthetic. No deployment, live
+  provider calls, database changes or bot changes.
+
 ## Web interface redesign — 24 December 2026, local checkout
 
 - [x] Redesigned the landing page, sign-in, read-only demo and signed-in
