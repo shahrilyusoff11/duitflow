@@ -520,7 +520,11 @@ async function processMessage(update: TelegramUpdate) {
       else await askScope();
       return true;
     }
-    const answer = await searchHistory(user.id, telegramUserId, query, focus);
+    // A monthly category total already fits on one line. Re-read it using
+    // the compact format instead of expanding it into a history report.
+    const answer = focus === "simple" && topic.operation === "spend_by_category"
+      ? { text: renderFinanceAnswer(await queryTelegramFinance(user.id, telegramUserId, topic, now)), ids: [] }
+      : await searchHistory(user.id, telegramUserId, query, focus);
     const delivered = await replyWithRecords(chatId, answer.text, user, updateId, "transaction", answer.ids);
     if (delivered) await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, withoutOffer(topic), now);
     return true;

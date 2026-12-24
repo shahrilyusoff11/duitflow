@@ -48,6 +48,11 @@ const conversation: Array<{
   { name: "Category in small talk", text: "Aku suka minum kopi", expected: "answer" },
   { name: "General follow-up", text: "In English please, one word", expected: "answer", includes: /jupiter/i,
     history: [{ question: "Planet apa paling besar?", answer: "Musytari paling besar dalam sistem suria." }] },
+  { name: "Translate the latest short answer", text: "What is it called in English? One word please.", expected: "answer", includes: /^jupiter[.!]?$/i,
+    history: [
+      { question: "Can you give me an idea for a pet name?", answer: "Leo." },
+      { question: "Planet apa yang paling besar dalam sistem suria? Jawab satu perkataan sahaja.", answer: "Musytari" },
+    ] },
   { name: "Direct spending", text: "brp sy spend bln ni", expected: "total_for_period" },
   { name: "Follow a category", previous: "category", text: "so yg tu camne aku nak kurangkan sikit?", expected: "reduce" },
   { name: "Explain a result", previous: "month", text: "Why was that so high?", expected: "why" },

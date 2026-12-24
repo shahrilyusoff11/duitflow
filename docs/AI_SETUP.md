@@ -59,6 +59,7 @@ filtered conversation mode on.
 With this permission, the provider can receive the user's current free
 text, including any personal details typed into it, and up to four recent
 general question/answer pairs by default (eight after separate confirmation).
+The latest pair is marked separately from older turns within that limit.
 The message filter attempts to hide explicit
 currency amounts, custom category names, long numbers and credential patterns.
 It cannot guarantee anonymity. Avoid sending private information. Personal
@@ -189,7 +190,7 @@ retention and processing terms before approving wider real-data use.
 See the [local check results](STATUS.md). Automated checks use synthetic data,
 disposable PostgreSQL and mocked AI or an explicitly disabled provider.
 The manual check calls the configured Flash adapter with five synthetic
-intake messages and eight conversation cases, then checks the validated
+intake messages and nine conversation cases, then checks the validated
 routes. Append `--intake` or `--conversation` to run one group. These are
 metered requests outside CI and use no database or Telegram account.
 

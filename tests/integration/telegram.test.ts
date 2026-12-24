@@ -122,7 +122,7 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     const details = await send("Can you break that down?");
     expect(details).toContain("Synthetic lunch");
     expect(details).not.toContain("Other");
-    expect(await send("Ringkaskan")).toContain("RM 60.05");
+    expect(await send("Ringkaskan.")).toBe("2024-02 · Makanan & Minuman: RM 60.05");
     await send("/cancel");
     expect(await send("Kenapa macam tu?")).toContain("Semakan mana");
     expect(await pending()).toBeNull();

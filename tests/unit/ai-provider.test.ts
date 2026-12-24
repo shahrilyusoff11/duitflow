@@ -15,12 +15,17 @@ describe("bounded direct DeepSeek adapter (mock HTTP only)", () => {
   it("sends a bounded dialogue with a separate prompt and rejects unchecked history", async () => {
     const provider = deepseekProvider("synthetic-key");
     const signal = new AbortController().signal;
-    const dialogue = { text: "Kenapa langit biru?", history: [{ question: "Hai", answer: "Hai juga!" }] };
+    const dialogue = { text: "What is it called in English?", history: [
+      { question: "Hai", answer: "Hai juga!" },
+      { question: "Planet apa paling besar?", answer: "Musytari" },
+    ] };
     fetchMock.mockResolvedValue(response());
     await provider.parse({ ...request, dialogue }, signal);
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body.messages[0].content).toContain("dialogue.history");
-    expect(JSON.parse(body.messages[1].content).dialogue).toEqual(dialogue);
+    expect(JSON.parse(body.messages[1].content).dialogue).toEqual({
+      history: [dialogue.history[0]], lastTurn: dialogue.history[1], text: dialogue.text,
+    });
     await expect(provider.parse({ ...request, dialogue: { ...dialogue, history: Array(9).fill(dialogue.history[0]) } }, signal)).rejects.toThrow("AI_PROVIDER_UNAVAILABLE");
     expect(fetchMock).toHaveBeenCalledOnce();
   });

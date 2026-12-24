@@ -8,7 +8,30 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
-## Financial follow-ups in Telegram — 24 December 2026, local checkout
+## Financial follow-ups in Telegram — 24 December 2026
+
+- [x] Pushed `80e9b2d` to `main`. [CI passed](https://github.com/shahrilyusoff11/duitflow/actions/runs/51582516967).
+  Vercel promoted `dpl_DDUBGGG8oRWg1NxFJoRej3qLhgfY` to
+  [production](https://duitflow-lyart.vercel.app) in about two minutes.
+  Previous production was `91ff41f` (`dpl_23juKGn2vdKmtzJmKwsu8gsURsZD`).
+  The landing page, demo, sign-in page, database readiness and anonymous
+  access checks passed. The browser reported zero errors. The bot identity,
+  webhook URL, update types and connection count matched. Empty webhook
+  probes returned 401 without authentication and 200 with it.
+- [x] Sent five read-only test messages from an existing linked Telegram
+  Desktop account. The bot answered a Malay general question and kept the
+  category across a month change. A short summary retained the period and
+  amount but expanded the date range. The English translation follow-up
+  asked for clarification unnecessarily. No financial action was approved.
+- [x] Reproduced the missed translation using synthetic turns on Flash.
+  Prompt wording alone still failed with an older unrelated turn. The
+  adapter now separates the latest general pair from older context within
+  the same validated payload and consent limit. All 14 manual provider
+  checks passed after the change, including the new regression case.
+  Short category summaries now use the compact monthly renderer with a
+  fresh read. No migration, provider setting or package changed.
+
+### Local verification before the first release
 
 - [x] Short follow-ups work with or without AI. Explanations use a fresh
   scoped read and preserve the requested period, including multi-month
@@ -29,9 +52,6 @@ The hosted release offers DeepSeek Flash with per-user opt-in.
   Chromium checks passed with three workers, including Telegram linking
   and consent settings. The diff passed whitespace checks.
 
-This checkout has no new package, migration or provider configuration.
-No deployment, production database check or real linked chat was performed.
-
 ## AI-first Telegram conversation — 24 December 2026
 
 - [x] The owner requested an AI-first upgrade and production release.
@@ -51,7 +71,7 @@ No deployment, production database check or real linked chat was performed.
 - [x] Prisma validation, lint, typecheck, all 602 tests across 23 files,
   the local production build and all 50 desktop and mobile Chromium checks
   passed on Node 26.
-- [ ] Real private Telegram conversation on a linked account remains unverified.
+- [x] Tested a real private conversation on the subsequent release above.
 
 ## Everyday Telegram messages — 24 December 2026
 
