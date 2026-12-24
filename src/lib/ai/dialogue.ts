@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { TelegramCategory } from "@/lib/telegram/parser";
-import { chatMoneyPattern, sensitiveInput } from "@/lib/telegram/text";
+import { chatMoneyPattern, explicitCurrency, sensitiveInput } from "@/lib/telegram/text";
 import { genericCategoryNames } from "./input";
 import { MAX_AI_OUTPUT_BYTES } from "./schemas";
 
@@ -32,7 +32,7 @@ export const answerSchema = z.object({ intent: z.literal("answer"), text: dialog
 export function prepareDialogue(text: string, categories: TelegramCategory[]) {
   if (text.length > 2000 || !safeText(text) || text.trimStart().startsWith("/")) return null;
   let cleaned = text.trim().replace(chatMoneyPattern, (value) =>
-    /rm|ringgit|sen|k$/i.test(value) || personalTotals.test(text) || financialLanguage.test(text) ? "[AMOUNT]" : value);
+    explicitCurrency.test(value) || personalTotals.test(text) || financialLanguage.test(text) ? "[AMOUNT]" : value);
   const names = categories.map((row) => row.name).filter((name) => name && !genericCategoryNames.some((item) => item === name));
   for (const name of names.sort((a, b) => b.length - a.length)) {
     const literal = name.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");

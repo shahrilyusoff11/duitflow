@@ -92,6 +92,24 @@ export function localReview(text: string): Review | null {
   if (/\b(?:bajet|budget)\b/i.test(text) && /\b(?:susun|cadang(?:an|kan)?|rancang|suggest|build|plan|based on|purata)\b/i.test(text)
     && /\b(?:tiga|three|3) (?:bulan|months)\b/i.test(text)) return { tools: ["plan"] };
   if (/\b(?:bulan (?:depan|lepas)|next month|last month|semalam|yesterday|weeks?|minggu|tahun|years?|\d{4}-\d{2})\b/i.test(text)) return null;
+  // Combine only complete, unqualified read requests for the current month.
+  // A named category, a price or another time window needs a narrower query.
+  const sections = text.toLowerCase().replace(/[?!.,]+$/, "")
+    .replace(/^(?:(?:tolong|cuba|please|show|me|check|my|semak|tunjuk|tengok|review) )+/, "")
+    .replace(/\b(?:aku|saya|my|bulan ni|bulan ini|this month)\b/g, " ")
+    .split(/\s*(?:,|&|\bdan\b|\band\b|\bserta\b|\bplus\b)\s*/);
+  if (sections.length >= 2 && sections.length <= 3) {
+    const tools = new Set<Tool>();
+    for (const part of sections) {
+      const topic = part.trim();
+      if (/^(?:baki|bersih|balance|summary|cash ?flow|kewangan|belanja|spending|expenses|pendapatan|income)$/.test(topic)) tools.add("summary");
+      else if (/^(?:bajet|budgets?)$/.test(topic)) tools.add("budgets");
+      else if (/^(?:bil|bills|commitments|komitmen)$/.test(topic)) tools.add("commitments");
+      else if (/^(?:trend(?: belanja)?|spending trend)$/.test(topic)) tools.add("trend");
+      else { tools.clear(); break; }
+    }
+    if (tools.size) return { tools: [...tools] };
+  }
   if (/\b(?:(?:can|could) i (?:afford|cover)|do i have enough (?:for|to (?:buy|pay))|mampu tak|(?:aku|saya) mampu|cukup tak (?:duit|wang))\b/i.test(text)) {
     return { tools: ["scenario"], amount: explicitChatAmount(text) };
   }

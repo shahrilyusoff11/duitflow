@@ -8,6 +8,28 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Everyday Telegram messages — 24 December 2026
+
+- [x] Added Malay shorthand, English and mixed-language entries, more
+  currency forms, quantity handling, Malaysian calendar dates and short
+  category replies. Added budget and bill wording, category follow-ups,
+  combined monthly questions, local chat help and draft price corrections.
+- [x] On Node 26.11.1, a clean install, Prisma validation, lint, typecheck,
+  all 597 unit and integration tests across 23 files, the production build
+  and 50 Chromium desktop and mobile checks passed. The test suite includes
+  84 new language examples and four additional webhook conversations using
+  disposable records and mocked external services.
+- [x] The first manual DeepSeek check classified the Malay question about
+  where money went as one category. After clarifying the routing instructions,
+  all five synthetic cases passed in 363–529 ms each. These ten metered
+  requests used the existing Flash account outside CI, without a Telegram
+  account or database. The local parser also recognises this question.
+- [x] Confirmed the previous production deployment was
+  `dpl_99mqyLXphj47UX1EBJTZSn2dFY6Y` from `49d0ffa`. The owner requested
+  publication of the tested update. No migration, provider setting or
+  package change is needed.
+- [ ] Confirm real private chat replies with a linked account after release.
+
 ## Malay and English — 24 December 2026, local checkout
 
 - [x] Added a browser language switch across the public site, read-only

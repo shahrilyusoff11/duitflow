@@ -393,6 +393,7 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] Local Telegram checks cover shorthand, quantity and price separation, category and date follow-ups, draft corrections, bill questions and free chat during clarification. Five synthetic live DeepSeek checks passed after a prompt correction (24 December 2026).
 - [x] Local bilingual checks cover browser persistence, changing language without losing the selected month, English form validation, original stored names, confirmed Telegram language changes, replay protection and scheduled summaries (24 December 2026).
 
 - [x] Local interface redesign verified on desktop and mobile, including the read-only preview, navigation, transaction draft recovery and monthly review (24 December 2026, see docs/STATUS.md).

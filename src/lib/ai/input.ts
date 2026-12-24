@@ -1,6 +1,6 @@
 import { defaultCategories } from "@/lib/finance/default-categories";
 import type { TelegramCategory } from "@/lib/telegram/parser";
-import { chatMoneyPattern, financeDiscussion, findChatAmounts, incomeWords, leadingTransactionDate, parseChatAmount, plannedWrite, sensitiveInput, splitPurchases, transactionDatePattern, unsupportedWrite } from "@/lib/telegram/text";
+import { chatMoneyPattern, explicitCurrency, financeDiscussion, findChatAmounts, incomeWords, leadingTransactionDate, parseChatAmount, plannedWrite, questionOrRequest, sensitiveInput, splitPurchases, transactionDatePattern, unsupportedWrite } from "@/lib/telegram/text";
 
 const instructionWords = /\b(?:abaikan|ignore|instructions|confirmation|pengesahan|select|insert|update|drop|someone else|orang lain)\b/i;
 const unsupportedTransaction = /[?？]|\b(?:berapa|baki|balance|budget|bajet|report|laporan|transactions|transaksi|bocor|mana|kategori|how much|how many|what|which|where|show|list|status|bil|bill|ansuran|installment)\b/i;
@@ -37,7 +37,6 @@ const monthPattern = /\b(?:\d{4}-\d{2}(?![-\d])|bulan (?:(?:yang|yg)\s+)?(?:ini|
 export const referencePattern = /\[(?:NAME|AMOUNT|NUMBER|DATE|MONTH)_[1-9]\d{0,2}\]/;
 const safePunctuation = /^[\s,.!?:;&]+$/;
 const word = /[\p{L}\p{M}\p{N}_]+(?:['’-][\p{L}\p{M}\p{N}_]+)*/u;
-const explicitAmount = /^(?:[+\-−]?\s*)rm\s*|(?:ringgit|sen|k)$/i;
 type ReferenceKind = "NAME" | "AMOUNT" | "NUMBER" | "DATE" | "MONTH";
 type Reference = { kind: ReferenceKind; text: string };
 
@@ -55,7 +54,7 @@ export function isAiProjection(message: string): boolean {
 }
 
 function transactionItems(text: string, parts: string[]): SourceItem[] {
-  if (unsupportedTransaction.test(text) || plannedWrite.test(text) || financeDiscussion.test(text) || parts.length > 10) return [];
+  if (questionOrRequest.test(text) || unsupportedTransaction.test(text) || plannedWrite.test(text) || financeDiscussion.test(text) || parts.length > 10) return [];
   const inheritedDate = leadingTransactionDate(parts[0]);
   const items: SourceItem[] = [];
   for (const part of parts) {
@@ -64,7 +63,7 @@ function transactionItems(text: string, parts: string[]): SourceItem[] {
     const amounts = findChatAmounts(withoutDates.trim());
     // More than one numeric candidate in a clause needs an explicit amount.
     const match = amounts[0];
-    const amount = amounts.length === 1 && (/(?:rm|ringgit|sen|k\b)/i.test(match[0]) || !withoutDates.trim().slice(match.index + match[0].length).trim()) ? parseChatAmount(match[0]) : undefined;
+    const amount = amounts.length === 1 && (explicitCurrency.test(match[0]) || !withoutDates.trim().slice(match.index + match[0].length).trim()) ? parseChatAmount(match[0]) : undefined;
     const description = withoutDates.trim().replace(chatMoneyPattern, " ").replace(/^(?:dan|and|beli|bayar|paid|bought)\s+/i, "").replace(/\s+/g, " ").trim().replace(/[,.]+$/, "").trim();
     if (!description || description.length > 500 || (incomeWords.test(part) && purchase.test(part)) ||
         (!amounts.length && !purchase.test(part) && !incomeWords.test(part))) return [];
@@ -117,7 +116,7 @@ export function prepareAiInput(text: string, categories: TelegramCategory[] = []
       flushUnknown();
       if (groups.month) slot("MONTH", token);
       else if (groups.date) slot("DATE", token);
-      else if (groups.number) slot(explicitAmount.test(token) ? "AMOUNT" : "NUMBER", token);
+      else if (groups.number) slot(explicitCurrency.test(token) ? "AMOUNT" : "NUMBER", token);
       else if (groups.category) slot("NAME", token);
       else if (safeWord || groups.contextWord) {
         hasWords = true;

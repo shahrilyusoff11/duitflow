@@ -126,6 +126,27 @@ describe("free chat with a second, explicit text-sharing permission", () => {
     await expect(setAiConsent(bob, true, "free")).rejects.toThrow("FORBIDDEN");
   });
 
+  it("keeps intake out of free chat and resumes after a general question", async () => {
+    await enable();
+    context.parse.mockResolvedValue(answer("Cahaya biru lebih mudah terserak di atmosfera."));
+    await deliver(message(1400, "smlm mkn nasi"));
+    const partial = await telegram.getPendingAction(alice, sender);
+    expect(partial?.kind).toBe("CLARIFICATION");
+    expect(context.parse).not.toHaveBeenCalled();
+    await deliver(message(1401, "Kenapa langit biru?"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Cahaya biru");
+    expect(context.parse.mock.calls[0][0].dialogue).toEqual({ text: "Kenapa langit biru?", history: [] });
+    expect((await telegram.getPendingAction(alice, sender))?.id).toBe(partial?.id);
+    await deliver(message(1402, "harga 8rm je"));
+    expect(await telegram.getPendingAction(alice, sender)).toMatchObject({
+      kind: "PROPOSAL", payload: { transactions: [{ amount: "8.00", description: "mkn nasi" }] },
+    });
+    await deliver(message(1403, "brp sy spend bln ni"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("RM 0.00");
+    expect(context.parse).toHaveBeenCalledOnce();
+    expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
   it("answers ordinary questions, carries the last four pairs privately, and forgets on /cancel", async () => {
     await enable();
     const response = "Cahaya biru lebih mudah terserak di atmosfera.";

@@ -4,18 +4,19 @@ import { formatMyr } from "@/lib/finance/money";
 import { billScheduleLabel } from "@/lib/finance/bill-schedule";
 import { resolveTransactionDate, type TelegramCategory } from "./parser";
 import { billDraftSchema, billProposalSchema, type BillDraft, type BillPaymentDraft, type BillProposal } from "./schemas";
-import { findChatAmounts, parseChatAmount, unsupportedWrite } from "./text";
+import { matchCategory } from "./categories";
+import { findChatAmounts, parseChatAmount, plannedWrite, replyAmount, unsupportedWrite } from "./text";
 
-const cadencePattern = /\b(?:setiap bulan|tiap(?:-tiap)? bulan|sebulan|bulanan|monthly|setiap tahun|tiap(?:-tiap)? tahun|tahunan|yearly)\b/i;
-const duePattern = /\b(?:\d{4}-\d{2}-\d{2}|harini|hari ni|hari ini|today|esok|tomorrow|semalam|yesterday|kelmarin)\b/i;
+const cadencePattern = /\b(?:setiap bulan|tiap(?:-tiap)? bulan|sebulan|bulanan|monthly|every month|each month|setiap tahun|tiap(?:-tiap)? tahun|tahunan|yearly|every year|annually)\b/i;
+const duePattern = /\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|harini|hari ni|hari ini|today|esok|tomorrow|semalam|smlm|yesterday|ytd|kelmarin)\b/i;
 const billPrefix = /^(?:(?:aku|saya)\s+)?(?:(?:catat|tambah|simpan|rekod|ada|kena bayar|perlu bayar|nak bayar|belum bayar)\s+)?(?:bil|ansuran)\b\s*/i;
-const paidPrefix = /^(?:(?:aku|saya)\s+)?(?:dah|sudah|telah|baru|selesai)\s+bayar\s+(?:bil|ansuran)\b\s*/i;
-const paidStatus = /^(?:(?:update|kemas\s?kini|tandakan|tanda)\s+)?bil(?:\s+(.+?))?\s+(?:dah|sudah|telah)\s+(?:dibayar|bayar)\b(.*)$/i;
+const paidPrefix = /^(?:(?:aku|saya)\s+)?(?:dah|dh|sudah|telah|baru|selesai)\s+(?:bayar|byr|settle)\s+(?:bil|ansuran)\b\s*/i;
+const paidStatus = /^(?:(?:update|kemas\s?kini|tandakan|tanda)\s+)?bil(?:\s+(.+?))?\s+(?:dah|dh|sudah|telah)\s+(?:dibayar|bayar|byr|settle)\b(.*)$/i;
 const billReference = /^(?:ni|ini|tu|itu|tadi|tersebut)$/i;
 const oncePattern = /\b(?:sekali(?:\s+(?:bayar|sahaja|saja|je))?|one[- ]off)\b/i;
 const countPattern = /\b(?:untuk\s+|selama\s+)?(\d+)\s*(?:kali(?:\s+bayar(?:an)?)?|bayaran|ansuran|bulan|payments?)\b/i;
 const endPattern = /\b(?:sampai|hingga|sehingga|until|tamat(?:\s+pada)?)\s+(\d{4}-\d{2}-\d{2})\b/i;
-const lookupPrefix = /^(?:(?:bila|berapa)\s+(?:(?:aku|saya)\s+)?(?:(?:kena|perlu)\s+bayar\s+)?|(?:status|semak)\s+)(?:bil|ansuran)\b\s*/i;
+const lookupPrefix = /^(?:(?:bila|berapa|brp|brpa)\s+(?:(?:aku|saya)\s+)?(?:(?:kena|perlu|nak)\s+(?:bayar|byr)\s+)?|(?:status|semak)\s+)(?:bil|ansuran)\b\s*/i;
 const listPattern = /^(?:(?:apa|mana)\s+)?(?:bil(?:-bil)?\s+(?:apa\s+)?(?:(?:yang\s+)?(?:kena bayar|perlu dibayar|belum bayar|tertunggak)(?:\s+(?:apa|tak|ke))?|apa lagi)|(?:ada\s+)?bil(?:-bil)?\s+yang\s+akan datang|ada bil(?:\s+(?:kena bayar|belum bayar|tertunggak))?\s+(?:tak|ke)|(?:senarai|tunjuk)\s+bil(?: aku| saya)?)\s*[?.!]*$/i;
 const nextBillPattern = /^(?:(?:(?:apa(?:kah)?|mana|bila|tunjuk(?:kan)?|semak|bagi|check)\s+)?bil(?:\s+(?:apa|mana|aku|saya|yang))*\s+(?:terdekat|seterusnya|paling\s+dekat)(?:\s+(?:kena bayar|perlu dibayar|apa|bila))?|(?:what(?:'s| is) (?:my|the) )?next bill)\s*[?.!？]*$/i;
 const nextInstallmentPattern = /^(?:(?:bila|apa|mana|tunjuk(?:kan)?|semak)\s+)?ansuran\s+(?:seterusnya|terdekat)(?:\s+(?:apa|bila))?\s*[?.!？]*$/i;
@@ -44,7 +45,7 @@ export function resolveBillDate(text: string, now: Date, payment = false) {
   } catch { return undefined; }
 }
 
-function billCadence(text: string) { return /tahun|yearly/i.test(text) ? "YEARLY" : "MONTHLY"; }
+function billCadence(text: string) { return /tahun|year|annually/i.test(text) ? "YEARLY" : "MONTHLY"; }
 
 function finiteSchedule(text: string) {
   const count = countPattern.exec(text);
@@ -59,11 +60,26 @@ function finiteSchedule(text: string) {
 }
 
 export function parseBillIntent(text: string, now: Date): BillIntent | null {
-  // Normalise only the leading instruction, leaving the user's bill name alone.
-  text = text.replace(/^(?:i )?paid (?:the )?bill\b/i, "dah bayar bil")
+  text = text.trim().replace(/^(?:bro|weh|wei)[, ]+/i, "");
+  const question = text.replace(/[.?!？]+$/, "").replace(/’/g, "'").trim();
+  if (/^(?:(?:what|which|any|show|show me|list|check|do i have any|are there any) )?(?:(?:are|my|the|all|upcoming|outstanding|overdue|unpaid) )*bills(?: (?:are |i have to |i need to )?(?:due|coming up|to pay|pay|overdue|left|outstanding|unpaid|soon)(?: soon| next)?)?$/i.test(question) ||
+    /^(?:apa |ada |senarai(?:kan)? |tunjuk(?:kan)? |semak )?(?:semua )?bil(?:-bil)? (?:apa |mana |aku |saya |yg |yang )*(?:(?:masih |dah )?(?:belum|blm|kena|perlu|nak) (?:di)?(?:bayar|byr)|due|tertunggak|akan datang)(?: lagi| tak| ke| apa)?$/i.test(question))
+    return { kind: "LIST" };
+  if (/^(?:(?:when|what)(?:'s| is) (?:my |the )?)?next bill(?: due)?$|^(?:bila )?bil (?:aku |saya )?(?:yang |yg )?(?:next|paling awal)(?: due| bila)?$/i.test(question))
+    return { kind: "NEXT" };
+  if (/^(?:when|what)(?:'s| is) (?:my |the )?next (?:instalments?|installments?)(?: due)?$/i.test(question))
+    return { kind: "NEXT", installmentsOnly: true };
+  // Only the surrounding instruction is translated. Use the normal validation
+  // and payment-date checks on the captured name, date and amount.
+  const named = /^(?:when(?:'s| is)|how much is|what(?:'s| is) the due date for|check|show) (?:my |the )?(.+?) bill(?: due)?$/i.exec(question);
+  const payment = /^(?:i |i've |i’ve )?(?:just |already )?(?:paid|settled) (?:my |the )?(.+?) bill\b(.*)$/i.exec(text);
+  if (named) text = "semak bil " + named[1];
+  else if (payment && !/^(?:that|this|previous|earlier)$/i.test(payment[1])) text = "dah bayar bil " + payment[1] + payment[2];
+  text = text.replace(/^(?:i )?(?:just |already )?(?:paid|settled) (?:the |my )?bill\b/i, "dah bayar bil")
     .replace(/^(?:(?:add|record|log) )?bill\b/i, "bil")
     .replace(/^(?:show|list) (?:my )?bills$/i, "senarai bil")
-    .replace(/^(?:check|show) bill /i, "semak bil ");
+    .replace(/^(?:check|show|when is|how much is) (?:my |the )?bill /i, "semak bil ")
+    .replace(/^bil (.+?) (?:due bila|bila due|bila kena bayar|bila kena byr|bila nak bayar|due date bila)[?!.]*$/i, "semak bil $1");
   const paid = paidPrefix.exec(text);
   const status = paidStatus.exec(text);
   const isPayment = Boolean(paid || status);
@@ -100,7 +116,7 @@ export function parseBillIntent(text: string, now: Date): BillIntent | null {
     return { kind: "MESSAGE", message: botText("Semak nama, amaun dan tarikh jadual bil. Cuba ‘Bil ShopeePay RM30 setiap bulan, kena bayar esok’.") };
   }
   if (isPayment) {
-    if (/[?？]|\b(?:belum|tak|tidak|nak|akan|kalau|kena|bila|berapa|mana|not|never|yet|if|when|how)\b/i.test(details) || (amounts.length && !amount) || (dates.length && !date)) return { kind: "MESSAGE", message: botText("Saya perlukan nama bil serta amaun dan tarikh bayaran yang sah jika dinyatakan. Contoh ‘Dah bayar bil ShopeePay RM30 semalam’.") };
+    if (plannedWrite.test(details) || /[?？]|\b(?:belum|tak|tidak|nak|akan|kalau|kena|bila|berapa|mana|not|never|yet|if|when|how)\b/i.test(details) || (amounts.length && !amount) || (dates.length && !date)) return { kind: "MESSAGE", message: botText("Saya perlukan nama bil serta amaun dan tarikh bayaran yang sah jika dinyatakan. Contoh ‘Dah bayar bil ShopeePay RM30 semalam’.") };
     if (numbered && name) return { kind: "MESSAGE", message: botText("Beritahu nombor bil dan amaun bayaran, contohnya ‘Dah bayar bil yang ke-2 RM30’.") };
     return { kind: "PAY", name: numbered ? `yang ke-${numbered[1]}` : name || undefined, payment: { amount, occurredOn: date ?? todayInMalaysia(now) } };
   }
@@ -147,12 +163,12 @@ export function continueBillDraft(bill: BillDraft, text: string, categories: Tel
       return name ? { ...bill, name } : null;
     }
     case "amount": {
-      const amount = parseChatAmount(reply.replace(/^(?:jumlahnya|amaun(?:nya)?|dalam)\s+/i, "").replace(/\s+(?:je|saja|sahaja)$/i, ""));
+      const amount = replyAmount(reply);
       return amount ? { ...bill, amount } : null;
     }
     case "nextDueOn": {
       const value = reply.replace(/^(?:kena bayar|perlu bayar|tarikh akhir|due|pada|bermula|mulai)\s+/i, "");
-      const date = /^(?:\d{4}-\d{2}-\d{2}|harini|hari ni|hari ini|today|esok|tomorrow|semalam|yesterday)$/i.test(value) ? resolveBillDate(value, now) : undefined;
+      const date = new RegExp("^" + duePattern.source + "$", "i").test(value) ? resolveBillDate(value, now) : undefined;
       const draft = billDraftSchema.safeParse({ ...bill, nextDueOn: date });
       return date && draft.success ? draft.data : null;
     }
@@ -165,9 +181,7 @@ export function continueBillDraft(bill: BillDraft, text: string, categories: Tel
       return new RegExp(`^${cadencePattern.source}(?:\$|\\s+(?:je|saja|sahaja)\$)`, "i").test(reply) ? { ...bill, cadence: billCadence(reply) } : null;
     }
     case "categoryId": {
-      const matches = categories.filter((item) => item.transactionType === "EXPENSE" &&
-        [item.name, botCategory(item.name, item.id)].some((name) => name.toLowerCase() === reply.toLowerCase()));
-      const category = matches.length === 1 ? matches[0] : undefined;
+      const category = matchCategory(reply, categories, "EXPENSE");
       return category ? { ...bill, categoryId: category.id } : null;
     }
     default: return null;

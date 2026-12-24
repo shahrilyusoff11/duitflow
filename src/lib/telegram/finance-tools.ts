@@ -1,12 +1,12 @@
 import { botText, botCategory, botLanguage } from "@/lib/i18n/bot";
 import { describeMemory, memoryNotice } from "./planning";
-import { matchCategory } from "@/lib/ai/interpret";
+import { matchCategory } from "./categories";
 import { shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { formatMyr } from "@/lib/finance/money";
 import { monthSchema } from "@/lib/finance/validation";
 import { resolveTransactionDate, type TelegramCategory } from "./parser";
 import type { FinanceMutation, NotificationSettings, TransactionChoice } from "./schemas";
-import { parseChatAmount, sensitiveInput } from "./text";
+import { findChatAmounts, parseChatAmount, sensitiveInput } from "./text";
 
 const ordinals = ["pertama", "kedua", "ketiga", "keempat", "kelima", "keenam", "ketujuh", "kelapan", "kesembilan", "kesepuluh"];
 const englishOrdinals = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
@@ -64,16 +64,27 @@ export function parseLedgerChange(text: string, categories: TelegramCategory[], 
 }
 
 export function parseBudgetChange(text: string, categories: TelegramCategory[], now: Date) {
-  const remove = /^(?:padam|hapus|delete|remove)\s+(?:bajet|budget)\s+(.+?)(?:\s+(bulan (?:depan|ini|ni|lepas)|(?:next|this|last) month|\d{4}-\d{2}))?$/i.exec(text);
-  const match = remove ?? /^(?:(?:tetapkan|set|ubah|tukar|tambah|change|update)\s+)?(?:bajet|budget)\s+(.+?)\s+(?:(bulan (?:depan|ini|ni|lepas)|(?:next|this|last) month|\d{4}-\d{2})\s+)?(?:(?:kepada|jadi|to)\s+)?((?:rm\s*[+-]?\s*\d|\d).*)$/i.exec(text);
-  if (!match || /[?？]/.test(text)) return null;
-  const period = match[2]?.toLowerCase();
+  if (/[?？\n]/.test(text)) return null;
+  const remove = /^(?:padam|hapus|delete|remove)\s+(?:bajet|budget)\s+(.+)$/i.exec(text);
+  const instruction = text.replace(/^(?:tetapkan|set|ubah|tukar|tambah|change|update)\s+(?:my )?/i, "");
+  const prefix = /^(?:bajet|budget)\s+(.+)$/i.exec(instruction);
+  const suffix = /^(.+?)\s+(?:bajet|budget)\s+(.+)$/i.exec(instruction);
+  if (!remove && !prefix && !suffix) return null;
+  let details = remove?.[1] ?? prefix?.[1] ?? (suffix![1] + " " + suffix![2]);
+  const dates = [...details.matchAll(/\b(?:bulan (?:depan|ini|ni|lepas)|(?:next|this|last) month|\d{4}-\d{2})\b/gi)];
+  const period = dates[0]?.[0].toLowerCase();
+  if (period) details = details.replace(dates[0][0], " ").trim();
+  const numbers = findChatAmounts(details);
+  if (!remove && !numbers.length) return null;
   const current = todayInMalaysia(now).slice(0, 7);
   const month = !period || /ini|\bni$|this month/.test(period) ? current
     : /depan|next/.test(period) ? shiftMonth(current, 1) : /lepas|last/.test(period) ? shiftMonth(current, -1) : period;
-  const category = matchCategory(match[1], categories, "EXPENSE");
-  const amount = remove ? null : parseChatAmount(match[3]);
-  if (!category || amount === undefined || !monthSchema.safeParse(month).success) {
+  const literal = numbers[0];
+  const amount = remove ? null : parseChatAmount(literal[0]);
+  const name = (remove ? details : details.replace(literal[0], " ")).trim()
+    .replace(/^(?:untuk|for|kategori|category)\s+/i, "").replace(/\s+(?:kepada|jadi|ke|to|of|at|sebanyak|for)$/i, "").trim();
+  const category = matchCategory(name, categories, "EXPENSE");
+  if (!category || dates.length > 1 || (!remove && numbers.length !== 1) || amount === undefined || !monthSchema.safeParse(month).success) {
     return { error: botText("Pilih nama kategori belanja daripada /kategori dan semak bulan. Cuba ‘Bajet makan bulan depan RM400’ atau ‘Padam bajet makan bulan ini’.") };
   }
   return { category, amount, month };

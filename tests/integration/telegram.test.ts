@@ -104,6 +104,67 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     await press((await pending()).id);
   };
 
+  it("follows short questions across dates, categories and commands within one private chat", async () => {
+    await connect();
+    const transport = await db.prisma.category.findFirstOrThrow({ where: { userId: alice, name: "Pengangkutan" } });
+    const day = parseDate(todayInMalaysia());
+    await db.prisma.transaction.createMany({ data: [
+      { userId: alice, categoryId: food, type: "EXPENSE", amount: "12.50", description: "Synthetic meal", occurredOn: day },
+      { userId: alice, categoryId: transport.id, type: "EXPENSE", amount: "4.25", description: "Synthetic train", occurredOn: day },
+      { userId: bob, categoryId: foreignCategory, type: "EXPENSE", amount: "999", description: "Foreign", occurredOn: day },
+    ] });
+    expect(await send("weh brp aku dh spend bln ni")).toContain("RM 16.75");
+    expect(await send("mkn pulak?")).toContain("Makanan & Minuman: RM 12.50");
+    expect(await send("hari ni plak")).toContain("Synthetic meal");
+    const ride = await send("how about transport?");
+    expect(ride).toContain("Synthetic train");
+    expect(ride).not.toMatch(/Foreign|meal/);
+    expect(await send("details")).toContain("RM 4.25");
+    expect(await send("/balance")).toContain("16.75");
+    expect(await send("bln lps pulak")).toContain(shiftMonth(todayInMalaysia().slice(0, 7), -1));
+    await send("/cancel");
+    expect(await send("mkn pulak")).toContain("Sebut tempoh");
+    expect(await pending()).toBeNull();
+  });
+
+  it("keeps the same purchase through small talk, a short category reply and two corrections", async () => {
+    await connect();
+    expect(await send("smlm beli Novel")).toContain("Berapa amaun");
+    expect(await send("apa khabar")).toContain("Khabar baik");
+    expect(await send("it was 10rm only")).toContain("Kategori untuk");
+    expect(await send("under entertainment")).toContain("RM 10.00");
+    const first = await pending();
+    expect(await send("bukan RM10, RM12")).toContain("RM 12.00");
+    expect(await send("actually it was RM15")).toContain("RM 15.00");
+    const last = await pending();
+    expect(last.expiresAt).toEqual(first.expiresAt);
+    await press(first.id);
+    await send("ya");
+    expect(await db.prisma.transaction.count()).toBe(0);
+    await press(last.id);
+    await press(last.id);
+    const saved = await db.prisma.transaction.findMany({ where: { userId: alice } });
+    expect(saved).toHaveLength(1);
+    expect(saved[0].description).toBe("Novel");
+    expect(saved[0].amount.toFixed(2)).toBe("15.00");
+  });
+
+  it("separates a budget, bill lookup, reported payment and cancellation", async () => {
+    await connect();
+    expect(await send("set my food budget to RM400 next month")).toContain("RM 400.00");
+    await press((await pending()).id);
+    expect(await send("Bajet makan " + shiftMonth(todayInMalaysia().slice(0, 7), 1))).toContain("RM 400.00");
+    await send("Bill Internet MYR90 every month due tomorrow");
+    await press((await pending()).id);
+    expect(await send("What bills are due?")).toContain("Internet");
+    expect(await send("When is my Internet bill due?")).toContain("RM 90.00");
+    expect(await send("dh byr bil Internet 88rm smlm")).toContain("Bayaran RM 88.00");
+    await send("batal");
+    expect(await pending()).toBeNull();
+    expect(await db.prisma.transaction.count()).toBe(0);
+    expect(await send("Kenapa langit biru?")).toContain("Sembang bebas");
+  });
+
   it("requires confirmation and isolates language across senders, replays and unlinking", async () => {
     await connect();
     await db.prisma.telegramConnection.create({ data: { userId: bob, telegramUserId: foreignSender } });

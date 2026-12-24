@@ -14,6 +14,16 @@ atau membuat pindahan wang. Jangan hantar kata laluan, OTP atau nombor kad.
 
 1. TANYA SOALAN DAN SAMBUNG PERBUALAN
 
+   Brp aku spend utk mkn minggu ni
+   Transport pulak?
+   Yang paling mahal?
+   Bulan lepas pula?
+
+Soalan kedua menukar kategori dan mengekalkan minggu yang sama.
+Untuk bulan tertentu, cuba “Berapa belanja makan Disember 2026?”
+
+   Duit aku bocor kat mana bln ni?
+   Semak bajet dan bil bulan ni
    Macam mana kewangan saya?
    Aku rasa boros bulan ni, kenapa?
    Apa yang kau rasa aku patut kurangkan?
@@ -41,6 +51,14 @@ seterusnya dan pendapatan yang belum diterima tidak termasuk dalam kiraan.
 
 3. CATAT, BETULKAN ATAU PADAM
 
+   Smlm beli 2 bungkus nasi RM10 pastu LRT 3.20
+   Yang kedua tukar jadi RM4
+
+Semak kedua-dua belanja dalam draf baharu. Butang pada draf lama sudah
+tidak sah. Jika bot tanya kategori, balas nama kategori atau “makan”.
+Tarikh boleh ditulis sebagai 24/12/2026 atau 2026-12-24.
+
+   Dpt gaji RM2.5k
    Makan RM12
    Semalam saya isi minyak RM60 dan bayar tol RM8
    Gaji RM2500

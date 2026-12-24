@@ -6,11 +6,14 @@ Check your records
 • /balance · /budget · /report · /bills · /categories
 • /chart 2026-11
 • How much did I spend this month?
+• How much on food last week?
+• What about transport?
 • What’s my next bill?
 
 Log and correct transactions
 • Coffee RM8 and petrol RM40
 • Salary RM2500
+• Actually it was RM2600
 • Edit 2 RM25 (current draft)
 • Change transaction 1 to RM10
 • Change date of transaction 1 to yesterday

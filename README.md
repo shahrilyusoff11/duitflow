@@ -294,6 +294,29 @@ anonymous denial; it does not perform real OAuth consent or bot delivery.
 
 ## Telegram and optional AI
 
+### Everyday Malay, English and mixed messages
+
+In a [private chat with DuitFlow](https://t.me/duitflow00bot), send each
+example separately. The examples below work with AI off.
+
+| Message | What happens |
+| --- | --- |
+| `Smlm beli 2 bungkus nasi RM10 pastu LRT 3.20` | Previews two expenses for yesterday. The quantity stays in the description. |
+| `Yang kedua tukar jadi RM4` | Revises only the second item and replaces the earlier buttons. |
+| `Dpt gaji RM2.5k` | Previews RM2,500 of salary income. |
+| `Brp aku spend utk mkn minggu ni` → `Transport pulak?` | Switches the category while keeping the same Malaysian week. |
+| `Duit aku bocor kat mana bln ni?` | Ranks the largest spending categories this month. |
+| `Set my food budget to RM400 next month` | Previews a limit for next month. |
+| `When is my Internet bill due?` | Looks up the linked user's matching bill. |
+| `Apa tu bajet?` | Explains how a DuitFlow budget works. |
+
+Use `DD/MM/YYYY` or `YYYY-MM-DD` for a particular date. A month name in
+`bulan Januari` uses the current Malaysian year. Add the year to specify
+another one, as in `December 2026`. Reply with a category name or an alias
+like `food`. Only the confirmation button saves a change. `/cancel` clears
+the temporary conversation, including any pending draft. For open-ended
+general questions, Free chat is a separate opt-in in Settings.
+
 **Telegram additions and reliability fixes, 16 December.** Apply
 `20261216000000_telegram_pending_order` and `20261216000001_spending_alerts`
 before deploying this checkout. `/amaran on` opts into the existing daily

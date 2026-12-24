@@ -1,5 +1,28 @@
 # Decisions
 
+## 2026-12-24 — Everyday Telegram language
+
+Use a separate copy of a message to expand shorthand and resolve calendar
+months for local questions. Use Malaysian day/month/year order with a
+four-digit year for slash dates. An unqualified “bulan Januari” refers
+to January of the current Malaysian year. A quantity with a recognised
+unit stays in the description when a single explicit price accompanies it.
+Money still goes through the Decimal parser. Use the same currency markers
+for both provider projections.
+
+Use the linked account's categories for aliases, with exact names first.
+Keep merchant and product keywords separate from category aliases so a
+search for coffee still finds the individual purchases. Require a follow-up
+cue to carry a period to another category. Use existing expiring topics
+after a delivered monthly command. Keep draft corrections bound to the
+preview and its original deadline. If someone quotes an old price, check
+it against the draft before offering the new one.
+
+Handle short help questions locally. With free chat enabled, a clear
+general question can interrupt a clarification. Only the ordinary filtered
+chat input and permitted general context go to DeepSeek. The pending entry
+stays local. No new consent, storage, quota, provider or schema is needed.
+
 ## 2026-12-24 — Malay and English
 
 Default to Bahasa Melayu. Use the browser's `duitflow-language` cookie for
