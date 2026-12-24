@@ -394,6 +394,7 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] The 24 December workspace release is live on the canonical domain. Hosted readiness and anonymous access checks passed. See the [release record](docs/STATUS.md).
 - [x] Local checks cover a single editable sentence draft, keyboard-accessible category shortcuts, mobile quick entry, amount visibility, grouped records, transaction details, budget expressions and a recorded savings goal (24 December 2026).
 - [x] Scoped web transaction undo passes local tests for the latest deletion, replay, ownership, expiry, stale forms, category removal and bill conflicts. The production migration was applied and verified on 24 December 2026.
 - [x] Local desktop and mobile checks cover the bilingual loading screen, reduced motion and the transition to the dashboard when records arrive (24 December 2026).

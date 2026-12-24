@@ -37,8 +37,19 @@ The hosted release offers DeepSeek Flash with per-user opt-in.
   the amount check, the owner foreign key, the primary and unique keys and the
   expiry index. The previous Vercel target was `dpl_6K992uhytCB5sCotSsGm7bWCaLxS`
   at `1a6fe04`.
+- [x] Staged local commit `ed934f0025f99d8d00022a6b7205f3441afbe586`
+  with the Vercel CLI in Production. All six staged checks passed before
+  promotion. Both the CLI and Vercel API resolved the public
+  [DuitFlow domain](https://duitflow-lyart.vercel.app) to READY deployment
+  [`dpl_AkzAJAxLzNoLo5cX1jFqU77gjYHQ`](https://vercel.com/sy-74fc/duitflow/AkzAJAxLzNoLo5cX1jFqU77gjYHQ).
+  No GitHub push or environment changes were made for this release.
+- [x] Public landing, demo, sign-in and uncached database health returned
+  200. Dashboard, transactions and settings redirected anonymous visitors to
+  sign-in. Profile and the notification job returned 401 without credentials.
+  Hosted browser verification reported zero runtime errors. No live sign-in
+  or writes to users' financial records were performed for this release.
 
-## Workspace loading screen — 24 December 2026, local checkout
+## Workspace loading screen — 24 December 2026
 
 - [x] Replaced the grey placeholders with the wallet, miniature income and
   expense cards and a striped indicator. Tested delayed navigation in Malay
@@ -46,7 +57,8 @@ The hosted release offers DeepSeek Flash with per-user opt-in.
   and the dashboard replaces the loading message when the response arrives.
 - [x] Lint, typecheck, 628 unit and integration tests, a production build and
   all 52 Chromium tests passed locally. Checked the layout at 14 viewport
-  sizes from 320 to 1600 CSS pixels wide. No deployment or live data access.
+  sizes from 320 to 1600 CSS pixels wide. The workspace release above includes
+  this loading screen.
 
 ## Financial follow-ups in Telegram — 24 December 2026
 

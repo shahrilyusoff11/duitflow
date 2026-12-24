@@ -3,8 +3,8 @@
 **Catat belanja melalui chat, pantau bajet melalui dashboard.**
 
 A personal finance portfolio app for Malaysia: income/expense tracking, monthly
-budgets, a Telegram bot with explicit approval, and an optional AI parser. The
-local checkout supports Bahasa Melayu and English, with MYR and Malaysian
+budgets, a Telegram bot with explicit approval, and an optional AI parser.
+DuitFlow supports Bahasa Melayu and English, with MYR and Malaysian
 calendar dates in both languages.
 
 **Live on Vercel Hobby:** [DuitFlow](https://duitflow-lyart.vercel.app) ·
@@ -15,6 +15,9 @@ Telegram linking and one confirmed bot expense with no duplicate on re-tap.
 Bot: [@duitflow00bot](https://t.me/duitflow00bot). DeepSeek Flash is available
 in Production for Telegram users who opt in from Settings. The 19 November
 release includes the expanded bill schedules and Telegram finance tools.
+The 24 December workspace release adds quick entry from a sentence, amount
+masking, a redesigned mobile menu and 60-second recovery for the latest
+web transaction deletion.
 
 - [Implementation evidence and acceptance status](docs/STATUS.md)
 - [Actual Vercel setup and release record](docs/VERCEL_SETUP.md)
