@@ -24,6 +24,7 @@ export const financeQuerySchema = z.discriminatedUnion("operation", [
 ]);
 export type FinanceQuery = z.infer<typeof financeQuerySchema>;
 export const reviewTool = z.enum(["summary", "changes", "budgets", "trend", "commitments", "plan", "scenario"]);
+export const previousTopic = z.enum(["none", "history", "month", "category", "purchase", ...reviewTool.options]);
 export const financeTopicQuerySchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("assistant_review"), period: monthSchema, tools: z.array(reviewTool).min(1).max(3), nextCheck: reviewTool.exclude(["scenario"]).optional(),
     suggestionCategory: z.string().min(1).max(100).optional() }).strict(),
@@ -38,7 +39,10 @@ export const historySchema = z.object({
   type: typeSchema.optional(), order: historyOrder, keyword: categoryName.optional(), categoryName: categoryName.optional(),
 }).strict().refine((query) => query.from <= query.to && !(query.keyword && query.categoryName));
 export type HistoryQuery = z.output<typeof historySchema>;
+export const detailOffer = z.enum(["details", "why", "reduce"]);
+export type DetailOffer = z.infer<typeof detailOffer>;
 export const financeTopicSchema = z.object({
+  offer: detailOffer.optional(),
   updateId: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   query: z.union([financeTopicQuerySchema, historySchema]).nullable(),
 }).strict();
@@ -73,16 +77,20 @@ const aiQuerySchema = z.discriminatedUnion("operation", [
   purchaseQuery.extend({ period: aiPeriod, categoryName: aiCategory.optional(), amount: reference.optional() }),
   z.object({ operation: z.literal("recent_transactions"), limit: reference.optional() }).strict(),
 ]);
-export const aiChatSchema = z.discriminatedUnion("intent", [
-  aiTransactionsSchema,
+const readIntents = [
   z.object({ intent: z.literal("search_records"), type: typeSchema.optional(), order: historyOrder,
     keyword: reference.optional(), categoryName: aiCategory.optional() }).strict(),
-  z.object({ intent: z.literal("finance_query"), query: aiQuerySchema }).strict(),
+  z.object({ intent: z.literal("finance_query"), query: aiQuerySchema, offer: detailOffer.optional() }).strict(),
   z.object({ intent: z.literal("spending_change") }).strict(),
   z.object({ intent: z.literal("follow_up"), kind: z.enum(["PERIOD", "AMOUNT", "SAVINGS"]), value: reference.optional() }).strict(),
   z.object({ intent: z.literal("list_bills"), view: z.enum(["DUE", "NEXT", "NEXT_INSTALLMENT"]) }).strict(),
   z.object({ intent: z.literal("lookup_bill"), target: billTarget }).strict(),
-  z.object({ intent: z.literal("pay_bill"), target: billTarget.optional(), requiresConfirmation: z.literal(true) }).strict(),
   z.object({ intent: z.literal("clarify") }).strict(),
   z.object({ intent: z.literal("unsupported") }).strict(),
+] as const;
+export const readIntentSchema = z.discriminatedUnion("intent", readIntents);
+export const aiChatSchema = z.discriminatedUnion("intent", [
+  ...readIntents,
+  aiTransactionsSchema,
+  z.object({ intent: z.literal("pay_bill"), target: billTarget.optional(), requiresConfirmation: z.literal(true) }).strict(),
 ]);

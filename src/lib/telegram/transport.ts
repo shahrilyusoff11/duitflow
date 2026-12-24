@@ -17,7 +17,7 @@ export class TelegramTransportError extends Error {
   constructor(public readonly retryable: boolean, public readonly retryAfterSeconds?: number) { super("TELEGRAM_DELIVERY_FAILED"); }
 }
 
-async function callTelegram(method: "sendMessage" | "sendPhoto" | "answerCallbackQuery", payload: unknown): Promise<void> {
+async function callTelegram(method: "sendMessage" | "sendPhoto" | "answerCallbackQuery" | "sendChatAction", payload: unknown): Promise<void> {
   const { botToken } = getTelegramConfig(process.env);
   try {
     const multipart = payload instanceof FormData ? new Response(payload) : null;
@@ -29,7 +29,7 @@ async function callTelegram(method: "sendMessage" | "sendPhoto" | "answerCallbac
         path: `/bot${botToken}/${method}`,
         method: "POST",
         headers: { "Content-Type": multipart?.headers.get("content-type") ?? "application/json", "Content-Length": body.length, "Cache-Control": "no-store" },
-        signal: AbortSignal.timeout(TELEGRAM_FETCH_TIMEOUT_MS),
+        signal: AbortSignal.timeout(method === "sendChatAction" ? 1000 : TELEGRAM_FETCH_TIMEOUT_MS),
       }, resolve);
       outgoing.on("error", reject);
       outgoing.end(body);
@@ -64,6 +64,12 @@ async function callTelegram(method: "sendMessage" | "sendPhoto" | "answerCallbac
     if (error instanceof TelegramTransportError) throw error;
     throw new TelegramTransportError(true);
   }
+}
+
+export async function showTyping(chatId: string) {
+  z.string().regex(/^\d{1,20}$/).parse(chatId);
+  // A cosmetic status failure must never trigger a second paid request.
+  await callTelegram("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => undefined);
 }
 
 export async function sendMessage(chatId: string, text: string, replyMarkup?: TelegramKeyboard): Promise<void> {

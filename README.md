@@ -34,7 +34,11 @@ Telegram uses a separate preference. In a linked private chat, send
 Use `/language` to see both options and `/help` for examples. You can still
 log `Lunch RM12` or `Makan RM12` in either mode. Reminders follow the chat
 preference. Unlinking or clearing all planning memory resets it to Malay.
-Optional AI free chat continues to respond in the language of your message.
+With **Free chat** enabled, DeepSeek interprets everyday conversation and
+financial questions first. It can reply in the language of your message.
+Try `mkn brp bln lps`, then `Why was that so high?` or
+`Macam mana nak kurangkan sikit?`. DuitFlow keeps the month and category
+locally and calculates the answer from your records.
 
 ## Local interface preview
 
@@ -464,8 +468,8 @@ Replies may be uncertain or repeat after a network timeout while writes remain
 idempotent.
 
 Enable **Tafsiran mesej Telegram oleh DeepSeek** in **Tetapan**. It defaults off
-for every account, including prior category-only opt-ins. Clear requests and
-commands run locally. DeepSeek Flash can interpret unclear financial questions,
+for every account, including prior category-only opt-ins. With this basic
+permission, clear requests and commands run locally. DeepSeek Flash can interpret unclear financial questions,
 follow-ups, bill lookups, completed bill payments and transaction entries.
 It returns a structured function choice. DuitFlow matches records and categories,
 resolves dates in Malaysia, calculates amounts with Decimal and previews any
@@ -474,6 +478,13 @@ confirmation buttons expire after 10 minutes in either mode.
 
 For general conversation, enable **Sembang bebas** in **Tetapan** after the
 basic DeepSeek consent. It also enables the financial conversation mode.
+DeepSeek gets the first chance to interpret eligible messages, including
+greetings, informal questions and direct spending totals. Commands, clear
+entries, named record searches, draft replies, edits and approvals keep
+their local handling. A financial reply may offer to show entries, explain
+the largest one or illustrate a 10% reduction. A plain `yes` accepts a
+read-only offer if no draft is pending. Only the confirmation button can
+save a change. The bot uses a typing indicator while waiting for the AI.
 Try `Kenapa langit biru?`, then `Explain that in English`. The bot has no
 live web search. Free chat can send actual message text and up to four
 previous general question/answer pairs to DeepSeek by default. Confirm

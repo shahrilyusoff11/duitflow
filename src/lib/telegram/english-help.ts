@@ -39,6 +39,9 @@ Planning and reminders
 
 Free chat (optional in Settings)
 • Why is the sky blue?
+• How much on food last month?
+• Can you break that down?
+• How could I cut back there?
 • /context 8 or /context 4 for free chat history
 
 /link — linking instructions

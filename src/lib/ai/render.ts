@@ -58,7 +58,17 @@ function renderPurchaseCheck(result: Extract<FinanceAnswer, { kind: "PURCHASE" }
   return botText("Simulasi bajet {0} · {1}\nHad {2} · Dah belanja {3} · Baki {4}\nJika tambah {5}, {6}.", categoryName, month, formatMyr(budget.limit), formatMyr(budget.spent), formatMyr(budget.remaining), formatMyr(amount), effect);
 }
 
-export function renderFinanceAnswer(result: FinanceAnswer) {
+export function renderFinanceAnswer(result: FinanceAnswer, conversational = false) {
+  if (conversational) {
+    if (result.kind === "SPEND") return botText("Untuk {0}, anda belanja {1} bagi {2}.", result.month, formatMyr(result.amount), result.categoryName);
+    if (result.kind === "NET") return botText("Untuk {0}, saya nampak pendapatan {1} dan belanja {2}. Bersih direkod ialah {3}.",
+      result.month, formatMyr(result.income), formatMyr(result.expense), formatMyr(result.net));
+    if (result.kind === "TOP" && result.rows.length) {
+      const [first, ...rest] = result.rows;
+      return [botText("Untuk {0}, belanja terbesar ialah {1} ({2}).", result.month, first.categoryName, formatMyr(first.amount)),
+        ...rest.map((row) => row.categoryName + " · " + formatMyr(row.amount))].join("\n");
+    }
+  }
   switch (result.kind) {
     case "FUTURE_PERIOD": return botText("Pilih bulan ini atau bulan yang sudah lepas untuk semak rekod.");
     case "ANALYSIS": return renderAnalysis(result);

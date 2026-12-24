@@ -118,7 +118,7 @@ Hanya kategori yang belum digunakan boleh dipadam.
 
 6. SEMBANG BEBAS DENGAN DEEPSEEK FLASH
 
-Selepas versi baharu dipasang, buka Tetapan dalam DuitFlow.
+Buka Tetapan dalam DuitFlow.
 1. Hidupkan Tafsiran mesej Telegram oleh DeepSeek jika belum aktif.
 2. Cari bahagian Sembang bebas dan baca cara mesej anda diproses.
 3. Tanda persetujuan dan tekan Hidupkan sembang bebas. Pilihan ini
@@ -132,6 +132,16 @@ Contoh soalan umum dan sambungan dalam satu chat
    Buat pantun pasal langit.
 
 Contoh perbualan tentang duit
+
+   Mkn brp bln lps
+   Kenapa macam tu?
+   Macam mana nak kurangkan sikit?
+
+AI cuba fahami soalan dan sambungan anda dahulu. DuitFlow kekalkan
+kategori dan tempoh asal untuk mengira jawapan. Contoh penjimatan
+10% ialah simulasi sahaja. Tiada rekod atau bajet diubah.
+
+Contoh menerima tawaran semakan
 
    Bro, aku rasa macam miskin je bulan ni hahaha.
    Ha boleh, buatlah.

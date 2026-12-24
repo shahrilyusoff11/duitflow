@@ -3,8 +3,9 @@ import { AI_TIMEOUT_MS, getAiConfig } from "@/lib/config/ai";
 import { consumeTelegramAiAttempt } from "@/lib/telegram/dal";
 import type { ParseResult, TelegramCategory } from "@/lib/telegram/parser";
 import { interpretChat } from "./chat";
-import { readDialogueAnswer, type Dialogue } from "./dialogue";
-import { parseReview, type Signals } from "./assistant";
+import type { Dialogue } from "./dialogue";
+import { assistantSchema, freeChatSchema, parseReview, type Signals } from "./assistant";
+import { MAX_AI_OUTPUT_BYTES } from "./schemas";
 import { deepseekProvider } from "./provider";
 import { genericCategoryNames, prepareAiInput } from "./input";
 
@@ -34,10 +35,16 @@ export async function interpretTelegramWithAi(
       deepseekProvider(config.DEEPSEEK_API_KEY).parse({ message: input.message, categoryNames: genericCategoryNames, ...(signals ? { signals } : {}), ...(dialogue ? { dialogue } : {}) }, controller.signal),
       deadline,
     ]).then((raw) => {
-      const answer = dialogue && readDialogueAnswer(raw);
-      if (answer) return { kind: "ANSWER" as const, text: answer };
-      const review = (signals || dialogue) && parseReview(raw, message, Boolean(dialogue));
-      if (review) return { kind: "REVIEW" as const, review };
+      if (signals || dialogue) {
+        if (Buffer.byteLength(raw) > MAX_AI_OUTPUT_BYTES) return null;
+        const parsed = (dialogue ? freeChatSchema : assistantSchema).parse(JSON.parse(raw));
+        if (parsed.intent === "answer") return { kind: "ANSWER" as const, text: parsed.text };
+        if (parsed.intent === "continue_finance") return { kind: "CONTINUE" as const, focus: parsed.focus };
+        if (parsed.intent === "review") {
+          const review = parseReview(raw, message, Boolean(dialogue));
+          return review ? { kind: "REVIEW" as const, review } : null;
+        }
+      }
       const intent = interpretChat(raw, input, message, categories, now,
         fallback.kind === "CLARIFICATION" ? fallback.payload.transactions : undefined);
       // Conversation mode only selects reads. Writes use the existing intake

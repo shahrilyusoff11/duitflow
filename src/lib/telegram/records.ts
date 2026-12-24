@@ -7,6 +7,7 @@ import { paymentDateSchema } from "@/lib/finance/validation";
 import { monthRange, parseDate } from "@/lib/finance/dates";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { historySchema, type HistoryQuery } from "@/lib/ai/schemas";
+import type { Focus } from "@/lib/ai/assistant";
 import { renderRecordedNet } from "@/lib/ai/render";
 import { authorizeTelegram, TelegramAccessError } from "./access";
 import { notificationSettingsSchema, recordContextSchema, type FinanceMutation, type NotificationSettings, type RecordContext } from "./schemas";
@@ -58,7 +59,7 @@ export function serializeLedgerRecord(record: Transaction & { category: { name: 
 
 type LedgerSearch = { expenseDate: string } | { ids: string[] } | { last: true } | { name: string; occurredOn?: string };
 
-export async function searchHistory(userId: string, sender: string, input: HistoryQuery) {
+export async function searchHistory(userId: string, sender: string, input: HistoryQuery, focus?: Focus) {
   const query = historySchema.parse(input);
   return getDatabase().$transaction(async (tx) => {
     await authorizeTelegram(tx, userId, sender);
@@ -77,6 +78,11 @@ export async function searchHistory(userId: string, sender: string, input: Histo
     if (query.view === "NET") {
       const sum = (type: "INCOME" | "EXPENSE") => groups.find((row) => row.type === type)?._sum.amount ?? new Decimal(0);
       const income = sum("INCOME"), expense = sum("EXPENSE");
+      if (focus === "simple") return {
+        text: botText("Untuk {0}, saya nampak pendapatan {1} dan belanja {2}. Bersih direkod ialah {3}.",
+          range, formatMyr(income.toFixed(2)), formatMyr(expense.toFixed(2)), formatMyr(income.minus(expense).toFixed(2))),
+        ids: [],
+      };
       return { text: renderRecordedNet(range, {
         income: income.toFixed(2), expense: expense.toFixed(2), net: income.minus(expense).toFixed(2),
       }), ids: [] };
@@ -85,11 +91,32 @@ export async function searchHistory(userId: string, sender: string, input: Histo
     const label = query.type === "INCOME" ? botText("Pendapatan") : query.type === "EXPENSE" ? botText("Belanja") : botText("Transaksi");
     const title = `${label} · ${range}${filter}`;
     if (!count) return { text: botText("{0}\nTiada rekod sepadan. Cuba tempoh lain atau kata kunci yang lebih pendek.", title), ids: [] };
+    if (focus === "simple" || focus === "reduce") {
+      const lines = groups.map((row) => {
+        const total = row._sum.amount!;
+        const actual = row.type === "INCOME"
+          ? botText("Ada {0} rekod pendapatan berjumlah {1}.", row._count._all, formatMyr(total.toFixed(2)))
+          : botText("Ada {0} rekod belanja berjumlah {1}.", row._count._all, formatMyr(total.toFixed(2)));
+        const difference = total.div(10).toDecimalPlaces(2);
+        if (focus !== "reduce" || row.type !== "EXPENSE" || difference.isZero()) return actual;
+        return actual + "\n\n" + botText("Contohnya, kalau belanja 10% kurang untuk tempoh yang sama panjang, anda boleh jimat kira-kira {0}. Jumlah belanja jadi {1}. Cuba cari satu belian pilihan yang boleh ditangguh. Kekalkan keperluan asas.", formatMyr(difference.toFixed(2)), formatMyr(total.minus(difference).toFixed(2)));
+      });
+      return { text: [title, ...lines].join("\n"), ids: [] };
+    }
     const orderBy: Prisma.TransactionOrderByWithRelationInput[] = [{ occurredOn: "desc" }, { createdAt: "desc" }, { id: "desc" }];
     if (query.order !== "LATEST") orderBy.unshift({ amount: query.order === "LARGEST" ? "desc" : "asc" });
     const rows = await tx.transaction.findMany({
       where, orderBy, take: 5, select: { id: true, categoryId: true, amount: true, type: true, occurredOn: true, description: true, category: { select: { name: true } } },
     });
+    if (focus === "why" && rows.length) {
+      const first = rows[0];
+      const type = first.type === "INCOME" ? botText("Pendapatan") : botText("Belanja");
+      const total = groups.find((row) => row.type === first.type)!._sum.amount!;
+      const explanation = botText("{0} terbesar ialah {1} pada {2}. Nilainya {3} daripada jumlah {4} ({5}%).",
+        type, first.description, first.occurredOn.toISOString().slice(0, 10), formatMyr(first.amount.toFixed(2)),
+        formatMyr(total.toFixed(2)), first.amount.times(100).div(total).toFixed(1));
+      return { text: title + "\n" + explanation, ids: [first.id] };
+    }
     const totals = groups.map((row) => {
       const amount = row._sum.amount!;
       return botText("Jumlah {0}: {1} · {2} rekod", row.type === "INCOME" ? botText("pendapatan") : botText("belanja"), formatMyr(amount.toFixed(2)), row._count._all) +

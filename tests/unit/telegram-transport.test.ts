@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 const transport = vi.hoisted(() => ({ request: vi.fn(), end: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("node:https", () => ({ request: transport.request }));
-import { answerCallbackQuery, sendMessage, sendPhoto, TelegramTransportError, TELEGRAM_FETCH_TIMEOUT_MS } from "../../src/lib/telegram/transport";
+import { answerCallbackQuery, sendMessage, sendPhoto, showTyping, TelegramTransportError, TELEGRAM_FETCH_TIMEOUT_MS } from "../../src/lib/telegram/transport";
 
 function upstream(body: unknown, status = 200, error?: Error) {
   transport.request.mockImplementation((_options, respond) => {
@@ -28,6 +28,13 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("Telegram transport", () => {
+  it("shows a transient typing indicator and tolerates an unavailable status endpoint", async () => {
+    await showTyping("12345");
+    expect(transport.request.mock.calls[0][0].path.endsWith("/sendChatAction")).toBe(true);
+    expect(JSON.parse(transport.end.mock.calls[0][0].toString())).toEqual({ chat_id: "12345", action: "typing" });
+    upstream({ ok: false, error_code: 503 }, 503);
+    await expect(showTyping("12345")).resolves.toBeUndefined();
+  });
   it("sends bounded plain text, disables caching, and supplies a network deadline", async () => {
     await sendMessage("12345", "Synthetic <b>text</b>", { inline_keyboard: [[{ text: "Sahkan", callback_data: "c:00000000-0000-4000-8000-000000000000" }]] });
     const options = transport.request.mock.calls[0][0];

@@ -13,14 +13,14 @@ vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
 vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));
 vi.mock("@/lib/ai/provider", () => ({ deepseekProvider: () => ({ parse: context.parse }) }));
-vi.mock("@/lib/telegram/transport", () => ({ sendMessage: vi.fn(async () => undefined), answerCallbackQuery: vi.fn(async () => undefined), TelegramTransportError: class extends Error { retryable = true; } }));
+vi.mock("@/lib/telegram/transport", () => ({ showTyping: vi.fn(async () => undefined), sendMessage: vi.fn(async () => undefined), answerCallbackQuery: vi.fn(async () => undefined), TelegramTransportError: class extends Error { retryable = true; } }));
 
 import { dialogueMemory } from "../../src/lib/telegram/dialogue-memory";
 import * as telegram from "../../src/lib/telegram/dal";
 import { getAiSettings, setAiConsent } from "../../src/lib/ai/dal";
 import { mutateAiConsent } from "../../src/app/(protected)/settings/actions";
 import { POST } from "../../src/app/api/telegram/webhook/route";
-import { sendMessage } from "../../src/lib/telegram/transport";
+import { sendMessage, showTyping } from "../../src/lib/telegram/transport";
 import { DEEPSEEK_MODEL } from "../../src/lib/config/ai";
 import { goldenCases } from "../fixtures/ai-golden";
 import { monthRange, parseDate, shiftMonth, todayInMalaysia } from "../../src/lib/finance/dates";
@@ -143,7 +143,125 @@ describe("free chat with a second, explicit text-sharing permission", () => {
     });
     await deliver(message(1403, "brp sy spend bln ni"));
     expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("RM 0.00");
+    expect(context.parse).toHaveBeenCalledTimes(2);
+    expect(context.parse.mock.calls[1][0].dialogue.text).toBe("brp sy spend bln ni");
+    expect((await telegram.getPendingAction(alice, sender))?.kind).toBe("PROPOSAL");
+    expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
+  it("lets free chat handle greetings and casual references to categories before opening any draft", async () => {
+    await enable();
+    context.parse.mockResolvedValueOnce(answer("Baik, hari awak macam mana?"))
+      .mockResolvedValueOnce(answer("Kopi macam mana yang awak suka?"))
+      .mockResolvedValueOnce(answer("Kalau suka yang ringan, cuba latte."));
+    await deliver(message(1420, "Hi, apa khabar?"));
+    expect(showTyping).toHaveBeenCalledWith(sender);
+    expect(sendMessage).toHaveBeenCalledOnce();
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, "Baik, hari awak macam mana?", undefined);
+    await deliver(message(1421, "Aku suka minum kopi"));
+    await deliver(message(1422, "Tapi tak suka yang pahit"));
+    expect(context.parse.mock.calls[2][0].dialogue.history).toEqual([
+      { question: "Hi, apa khabar?", answer: "Baik, hari awak macam mana?" },
+      { question: "Aku suka minum kopi", answer: "Kopi macam mana yang awak suka?" },
+    ]);
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+    context.parse.mockRejectedValueOnce(new Error("offline"));
+    await deliver(message(1423, "Apa khabar?"));
+    expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("Khabar baik"), undefined);
+    expect(context.parse).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps the period and category through AI explanations and a hypothetical reduction, then changes subject", async () => {
+    await enable();
+    const current = todayInMalaysia().slice(0, 7);
+    const prior = shiftMonth(current, -1);
+    const other = await db.prisma.category.findFirstOrThrow({ where: { userId: bob, transactionType: "EXPENSE" } });
+    const occurredOn = monthRange(prior).start;
+    await db.prisma.transaction.createMany({ data: [
+      { userId: alice, type: "EXPENSE", categoryId: food, amount: "32.04", description: "Private cafe", occurredOn },
+      { userId: alice, type: "EXPENSE", categoryId: food, amount: "8.01", description: "Private deli", occurredOn },
+      { userId: alice, type: "EXPENSE", categoryId: food, amount: "900", description: "Current month", occurredOn: monthRange(current).start },
+      { userId: alice, type: "EXPENSE", categoryId: transport, amount: "901", description: "Other category", occurredOn },
+      { userId: bob, type: "EXPENSE", categoryId: other.id, amount: "902", description: "Foreign record", occurredOn },
+    ] });
+    const follow = (focus: string) => JSON.stringify({ intent: "continue_finance", focus });
+    context.parse.mockResolvedValueOnce(JSON.stringify({ intent: "finance_query", query: { operation: "net_for_period" } }))
+      .mockResolvedValueOnce(follow("why")).mockResolvedValueOnce(follow("reduce")).mockResolvedValueOnce(follow("details"))
+      .mockResolvedValueOnce(follow("simple")).mockResolvedValueOnce(answer("Musytari paling besar."))
+      .mockResolvedValueOnce(answer("Musytari.")).mockResolvedValueOnce(follow("details"));
+    const last = () => vi.mocked(sendMessage).mock.lastCall![1];
+    await deliver(message(1430, "mkn brp bln lps"));
+    expect(context.parse.mock.calls[0][0].dialogue.text).toBe("mkn brp bln lps");
+    expect(last()).toContain(prior);
+    expect(last()).toContain("RM 40.05");
+    await deliver(message(1431, "Eh apasal sampai camtu?"));
+    expect(context.parse.mock.calls[1][0].dialogue.previous).toBe("category");
+    expect(last()).toContain("Private cafe");
+    expect(last()).toContain("80.0%");
+    await deliver(message(1432, "so yg tu camne aku nak kurangkan sikit?"));
+    expect(last()).toContain("RM 4.01");
+    expect(last()).toContain("RM 36.04");
+    await deliver(message(1433, "Which ones are behind that?"));
+    expect(last()).toContain("Private deli");
+    expect(last()).not.toMatch(/Current month|Other category|Foreign record/);
+    await deliver(message(1434, "Short version pls"));
+    expect(last()).toContain("RM 40.05");
+    expect(last()).not.toContain("Private cafe");
+    expect((await link()).dialogue).toBeNull();
+    await deliver(message(1435, "Planet apa paling besar?"));
+    await deliver(message(1436, "Ringkaskan"));
+    expect(last()).toBe("Musytari.");
+    expect(context.parse.mock.calls[6][0].dialogue.previous).toBeUndefined();
+    await deliver(message(1437, "/cancel"));
+    await deliver(message(1438, "Explain that one again"));
+    expect(last()).toContain("Semakan mana");
+    expect(context.parse).toHaveBeenCalledTimes(8);
+    const sent = JSON.stringify(context.parse.mock.calls.map(([input]) => input));
+    for (const value of [alice, sender, "Private cafe", "Private deli", "40.05", "32.04", "36.04", "Foreign record", prior]) expect(sent).not.toContain(value);
+    expect(await db.prisma.transaction.count()).toBe(5);
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+  });
+
+  it("answers an offered next check on yes only for the latest result, with no extra AI call", async () => {
+    await enable();
+    const current = todayInMalaysia().slice(0, 7);
+    await db.prisma.transaction.create({ data: { userId: alice, type: "EXPENSE", categoryId: food,
+      amount: "15.80", description: "Synthetic lunch", occurredOn: monthRange(current).start } });
+    const ask = JSON.stringify({ intent: "finance_query", query: { operation: "total_for_period", period: "[MONTH_1]", type: "EXPENSE" }, offer: "details" });
+    context.parse.mockResolvedValueOnce(ask).mockResolvedValueOnce(ask)
+      .mockResolvedValueOnce(answer("Cuba teka haiwan ini.")).mockResolvedValueOnce(answer("Jom!"));
+    await deliver(message(1440, "brp sy spend bln ni"));
+    expect(context.parse.mock.calls[0][0].message).toBe("brp sy spend [MONTH_1]");
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Nak saya tunjuk transaksi");
+    await deliver(message(1441, "boleh"));
     expect(context.parse).toHaveBeenCalledOnce();
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Synthetic lunch");
+    expect((await link()).financeTopic).not.toHaveProperty("offer");
+    await deliver(message(1442, "brp sy spend bln ni"));
+    await deliver(message(1443, "Bagi teka teki"));
+    await deliver(message(1444, "ok"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toBe("Jom!");
+    expect(await db.prisma.transaction.count()).toBe(1);
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+  });
+
+  it("limits proactive turns to read-only tools, falls back to exact reads and keeps new periods explicit", async () => {
+    await enable();
+    const current = todayInMalaysia().slice(0, 7);
+    const last = shiftMonth(current, -1);
+    context.parse.mockRejectedValueOnce(new Error("timeout"))
+      .mockResolvedValueOnce(JSON.stringify({ intent: "continue_finance", focus: "details", userId: bob }))
+      .mockResolvedValueOnce(JSON.stringify({ intent: "pay_bill", target: "context", requiresConfirmation: true }))
+      .mockResolvedValueOnce(JSON.stringify({ intent: "continue_finance", focus: "reduce" }));
+    await deliver(message(1450, "brp sy spend bln lps"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain(last);
+    await deliver(message(1451, "Which one was it?"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).not.toContain(last);
+    await deliver(message(1452, "Jom borak kejap"));
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+    await deliver(message(1453, "how much on food this month"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain(current);
+    expect(context.parse).toHaveBeenCalledTimes(4);
     expect(await db.prisma.transaction.count()).toBe(0);
   });
 

@@ -12,7 +12,7 @@ import { idSchema, monthSchema, transactionSchema } from "@/lib/finance/validati
 import { botCategory, botLanguage } from "@/lib/i18n/bot";
 import { readLanguage } from "@/lib/i18n/language";
 import { pendingClarificationSchema, pendingProposalSchema, type Proposal } from "./schemas";
-import { financeQuerySchema, financeTopicSchema } from "@/lib/ai/schemas";
+import { financeQuerySchema, financeTopicSchema, type DetailOffer } from "@/lib/ai/schemas";
 import { matchCategory } from "@/lib/ai/interpret";
 import { billAfterPayment, billScheduleLabel } from "@/lib/finance/bill-schedule";
 import { saveBillPayment } from "@/lib/finance/bill-payments";
@@ -161,20 +161,26 @@ export async function consumeTelegramAiAttempt(userId: string, sender: string, m
 }
 
 export async function getTelegramFinanceTopic(userId: string, sender: string, connectionId: string, updateId: number, now = new Date()) {
+  return (await getTelegramFinanceTurn(userId, sender, connectionId, updateId, now))?.query ?? null;
+}
+
+export async function getTelegramFinanceTurn(userId: string, sender: string, connectionId: string, updateId: number, now = new Date()) {
   return getDatabase().$transaction(async (tx) => {
     const connection = await authorizeTelegram(tx, userId, sender);
     if (connection.id !== connectionId) throw new TelegramAccessError();
     const row = await tx.telegramConnection.findFirst({
       where: { id: connectionId, userId, financeTopicExpiresAt: { gt: now } },
-      select: { financeTopic: true },
+      select: { financeTopic: true, dialogueUpdateId: true },
     });
     const topic = financeTopicSchema.safeParse(row?.financeTopic);
-    return topic.success && topic.data.updateId < updateId ? topic.data.query : null;
+    if (!topic.success || topic.data.updateId >= updateId) return null;
+    const latest = row?.dialogueUpdateId == null || BigInt(topic.data.updateId) > row.dialogueUpdateId;
+    return { query: topic.data.query, latest, offer: latest ? topic.data.offer : undefined };
   });
 }
 
-export async function setTelegramFinanceTopic(userId: string, sender: string, connectionId: string, updateId: number, query: unknown, now = new Date()) {
-  const topic = financeTopicSchema.parse({ updateId, query });
+export async function setTelegramFinanceTopic(userId: string, sender: string, connectionId: string, updateId: number, query: unknown, now = new Date(), offer?: DetailOffer) {
+  const topic = financeTopicSchema.parse({ updateId, query, ...(offer ? { offer } : {}) });
   await getDatabase().$transaction(async (tx) => {
     const connection = await authorizeTelegram(tx, userId, sender);
     if (connection.id !== connectionId) throw new TelegramAccessError();

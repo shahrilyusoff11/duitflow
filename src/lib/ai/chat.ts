@@ -6,13 +6,13 @@ import type { PartialTransaction } from "@/lib/telegram/schemas";
 import { genericCategoryNames, type prepareAiInput } from "./input";
 import { interpretAiTransactions } from "./interpret";
 import type { FinanceFollowup } from "./question";
-import { aiChatSchema, financeQuerySchema, historySchema, MAX_AI_OUTPUT_BYTES, type FinanceQuery, type HistoryQuery } from "./schemas";
+import { aiChatSchema, financeQuerySchema, historySchema, MAX_AI_OUTPUT_BYTES, type DetailOffer, type FinanceQuery, type HistoryQuery } from "./schemas";
 import { historyRange } from "@/lib/telegram/history";
 
 type Input = NonNullable<ReturnType<typeof prepareAiInput>>;
 export type ChatIntent =
   | { kind: "HISTORY"; query: HistoryQuery }
-  | { kind: "FINANCE"; query: FinanceQuery }
+  | { kind: "FINANCE"; query: FinanceQuery; offer?: DetailOffer }
   | { kind: "FOLLOWUP"; followup: FinanceFollowup }
   | { kind: "BILL"; bill: BillIntent }
   | { kind: "TRANSACTIONS"; result: ParseResult }
@@ -26,8 +26,8 @@ function referenced(input: Input, key: string, ...kinds: string[]) {
 }
 
 function fromMonth(value: string) {
-  if (/^(?:this month|bulan (?:ini|ni))$/i.test(value)) return "this_month";
-  if (/^(?:(?:last|previous|prior) month|bulan (?:lepas|lalu|sebelumnya))$/i.test(value)) return "last_month";
+  if (/^(?:this month|(?:bulan|bln) (?:ini|ni))$/i.test(value)) return "this_month";
+  if (/^(?:(?:last|previous|prior) month|(?:bulan|bln) (?:lepas|lps|lalu|sebelumnya))$/i.test(value)) return "last_month";
   return monthSchema.parse(value);
 }
 
@@ -114,7 +114,7 @@ export function interpretChat(raw: string, input: Input, text: string, categorie
         ...(query.operation === "spending_trend" ? { months: count(input, query.months, 3) } : {}),
         ...(query.operation === "purchase_check" && query.amount ? { amount: actionAmount(input, query.amount) } : {}),
       };
-      return { kind: "FINANCE", query: financeQuerySchema.parse(grounded) };
+      return { kind: "FINANCE", query: financeQuerySchema.parse(grounded), ...(output.offer ? { offer: output.offer } : {}) };
     }
     case "list_bills":
       return { kind: "BILL", bill: output.view === "DUE" ? { kind: "LIST" } : { kind: "NEXT", installmentsOnly: output.view === "NEXT_INSTALLMENT" } };

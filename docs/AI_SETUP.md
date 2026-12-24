@@ -70,6 +70,16 @@ receive general answer text. For example, an affordability check asks for
 the amount or simulates the purchase using the linked owner's records.
 General knowledge replies have no live web search.
 
+With Free chat enabled, eligible greetings, conversational statements
+and financial questions go to DeepSeek before a local reply is chosen.
+The latest private result can contribute its topic type alone. A newer
+general answer takes precedence over that result for ambiguous replies.
+DeepSeek can request a shorter answer, the underlying entries, the largest
+contributor, or an illustrative 10% reduction. The server reuses the saved
+period and filters and computes every amount. A read-only follow-up offer
+can be accepted with `yes` when no proposal is pending. A new subject
+disarms the offer. The AI never sees the contents of the ledger.
+
 General dialogue memory uses AES-256-GCM with a per-connection key derived
 from the existing server auth secret. By default, only the last four eligible
 pairs are retained. Confirming `/konteks 8` allows up to eight on this
@@ -111,8 +121,9 @@ five-second provider deadline and shared quotas apply to both modes.
 
 ## Runtime boundaries and limits
 
-- Local interpretation handles commands, callbacks, clear questions, complete
-  proposals, and known clarifications first. When a message needs interpretation,
+- Local interpretation handles commands, callbacks, clear entries, named
+  record searches and known clarifications first. Clear questions are also
+  answered locally under the basic consent. When a message needs interpretation,
   optional DeepSeek selects a supported finance query, follow-up, bill list or
   lookup, bill payment proposal, or transaction intake. The local checkout also
   accepts a read-only `search_records` intent. A description keyword must refer
@@ -150,7 +161,8 @@ five-second provider deadline and shared quotas apply to both modes.
   Missing key, opt-out, cap, DB permission failure, timeout, upstream
   error or invalid output falls back to the deterministic parser. Unsupported
   language gets guidance rather than a fake success.
-- Telegram sends immediate processing feedback, then finishes bounded work
+- Telegram shows a transient typing indicator for conversational calls or
+  sends a processing message for the masked intake parser. It finishes bounded work
   before HTTP success within its existing 30-second route. after() only cleans
   up. It does not own the AI work; a killed worker remains retryable via 503 and
   lease expiry. Persisted proposals reuse stable update UUIDs. Retried queries

@@ -1,4 +1,25 @@
 import { botText } from "@/lib/i18n/bot";
+import type { ParseResult } from "./parser";
+import { transactionDatePattern } from "./text";
+import type { Focus } from "@/lib/ai/assistant";
+
+// A lone item or a dated/completed entry is intake. Longer remarks can
+// mention a category in passing ("I love coffee") without asking to log it.
+export function conversationalTurn(text: string, local: ParseResult) {
+  if (/^(?:tambah|padam|ubah|tukar|delete|edit|record|log|catat|rekod|undo|add)\b/i.test(text)) return false;
+  if (local.kind === "UNSUPPORTED") return true;
+  if (local.kind !== "CLARIFICATION" || local.payload.field !== "amount") return false;
+  return !/\d|\b(?:dah|dh|sudah|td|beli|belanja|bayar|byr|paid|spent|bought|earned|received|got paid|isi|masuk|dapat|just)\b/i.test(text)
+    && ![...text.matchAll(transactionDatePattern)].length && text.trim().split(/\s+/).length >= 3;
+}
+
+export function localContinuation(text: string): Focus | undefined {
+  const cue = text.toLowerCase().replace(/[.?!？]+$/, "").trim();
+  if (/^(?:ringkaskan|terangkan dengan ringkas|explain (?:it |that )?simply|simplify (?:it|that)|simpler please)$/.test(cue)) return "simple";
+  if (/^(?:kenapa(?: macam tu)?|why(?: is that)?|apa punca(?:nya)?)$/.test(cue)) return "why";
+  if (/^(?:pecahkan(?: sikit)?|break (?:it|that) down|show the breakdown)$/.test(cue)) return "details";
+  if (/^(?:so |jadi )?(?:apa (?:yang )?boleh (?:aku |saya )?kurangkan|what (?:should|can) i cut(?: back)?)$/.test(cue)) return "reduce";
+}
 
 // Self-contained help and small talk stay available without AI or a quota.
 // Only whole-message matches are allowed so a greeting cannot hide a request.

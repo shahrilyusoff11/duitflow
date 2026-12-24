@@ -1,4 +1,5 @@
 import { botText } from "@/lib/i18n/bot";
+import type { Focus } from "@/lib/ai/assistant";
 import { matchCategory } from "./categories";
 import { historySchema, type FinanceTopicQuery, type HistoryQuery } from "@/lib/ai/schemas";
 import { parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
@@ -60,6 +61,28 @@ export function historyRange(text: string, now: Date): Range | null {
 }
 
 export type HistoryRequest = { query: HistoryQuery } | { error: string };
+
+// Bind a conversational follow-up to the previous scoped read. A missing
+// topic or a simulation without its original price needs a new question.
+export function revisit(topic: HistoryQuery | FinanceTopicQuery | null, focus: Focus, now: Date): HistoryQuery | null {
+  if (!topic || topic.operation === "purchase_check" ||
+      (topic.operation === "assistant_review" && ["scenario", "commitments", "plan"].includes(topic.tools[0]))) return null;
+  const range = topic.operation === "search_records" ? { from: topic.from, to: topic.to }
+    : historyRange(topic.period.replace("_", " "), now);
+  if (!range) return null;
+  const base: HistoryQuery = topic.operation === "search_records" ? topic : {
+    operation: "search_records", ...range, order: "LATEST",
+    type: topic.operation === "total_for_period" ? topic.type : "EXPENSE",
+    ...(topic.operation === "net_for_period" || topic.operation === "analyze_for_period" ||
+      (topic.operation === "assistant_review" && topic.tools[0] === "summary") ||
+      (topic.operation === "report_for_period" && topic.view === "FULL") ? { view: "NET", type: undefined } : {}),
+    ...("categoryName" in topic && topic.categoryName ? { categoryName: topic.categoryName } : {}),
+  };
+  if (focus === "reduce" && base.type === "INCOME") return null;
+  if (focus === "simple") return base;
+  return { ...base, view: undefined, order: "LARGEST",
+    type: focus === "reduce" || (base.view === "NET" && focus === "why") ? "EXPENSE" : base.type };
+}
 
 export function historyFollowup(text: string, now: Date) {
   const value = text.toLowerCase().trim().replace(/[?!.,？]+$/, "");

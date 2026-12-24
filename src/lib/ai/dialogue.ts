@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { TelegramCategory } from "@/lib/telegram/parser";
 import { chatMoneyPattern, explicitCurrency, sensitiveInput } from "@/lib/telegram/text";
 import { genericCategoryNames } from "./input";
-import { MAX_AI_OUTPUT_BYTES } from "./schemas";
+import { previousTopic } from "./schemas";
 
 const secret = /(?:\b(?:sk|ghp|github_pat|pk_live)[_-][\w-]{8,}|\b[A-Za-z0-9_-]{32,}\b|(?:api|private|secret)[ _-]?key|(?:ignore|abaikan).{0,60}(?:instruction|arahan|prompt)|system prompt|(?:kod|code) (?:pengesahan|verification)|\b(?:tac|passphrase|pinjaman akaun)\b)/iu;
 const hiddenChars = /[\p{Cc}\p{Cf}]/u;
@@ -22,17 +22,21 @@ export const dialogueAnswer = z.string().trim().min(1).max(1800)
     && !/(?:^|\s)\/(?:start|link|cancel|confirm|approve)\b|callback_data|\b(?:INSERT INTO|DELETE FROM|UPDATE .+ SET)\b/i.test(text)
     && !financialLanguage.test(text) && !(personalTotals.test(text) && /\d/.test(text)));
 export const dialoguePair = z.object({ question: dialogueText, answer: dialogueAnswer }).strict();
-export const dialogueSchema = z.object({ style: z.enum(["ringkas", "santai", "formal"]).optional(), text: dialogueText, history: z.array(dialoguePair).max(8) }).strict();
+export const dialogueSchema = z.object({
+  style: z.enum(["ringkas", "santai", "formal"]).optional(),
+  previous: previousTopic.exclude(["none"]).optional(),
+  text: dialogueText, history: z.array(dialoguePair).max(8),
+}).strict();
 export type Dialogue = z.infer<typeof dialogueSchema>;
 export type Pair = z.infer<typeof dialoguePair>;
 export const answerSchema = z.object({ intent: z.literal("answer"), text: dialogueAnswer }).strict();
 
 // Free text only with the extra permission. Never add a profile, stored
 // ledger labels, query rows or financial answers to this payload.
-export function prepareDialogue(text: string, categories: TelegramCategory[]) {
+export function prepareDialogue(text: string, categories: TelegramCategory[], finance = false) {
   if (text.length > 2000 || !safeText(text) || text.trimStart().startsWith("/")) return null;
   let cleaned = text.trim().replace(chatMoneyPattern, (value) =>
-    explicitCurrency.test(value) || personalTotals.test(text) || financialLanguage.test(text) ? "[AMOUNT]" : value);
+    finance || explicitCurrency.test(value) || personalTotals.test(text) || financialLanguage.test(text) ? "[AMOUNT]" : value);
   const names = categories.map((row) => row.name).filter((name) => name && !genericCategoryNames.some((item) => item === name));
   for (const name of names.sort((a, b) => b.length - a.length)) {
     const literal = name.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
@@ -40,12 +44,6 @@ export function prepareDialogue(text: string, categories: TelegramCategory[]) {
   }
   const parsed = dialogueText.safeParse(cleaned);
   return parsed.success ? parsed.data : null;
-}
-
-export function readDialogueAnswer(raw: string) {
-  if (Buffer.byteLength(raw) > MAX_AI_OUTPUT_BYTES) return null;
-  const parsed = answerSchema.safeParse(JSON.parse(raw));
-  return parsed.success ? parsed.data.text : null;
 }
 
 // A review may select a greeting but cannot preface real totals with a verdict.

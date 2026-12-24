@@ -8,6 +8,27 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## AI-first Telegram conversation — 24 December 2026
+
+- [x] The owner requested an AI-first upgrade and production release.
+  Confirmed the prior production deployment `dpl_F6bpNSncDkW2m7yd4uwbcwXUG7eh`
+  from `d0bd0fc` and [passing CI](https://github.com/shahrilyusoff11/duitflow/actions/runs/51534231980).
+  No migration, secret, provider, package, consent flag or plan changes.
+- [x] Added conversational routing under Free chat, a typing indicator,
+  read-only offers and topic-aware explanations. Tests exercise changing
+  subjects, exact figures, privacy, older offers, permission boundaries
+  and safe fallback using disposable records and mocked external services.
+- [x] In two manual rounds of eight synthetic DeepSeek calls, a shorthand
+  spending question first timed out and then failed validation. Updated
+  shorthand month markers and the example, verified that one case, then
+  passed all eight conversation cases (364–854 ms) and all five intake
+  cases (408–535 ms). These 30 requests used the existing metered Flash
+  account outside CI. No Telegram chat or database was used for those calls.
+- [x] Prisma validation, lint, typecheck, all 602 tests across 23 files,
+  the local production build and all 50 desktop and mobile Chromium checks
+  passed on Node 26.
+- [ ] Real private Telegram conversation on a linked account remains unverified.
+
 ## Everyday Telegram messages — 24 December 2026
 
 - [x] Added Malay shorthand, English and mixed-language entries, more

@@ -171,7 +171,7 @@ Approval must be idempotent under double-taps and replays. Within a single DB tr
 
 ### 4.8 AI parsing and financial Q&A
 
-- The backend handles commands, clear messages and confirmations directly. Optional DeepSeek routes unclear freeform messages to a supported finance query, follow-up, bill lookup or payment proposal, or transaction intake. The backend validates and resolves the selected parameters.
+- The backend handles commands, clear entries and confirmations directly. With basic consent, DeepSeek routes unclear freeform messages to a supported finance query, follow-up, bill lookup or payment proposal, or transaction intake. With Free chat enabled, DeepSeek interprets eligible conversational messages and questions before the backend chooses a reply. The backend validates and resolves the selected parameters.
 - Validate `intent`, `transactions[]`, `requiresConfirmation` and query parameters using strict Zod schemas. Reject unknown intents and extra fields.
 - **AI output is untrusted.** The model has no authority to write SQL, choose a user ID, call tools, or save anything. User text and model output are data, never privileged instructions (prompt-injection safe).
 - Multiple purchases in one message → multiple proposed transactions in one approval.
@@ -191,6 +191,7 @@ Approval must be idempotent under double-taps and replays. Within a single DB tr
   | `budget_status` | `period`, optional `categoryName` | limit, spent, remaining, % |
   | `recent_transactions` | `limit` (1–10) | latest N transactions |
   | `search_records` | inclusive local dates, optional type and category or keyword, fixed sort order | scoped counts, totals, averages and up to five numbered matches |
+  | `continue_finance` | `simple`, `why`, `details` or `reduce` | reuse a valid private topic for a summary, largest contributor, record breakdown or illustrative 10% reduction |
 
   Unknown category names are fuzzy-matched on the server against that user's categories; if no confident match, ask the user.
 - Answers are rendered from real query results. **Never hallucinate balances.**
@@ -393,6 +394,7 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] AI-first Free chat tests cover informal turns, read-only offers, topic changes, preserved category and dates, scoped illustrations, unavailable AI and cancellation. Eight live conversation cases and five intake cases passed with synthetic input (24 December 2026).
 - [x] Local Telegram checks cover shorthand, quantity and price separation, category and date follow-ups, draft corrections, bill questions and free chat during clarification. Five synthetic live DeepSeek checks passed after a prompt correction (24 December 2026).
 - [x] Local bilingual checks cover browser persistence, changing language without losing the selected month, English form validation, original stored names, confirmed Telegram language changes, replay protection and scheduled summaries (24 December 2026).
 

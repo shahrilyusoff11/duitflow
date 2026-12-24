@@ -1,5 +1,27 @@
 # Decisions
 
+## 2026-12-24 — AI-first Telegram conversation
+
+The owner requested AI-first conversation, testing and publication. Keep
+the existing consent levels. Only Free chat can send eligible text to
+DeepSeek, including everyday conversation and direct questions. Filtered
+conversation mode still uses a masked projection for open questions.
+Local parsing supplies fallback answers and protects explicit filters.
+Commands, named record lookups, draft responses and confirmation controls
+stay local. Show a transient typing indicator on conversational dispatch.
+
+Separate the general conversation from the typed financial topic. Compare
+update IDs to decide which is newer. A financial follow-up can ask for an
+explanation, a shorter result, a breakdown or a hypothetical reduction.
+Only the type of the previous financial topic can accompany the current
+message as context for those follow-ups. Resolve the original filters on
+the linked account, query again and calculate locally. Describe the largest
+item’s contribution to the total without guessing why someone bought it.
+Use a 10% illustration with Decimal rounding to cents and no write. An
+affirmative message may accept one read-only offer when no draft is
+pending. Changing subject disarms the offer. Preserve the existing
+consent checks, usage caps and five-second deadline.
+
 ## 2026-12-24 — Everyday Telegram language
 
 Use a separate copy of a message to expand shorthand and resolve calendar

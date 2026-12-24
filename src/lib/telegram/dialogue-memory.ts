@@ -39,30 +39,40 @@ function decrypt(connectionId: string, value: string | null, now: Date): Turns {
 // Read and append both recheck the exact live link, permission and ordering.
 // /cancel advances the same update fence, including for an in-flight answer.
 export async function dialogueMemory(userId: string, sender: string, connectionId: string, updateId: number, now: Date, pair?: Pair) {
+  const context = await dialogueContext(userId, sender, connectionId, updateId, now, pair);
+  return context?.history ?? null;
+}
+
+export async function dialogueContext(userId: string, sender: string, connectionId: string, updateId: number, now: Date, pair?: Pair) {
   return getDatabase().$transaction(async (tx) => {
     const link = await authorizeTelegram(tx, userId, sender);
     if (link.id !== connectionId) throw new TelegramAccessError();
     const row = await tx.telegramConnection.findFirst({
       where: { userId, id: connectionId, user: { deepseekFreeChatEnabled: true } },
-      select: { planningMemory: true, dialogue: true, dialogueExpiresAt: true, dialogueUpdateId: true, financeTopic: true },
+      select: { planningMemory: true, dialogue: true, dialogueExpiresAt: true, dialogueUpdateId: true, financeTopic: true, financeTopicExpiresAt: true },
     });
     if (!row || (row.dialogueExpiresAt && row.dialogueExpiresAt > now &&
       row.dialogueUpdateId !== null && row.dialogueUpdateId >= BigInt(updateId))) return null;
-    const limit = planningSchema.safeParse(row.planningMemory).data?.extendedChat ? 8 : 4;
+    const memory = planningSchema.safeParse(row.planningMemory).data;
+    const limit = memory?.extendedChat ? 8 : 4;
     const history = row.dialogueExpiresAt && row.dialogueExpiresAt > now ? decrypt(connectionId, row.dialogue, now).slice(-limit) : [];
+    const topic = financeTopicSchema.safeParse(row.financeTopic);
+    const latest = topic.success && row.financeTopicExpiresAt && row.financeTopicExpiresAt > now &&
+      topic.data.updateId < updateId && (row.dialogueUpdateId === null || BigInt(topic.data.updateId) > row.dialogueUpdateId)
+      ? topic.data.query : null;
     if (pair) {
       // A later "yes" belongs to the new conversation, not an old review offer.
-      const topic = financeTopicSchema.safeParse(row.financeTopic);
-      const review = topic.success && topic.data.updateId < updateId && topic.data.query?.operation === "assistant_review"
-        ? topic.data.query : undefined;
+      const review = latest?.operation === "assistant_review" ? latest : undefined;
+      const forgetOffer = topic.success && topic.data.offer && latest;
       const next = [...history.slice(1 - limit), { ...dialoguePair.parse(pair), at: now.getTime() }];
       await tx.telegramConnection.update({
         where: { id: connectionId, userId },
         data: { dialogue: encrypt(connectionId, next), dialogueUpdateId: BigInt(updateId),
           ...(review?.nextCheck ? { financeTopic: { updateId, query: { operation: review.operation, period: review.period, tools: review.tools } } } : {}),
+          ...(forgetOffer ? { financeTopic: { updateId, query: latest } } : {}),
           dialogueExpiresAt: new Date(now.getTime() + windowMs) },
       });
     }
-    return history.map(({ question, answer }) => ({ question, answer }));
+    return { history: history.map(({ question, answer }) => ({ question, answer })), style: memory?.style, latest };
   });
 }

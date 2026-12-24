@@ -8,6 +8,7 @@ const purchase = /\b(beli|belanja|buy|bought|paid|pay|bayar|spent|expense|bil|bi
 const commonWords = new Set(
   ("rasa boros gila cuba kau macam susun cadangkan patut cukup sampai hujung bulan akhir duit kewangan terlebih membazir teruk " +
    "risau sempit pokai kenapa bantu tengok lebih kurang punca kawal fokus mula potong ketat rancang saranan strategi cadang mana dulu " +
+   "brp brpa bape sy aq dh utk mkn blnja ringkaskan ringkas terangkan jelaskan detail details simpler simple simplify meaning meant maksud faham macamtu pecahkan contoh " +
    "overspending overspend manage cut back month end enough tight worried help advice finances financial health doing improve start " +
    "build set make create based on average monitor watch cashflow cash flow snapshot commitments afford suggest explain recommendations " +
    "makan makanan minum minuman nasi ayam sarapan lunch dinner breakfast brunch coffee kopi tea teh groceries barang dapur rumah household " +
@@ -33,7 +34,7 @@ const commonWords = new Set(
    "dua tiga empat lima enam tujuh lapan sembilan sepuluh two three four five six seven eight nine ten dahpun done marked mark cleared complete").split(" "),
 );
 export const genericCategoryNames = [...new Set(defaultCategories.map((item) => item.name))];
-const monthPattern = /\b(?:\d{4}-\d{2}(?![-\d])|bulan (?:(?:yang|yg)\s+)?(?:ini|ni|lepas|lalu|sebelumnya|depan)|(?:this|last|previous|prior|next) month)\b/gi;
+const monthPattern = /\b(?:\d{4}-\d{2}(?![-\d])|(?:bulan|bln) (?:(?:yang|yg)\s+)?(?:ini|ni|lepas|lps|lalu|sebelumnya|depan)|(?:this|last|previous|prior|next) month)\b/gi;
 export const referencePattern = /\[(?:NAME|AMOUNT|NUMBER|DATE|MONTH)_[1-9]\d{0,2}\]/;
 const safePunctuation = /^[\s,.!?:;&]+$/;
 const word = /[\p{L}\p{M}\p{N}_]+(?:['’-][\p{L}\p{M}\p{N}_]+)*/u;

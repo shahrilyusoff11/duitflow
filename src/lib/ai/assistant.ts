@@ -2,7 +2,7 @@ import { z } from "zod";
 import { answerSchema, reviewIntro } from "./dialogue";
 import { Decimal } from "@/lib/finance/money";
 import type { FinanceAnswer } from "./render";
-import { aiChatSchema, MAX_AI_OUTPUT_BYTES, reviewTool } from "./schemas";
+import { readIntentSchema, MAX_AI_OUTPUT_BYTES, previousTopic, reviewTool } from "./schemas";
 import { explicitChatAmount, findChatAmounts, parseChatAmount } from "@/lib/telegram/text";
 
 export type Analysis = Extract<FinanceAnswer, { kind: "ANALYSIS" }>;
@@ -11,7 +11,7 @@ export type Review = { tools: Tool[]; question?: string; amount?: string; intro?
 
 // Closed, qualitative inputs. Never pass a database object to the provider.
 export const signalsSchema = z.object({
-  previous: z.enum(["none", "history", "month", "category", "purchase", ...reviewTool.options]),
+  previous: previousTopic,
   net: z.enum(["unknown", "negative", "zero", "positive"]),
   spending: z.enum(["unknown", "up", "down", "flat"]),
   budgetWarning: z.boolean(),
@@ -34,12 +34,19 @@ const reviewSchema = z.object({
   tools: z.array(reviewTool).min(1).max(3),
   question: z.string().trim().max(160).optional(),
 }).strict();
-export const assistantSchema = z.union([reviewSchema, aiChatSchema]);
+// The model can choose a way to revisit a topic. All filters, dates and
+// amounts are resolved from the current connection, never from its reply.
+export const continuationSchema = z.object({
+  intent: z.literal("continue_finance"),
+  focus: z.enum(["simple", "details", "reduce", "why"]),
+}).strict();
+export type Focus = z.infer<typeof continuationSchema>["focus"];
+export const assistantSchema = z.union([reviewSchema, continuationSchema, readIntentSchema]);
 const conversationalReview = reviewSchema.extend({
   intro: z.string().max(280).optional(),
   offer: reviewTool.exclude(["scenario"]).optional(),
 });
-export const freeChatSchema = z.union([answerSchema, conversationalReview, aiChatSchema]);
+export const freeChatSchema = z.union([answerSchema, conversationalReview, continuationSchema, readIntentSchema]);
 
 // The model can phrase a short next question, never narrate financial facts,
 // request contact details, provide links or declare an action successful.
