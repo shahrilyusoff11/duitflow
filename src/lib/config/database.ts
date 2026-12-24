@@ -12,6 +12,13 @@ export function databaseConnectionString(
     // Do not include the supplied value or validation issues: URLs hold secrets.
     throw new Error("DATABASE_URL must be a valid PostgreSQL connection URL.");
   }
+  const parsed = new URL(result.data);
+  const sslMode = parsed.searchParams.get("sslmode")?.toLowerCase();
+  if (sslMode && ["prefer", "require", "verify-ca"].includes(sslMode) && !parsed.searchParams.has("uselibpqcompat")) {
+    // Match current pg-connection-string semantics explicitly to avoid future breaking changes and warnings.
+    parsed.searchParams.set("sslmode", "verify-full");
+    return parsed.toString();
+  }
   return result.data;
 }
 

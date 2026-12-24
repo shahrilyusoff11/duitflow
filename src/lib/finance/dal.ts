@@ -158,7 +158,17 @@ export async function createBudget(userId: string, input: unknown) {
   });
 }
 
-async function readBudgetLimits(tx: Prisma.TransactionClient, userId: string, period: string) {
+async function readBudgetLimits(tx: Prisma.TransactionClient, userId: string, period: string, categoryNames?: Map<string, string>) {
+  if (categoryNames) {
+    const rows = await tx.budget.findMany({
+      where: { userId, ...budgetMonth(period), categoryType: "EXPENSE" },
+      select: { id: true, categoryId: true, limitAmount: true, warningAt: true, updatedAt: true },
+      orderBy: { category: { name: "asc" } },
+    });
+    return rows.map(({ limitAmount, updatedAt, ...row }) => ({
+      ...row, categoryName: categoryNames.get(row.categoryId)!, limitAmount: limitAmount.toFixed(2), version: updatedAt.toISOString(),
+    }));
+  }
   const rows = await tx.budget.findMany({
     where: { userId, ...budgetMonth(period), categoryType: "EXPENSE" },
     select: { id: true, categoryId: true, category: { select: { name: true } }, limitAmount: true, warningAt: true, updatedAt: true },
@@ -327,9 +337,9 @@ async function categoryExpenses(tx: Prisma.TransactionClient, userId: string, st
   return new Map(groups.map((row) => [row.categoryId, row._sum.amount!.toFixed(2)]));
 }
 
-async function readBudgetProgress(tx: Prisma.TransactionClient, userId: string, period: string, categoryTotals?: Map<string, string>) {
+async function readBudgetProgress(tx: Prisma.TransactionClient, userId: string, period: string, categoryTotals?: Map<string, string>, categoryNames?: Map<string, string>) {
   const { start, end } = monthRange(period);
-  const budgets = await readBudgetLimits(tx, userId, period);
+  const budgets = await readBudgetLimits(tx, userId, period, categoryNames);
   const spent = categoryTotals ?? await categoryExpenses(tx, userId, start, end);
   const rank = (status: string) => status === "EXCEEDED" ? 2 : status === "WARNING" ? 1 : 0;
   return budgets.map((row) => {
@@ -354,10 +364,10 @@ export async function getBudgetPlan(userId: string, month: string) {
       select: { id: true, name: true, transactionType: true },
     });
     const totals = await categoryExpenses(tx, userId, start, end);
-    const budgets = await readBudgetProgress(tx, userId, period, totals);
+    const names = new Map(categories.map((row) => [row.id, row.name]));
+    const budgets = await readBudgetProgress(tx, userId, period, totals, names);
     const covered = new Set(budgets.map((row) => row.categoryId));
     const available = (await previousBudgets(tx, userId, period)).filter((row) => !covered.has(row.categoryId));
-    const names = new Map(categories.map((row) => [row.id, row.name]));
     const unbudgeted = Array.from(totals, ([categoryId, amount]) => ({ categoryId, name: names.get(categoryId)!, amount }))
       .filter((row) => !covered.has(row.categoryId));
     const outside = unbudgeted.reduce((sum, row) => sum.plus(row.amount), new Decimal(0));
@@ -396,10 +406,11 @@ export async function getDashboard(userId: string, month: string) {
     const spendingDays = daily.filter((row) => row.type === "EXPENSE" && row.occurredOn >= start)
       .map((row) => ({ date: row.occurredOn.toISOString().slice(0, 10), amount: row._sum.amount!.toFixed(2), count: row._count._all }))
       .sort((a, b) => a.date.localeCompare(b.date));
-    const recent = await tx.transaction.findMany({ where: { userId, occurredOn: { gte: start, lt: end } }, include: { category: { select: { name: true } } }, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], take: 5 });
+    const recent = await tx.transaction.findMany({ where: { userId, occurredOn: { gte: start, lt: end } }, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], take: 5 });
     const recordCount = daily.reduce((count, row) => row.occurredOn >= start ? count + row._count._all : count, 0);
     return { income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays, categories, recordCount,
       breakdown: Array.from(spent, ([categoryId, amount]) => ({ categoryId, name: categoryNames.get(categoryId)!, amount })),
-      trend, recent: recent.map(serializeTransaction), budgets: await readBudgetProgress(tx, userId, period, spent) };
+      trend, recent: recent.map((row) => serializeTransaction({ ...row, category: { name: categoryNames.get(row.categoryId)! } })),
+      budgets: await readBudgetProgress(tx, userId, period, spent, categoryNames) };
   }, { isolationLevel: "RepeatableRead", timeout: 15000 });
 }

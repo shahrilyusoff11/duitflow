@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionCookie } from "better-auth/cookies";
@@ -23,8 +24,12 @@ export async function userFromHeaders(requestHeaders: Headers) {
   return { id: result.user.id, name: result.user.name, email: result.user.email };
 }
 
+// Memoized strictly per server request so layout, page, and DAL checks share
+// one verified database lookup without caching across requests or users.
+const getRequestUser = cache(async () => userFromHeaders(await headers()));
+
 export async function requireUser(userId?: string) {
-  const user = await userFromHeaders(await headers());
+  const user = await getRequestUser();
   if (!user) throw new AccessError("UNAUTHENTICATED");
   if (userId !== undefined && user.id !== userId) throw new AccessError("FORBIDDEN");
   return user;

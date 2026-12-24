@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const t = await getTranslations();
   return (
-    <html lang={t.locale} className={`${sans.variable} ${display.variable}`} suppressHydrationWarning>
+    <html lang={t.locale} className={`${sans.variable} ${display.variable}`} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         {/* Restore only an explicit choice before first paint. CSS follows the device otherwise. */}
         <script dangerouslySetInnerHTML={{ __html: `

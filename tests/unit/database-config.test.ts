@@ -29,6 +29,27 @@ describe("database configuration", () => {
     expect(databaseConnectionString({ DATABASE_URL: url })).toBe(url);
   });
 
+  it.each(["prefer", "require", "verify-ca", "REQUIRE"])(
+    "normalizes sslmode=%s to verify-full when libpq compatibility is not requested",
+    (mode) => {
+      const normalized = databaseConnectionString({
+        DATABASE_URL: `postgresql://user:synthetic-password@localhost:5432/test?channel_binding=require&sslmode=${mode}`,
+      });
+      const parsed = new URL(normalized);
+      expect(parsed.searchParams.get("sslmode")).toBe("verify-full");
+      expect(parsed.searchParams.get("channel_binding")).toBe("require");
+    },
+  );
+
+  it("preserves explicit verify-full, disable, and uselibpqcompat sslmode settings", () => {
+    const verifyFull = "postgresql://user:synthetic-password@localhost:5432/test?sslmode=verify-full";
+    const disabled = "postgresql://user:synthetic-password@localhost:5432/test?sslmode=disable";
+    const libpq = "postgresql://user:synthetic-password@localhost:5432/test?uselibpqcompat=true&sslmode=require";
+    expect(databaseConnectionString({ DATABASE_URL: verifyFull })).toBe(verifyFull);
+    expect(databaseConnectionString({ DATABASE_URL: disabled })).toBe(disabled);
+    expect(databaseConnectionString({ DATABASE_URL: libpq })).toBe(libpq);
+  });
+
   it("does not leak a rejected URL or its password in the error", () => {
     const secret = "synthetic-password-that-must-not-be-logged";
     try {
