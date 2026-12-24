@@ -14,11 +14,14 @@ export function conversationalTurn(text: string, local: ParseResult) {
 }
 
 export function localContinuation(text: string): Focus | undefined {
-  const cue = text.toLowerCase().replace(/[.?!？]+$/, "").trim();
-  if (/^(?:ringkaskan|terangkan dengan ringkas|explain (?:it |that )?simply|simplify (?:it|that)|simpler please)$/.test(cue)) return "simple";
-  if (/^(?:kenapa(?: macam tu)?|why(?: is that)?|apa punca(?:nya)?)$/.test(cue)) return "why";
-  if (/^(?:pecahkan(?: sikit)?|break (?:it|that) down|show the breakdown)$/.test(cue)) return "details";
-  if (/^(?:so |jadi )?(?:apa (?:yang )?boleh (?:aku |saya )?kurangkan|what (?:should|can) i cut(?: back)?)$/.test(cue)) return "reduce";
+  const cue = text.toLowerCase().replace(/[.?!？]+$/, "").trim()
+    .replace(/^(?:so|jadi|tolong|boleh tak|can you|could you|please)[, ]+/, "")
+    .replace(/^yang (?:tu|itu) /, "")
+    .replace(/ (?:pls|please|sikit|je)$/, "");
+  if (/^(?:(?:ringkaskan|pendekkan)(?: jawapan tadi)?|terangkan dengan (?:lebih )?ringkas|explain (?:it |that )?simply|simplify (?:it|that)|summari[sz]e (?:it|that)|simpler|short version)$/.test(cue)) return "simple";
+  if (/^(?:(?:kenapa|mengapa|apasal)(?: macam (?:tu|itu)| tinggi sangat| banyak sangat)?|why(?: is that| (?:was|is) (?:that|it) so (?:high|much))?|apa punca(?:nya)?)$/.test(cue)) return "why";
+  if (/^(?:pecahkan(?: ikut transaksi)?|break (?:it|that) down|show (?:me )?the breakdown|which ones are behind that)$/.test(cue)) return "details";
+  if (/^(?:apa (?:yang )?boleh (?:aku |saya )?kurangkan|(?:macam mana|camne|bagaimana) (?:aku |saya )?(?:nak |boleh )?kurangkan(?: yang tu)?|what (?:should|can) i cut(?: back)?|how can i (?:cut back|reduce (?:it|that)))$/.test(cue)) return "reduce";
 }
 
 // Self-contained help and small talk stay available without AI or a quota.

@@ -27,7 +27,7 @@ const commonWords = new Set(
    "tadi earlier above tu itu ni ini tersebut that those one first second third fourth fifth pertama kedua ketiga keempat kelima yang yg nombor number " +
    "dah sudah telah baru selesai just already yet belum tak tidak bukan not never didn't haven't wasn't isn't nak mahu akan will want plan planned " +
    "aku saya ku kita i i'm i've my mine we our us you your awak anda gua dia sendiri me the a an to for in on at from with by of as and or then " +
-   "kalau jika if pula pulak instead about same sama lagi semula juga pun plus kat dekat ke macam bagaimana bila apa mana siapa berapa berapakah " +
+   "kalau jika if untuk pula pulak plak instead about same sama lagi semula juga pun plus kat dekat ke macam bagaimana bila apa mana siapa berapa berapakah " +
    "how much many what what's where which why kenapa sebab please tolong boleh patut should could can did do does doing is was were are be am have has would " +
    "bagi beri tunjuk tunjukkan show list tell give bring pull see senarai ada kena perlu sekadar je sahaja saja lah weh eh kan betul status " +
    "semuanya semua overall full ikut mengikut across until since sejak pasal tentang sebenarnya really roughly approximately around took stretch " +

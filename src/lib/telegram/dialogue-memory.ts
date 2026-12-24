@@ -2,7 +2,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { getDatabase } from "@/lib/db";
-import { financeTopicSchema } from "@/lib/ai/schemas";
+import { latestFinanceTurn, superseded, turnFields } from "./turn";
 import { planningSchema } from "./schemas";
 import { dialoguePair, type Pair } from "@/lib/ai/dialogue";
 import { authorizeTelegram, TelegramAccessError } from "./access";
@@ -49,27 +49,21 @@ export async function dialogueContext(userId: string, sender: string, connection
     if (link.id !== connectionId) throw new TelegramAccessError();
     const row = await tx.telegramConnection.findFirst({
       where: { userId, id: connectionId, user: { deepseekFreeChatEnabled: true } },
-      select: { planningMemory: true, dialogue: true, dialogueExpiresAt: true, dialogueUpdateId: true, financeTopic: true, financeTopicExpiresAt: true },
+      select: { planningMemory: true, dialogue: true, ...turnFields },
     });
-    if (!row || (row.dialogueExpiresAt && row.dialogueExpiresAt > now &&
+    if (!row || superseded(row, updateId, now) || (row.dialogueExpiresAt && row.dialogueExpiresAt > now &&
       row.dialogueUpdateId !== null && row.dialogueUpdateId >= BigInt(updateId))) return null;
     const memory = planningSchema.safeParse(row.planningMemory).data;
     const limit = memory?.extendedChat ? 8 : 4;
     const history = row.dialogueExpiresAt && row.dialogueExpiresAt > now ? decrypt(connectionId, row.dialogue, now).slice(-limit) : [];
-    const topic = financeTopicSchema.safeParse(row.financeTopic);
-    const latest = topic.success && row.financeTopicExpiresAt && row.financeTopicExpiresAt > now &&
-      topic.data.updateId < updateId && (row.dialogueUpdateId === null || BigInt(topic.data.updateId) > row.dialogueUpdateId)
-      ? topic.data.query : null;
+    const latest = latestFinanceTurn(row, updateId, now)?.query ?? null;
     if (pair) {
-      // A later "yes" belongs to the new conversation, not an old review offer.
-      const review = latest?.operation === "assistant_review" ? latest : undefined;
-      const forgetOffer = topic.success && topic.data.offer && latest;
+      // A later "yes" or "last month?" belongs to the new conversation.
       const next = [...history.slice(1 - limit), { ...dialoguePair.parse(pair), at: now.getTime() }];
       await tx.telegramConnection.update({
         where: { id: connectionId, userId },
         data: { dialogue: encrypt(connectionId, next), dialogueUpdateId: BigInt(updateId),
-          ...(review?.nextCheck ? { financeTopic: { updateId, query: { operation: review.operation, period: review.period, tools: review.tools } } } : {}),
-          ...(forgetOffer ? { financeTopic: { updateId, query: latest } } : {}),
+          ...(latest && { financeTopic: { updateId, query: null } }),
           dialogueExpiresAt: new Date(now.getTime() + windowMs) },
       });
     }

@@ -49,6 +49,18 @@ describe("DeepSeek chat grounding", () => {
       expect(() => interpret(text, { ...search, ...extra })).toThrow();
     }
   });
+  it("keeps shorthand dates and refuses to discard a price or change the comparison month", () => {
+    const search = { intent: "search_records", order: "LATEST", type: "EXPENSE" };
+    expect(interpret("brp spend mggu lps?", search)).toMatchObject({
+      kind: "HISTORY", query: { from: "2026-10-19", to: "2026-10-25" },
+    });
+    for (const text of ["kenapa spend naik bln lps", "Why was spending up yesterday?", "Why did I spend more last week?"]) {
+      expect(interpret(text, { intent: "spending_change" })).toEqual({ kind: "CLARIFY" });
+    }
+    for (const query of [{ operation: "net_for_period" }, { operation: "purchase_check" }, { operation: "top_categories" }]) {
+      expect(interpret("Would RM45 be too much?", { intent: "finance_query", query })).toEqual({ kind: "CLARIFY" });
+    }
+  });
   it("asks about an ambiguous payment date instead of defaulting to today", () => {
     expect(interpret("I've settled that bill the other day.", {
       intent: "pay_bill", target: "context", requiresConfirmation: true,

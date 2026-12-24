@@ -4,6 +4,7 @@ import { Decimal } from "@/lib/finance/money";
 import type { FinanceAnswer } from "./render";
 import { readIntentSchema, MAX_AI_OUTPUT_BYTES, previousTopic, reviewTool } from "./schemas";
 import { explicitChatAmount, findChatAmounts, parseChatAmount } from "@/lib/telegram/text";
+import { currentReviewPeriod } from "@/lib/telegram/questions";
 
 export type Analysis = Extract<FinanceAnswer, { kind: "ANALYSIS" }>;
 export type Tool = z.infer<typeof reviewTool>;
@@ -84,9 +85,7 @@ export function parseReview(raw: string, text: string, freeChat = false): Review
   const result = (freeChat ? conversationalReview : reviewSchema).safeParse(JSON.parse(raw));
   if (!result.success) return null;
   const { tools, question } = result.data;
-  if (new Set(tools).size !== tools.length ||
-      /\b(?:semalam|yesterday|minggu|weeks?|tahun|years?|bulan depan|next month|\d{4}-\d{2})\b/i.test(text) ||
-      (!tools.includes("plan") && /\b(?:bulan (?:lepas|lalu)|(?:last|previous) month)\b/i.test(text))) return null;
+  if (new Set(tools).size !== tools.length || !currentReviewPeriod(text, tools.includes("plan"))) return null;
   const extra = freeChat ? conversationalReview.parse(result.data) : undefined;
   const intro = reviewIntro.safeParse(extra?.intro);
   return { tools, question: safeQuestion(question), ...(intro.success ? { intro: intro.data } : {}),
@@ -96,9 +95,10 @@ export function parseReview(raw: string, text: string, freeChat = false): Review
 // Also available when the provider is offline or the quota is spent.
 export function localReview(text: string): Review | null {
   if (/\b(?:jangan|ignore|abaikan|padam|hapus|delete|batal|cancel|transfer|ubah|edit)\b/i.test(text)) return null;
-  if (/\b(?:bajet|budget)\b/i.test(text) && /\b(?:susun|cadang(?:an|kan)?|rancang|suggest|build|plan|based on|purata)\b/i.test(text)
-    && /\b(?:tiga|three|3) (?:bulan|months)\b/i.test(text)) return { tools: ["plan"] };
-  if (/\b(?:bulan (?:depan|lepas)|next month|last month|semalam|yesterday|weeks?|minggu|tahun|years?|\d{4}-\d{2})\b/i.test(text)) return null;
+  const plan = /\b(?:bajet|budget)\b/i.test(text) && /\b(?:susun|cadang(?:an|kan)?|rancang|suggest|build|plan|based on|purata)\b/i.test(text)
+    && /\b(?:tiga|three|3) (?:bulan|months)\b/i.test(text);
+  if (!currentReviewPeriod(text, plan)) return null;
+  if (plan) return { tools: ["plan"] };
   // Combine only complete, unqualified read requests for the current month.
   // A named category, a price or another time window needs a narrower query.
   const sections = text.toLowerCase().replace(/[?!.,]+$/, "")

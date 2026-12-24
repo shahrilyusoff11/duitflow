@@ -3,12 +3,12 @@ import { defaultCategories } from "@/lib/finance/default-categories";
 import { prepareDialogue } from "@/lib/ai/dialogue";
 import { localReview } from "@/lib/ai/assistant";
 import { prepareAiInput } from "@/lib/ai/input";
-import { parseFinanceQuestion } from "@/lib/ai/question";
+import { parseFinanceFollowup, parseFinanceQuestion } from "@/lib/ai/question";
 import { parseBillIntent } from "@/lib/telegram/bills";
 import { conversationalReply } from "@/lib/telegram/conversation";
 import { reviseDraft } from "@/lib/telegram/draft";
 import { parseBudgetChange } from "@/lib/telegram/finance-tools";
-import { parseHistory } from "@/lib/telegram/history";
+import { historyFollowup, parseHistory } from "@/lib/telegram/history";
 import { parseTelegramText, continueClarification } from "@/lib/telegram/parser";
 import { categoryFollowup, normalizeQuestion } from "@/lib/telegram/questions";
 import { withBotLanguage } from "@/lib/i18n/bot";
@@ -117,6 +117,19 @@ describe("specific finance questions", () => {
     expect(localReview("show my spending, budgets and bills")).toEqual({ tools: ["summary", "budgets", "commitments"] });
     expect(localReview("bajet makan dan bil bulan lepas")).toBeNull();
     expect(localReview("bayar bil dan bajet RM40")).toBeNull();
+  });
+
+  it.each(["Kalau untuk bulan yang lepas pulak?", "Macam mana kalau bln sebelum ni?", "What about for the previous month?"])(
+    "recognises a change of month across the new year in %s", (text) => {
+      expect(parseFinanceFollowup(read(text))).toEqual({ kind: "PERIOD", period: "last_month" });
+      expect(historyFollowup(read(text), now)).toMatchObject({ range: { from: "2026-12-01", to: "2026-12-31" } });
+    },
+  );
+
+  it("keeps common Malay words visible without exposing a month or a name", () => {
+    expect(prepareAiInput("Kalau untuk bulan yang lepas pulak?")?.message).toBe("Kalau untuk [MONTH_1] pulak?");
+    expect(prepareAiInput("Kalau untuk Valhalla 2026-12?")?.message).toBe("Kalau untuk [NAME_1] [MONTH_2]?");
+    expect(parseFinanceFollowup(read("Kalau untuk makan bln lps?"))).toBeNull();
   });
 
   it("distinguishes a contextual question, a new entry and a custom category", () => {

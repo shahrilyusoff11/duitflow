@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { continueHistory, historyFollowup, parseHistory } from "../../src/lib/telegram/history";
+import { categoryHistory, continueHistory, historyFollowup, parseHistory, revisit } from "../../src/lib/telegram/history";
 import { parseLedgerChange, parseManagement } from "../../src/lib/telegram/finance-tools";
 
 const now = new Date("2026-11-01T16:15:00Z"); // Monday in Malaysia
@@ -21,6 +21,28 @@ describe("Telegram transaction history", () => {
     const next = historyFollowup("Tunjuk transaksi tu", now)!;
     expect(continueHistory({ operation: "spend_by_category", categoryName: "Makanan & Minuman", period: "2024-02" }, next, now))
       .toMatchObject({ query: { categoryName: "Makanan & Minuman", type: "EXPENSE", from: "2024-02-01", to: "2024-02-29" } });
+  });
+  it("uses the original date boundaries for summaries, trends and monthly reports", () => {
+    const analysis = { operation: "analyze_for_period", period: "2026-11", focus: "OVERVIEW" } as const;
+    expect(revisit(analysis, "simple", now)).toMatchObject({ from: "2026-11-01", to: "2026-11-02", view: "NET" });
+    expect(revisit({ ...analysis, period: "2024-02" }, "why", now)).toMatchObject({ to: "2024-02-29", type: "EXPENSE" });
+    expect(revisit({ operation: "report_for_period", period: "2026-11", view: "FULL" }, "simple", now))
+      .toMatchObject({ from: "2026-11-01", to: "2026-11-30", view: "NET" });
+    const trend = { operation: "spending_trend", months: 4, period: "this_month" } as const;
+    expect(revisit(trend, "details", now)).toMatchObject({ from: "2026-08-01", to: "2026-11-02", type: "EXPENSE" });
+    expect(categoryHistory(trend, "Hiburan", now))
+      .toMatchObject({ from: "2026-08-01", to: "2026-11-02", type: "EXPENSE", categoryName: "Hiburan" });
+    expect(continueHistory(trend, historyFollowup("largest", now)!, now))
+      .toMatchObject({ query: { from: "2026-08-01", to: "2026-11-02", type: "EXPENSE", order: "LARGEST" } });
+    expect(revisit({ operation: "assistant_review", tools: ["trend"], period: "2026-01" }, "simple", now))
+      .toMatchObject({ from: "2025-11-01", to: "2026-01-31", type: "EXPENSE" });
+    expect(revisit({ ...trend, period: "2000-01" }, "details", now)).toMatchObject({ from: "2000-01-01", to: "2000-01-31" });
+  });
+  it("does not widen a ranking, budget list or simulation to every expense", () => {
+    expect(revisit({ operation: "top_categories", period: "this_month", limit: 2 }, "why", now)).toBeNull();
+    expect(revisit({ operation: "budget_status", period: "this_month" }, "details", now)).toBeNull();
+    expect(revisit({ operation: "assistant_review", period: "2026-11", tools: ["scenario"] }, "details", now)).toBeNull();
+    expect(revisit({ operation: "total_for_period", period: "this_month", type: "INCOME" }, "reduce", now)).toBeNull();
   });
   it.each(["Cari transaksi 2026-11-02 hingga 2026-11-01", "Cari transaksi 2023-02-29", "Cari transaksi semalam hari ini"])("asks about invalid dates in %s", (text) => {
     expect(parseHistory(text, categories, now)).toHaveProperty("error");

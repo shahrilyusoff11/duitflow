@@ -2,6 +2,7 @@ import "server-only";
 import { AI_TIMEOUT_MS, getAiConfig } from "@/lib/config/ai";
 import { consumeTelegramAiAttempt } from "@/lib/telegram/dal";
 import type { ParseResult, TelegramCategory } from "@/lib/telegram/parser";
+import { normalizeQuestion } from "@/lib/telegram/questions";
 import { interpretChat } from "./chat";
 import type { Dialogue } from "./dialogue";
 import { assistantSchema, freeChatSchema, parseReview, type Signals } from "./assistant";
@@ -41,7 +42,7 @@ export async function interpretTelegramWithAi(
         if (parsed.intent === "answer") return { kind: "ANSWER" as const, text: parsed.text };
         if (parsed.intent === "continue_finance") return { kind: "CONTINUE" as const, focus: parsed.focus };
         if (parsed.intent === "review") {
-          const review = parseReview(raw, message, Boolean(dialogue));
+          const review = parseReview(raw, normalizeQuestion(message, now), Boolean(dialogue));
           return review ? { kind: "REVIEW" as const, review } : null;
         }
       }

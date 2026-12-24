@@ -1,4 +1,9 @@
 export const botMessages = {
+  "Draf masih belum disimpan. Taip /cancel untuk batalkan draf.": "The draft is still unsaved. Send /cancel to discard it.",
+  "Saya boleh bandingkan belanja bulan ini dengan tempoh yang sama bulan lepas. Untuk bulan lain, cuba “Analisis kewangan 2024-02”.": "I can compare this month’s spending with the same days last month. For another month, try “Review my spending 2024-02”.",
+  "Berapa harga untuk kategori {0}? Balas dengan amaun seperti RM50 untuk semak bajet {1}.": "How much would you spend on {0}? Reply with an amount like RM50 to check the budget for {1}.",
+  "Kategori mana yang anda maksudkan? Balas dengan nama kategori dan “pula”, contohnya “Makan pula?”.": "Which category do you mean? Try “What about food?” or “What about transport?”",
+  "Baik, kita berhenti di sini dulu.": "Okay, we can leave it there.",
   "Nak tengok belanja mana yang paling besar?": "Want to see which expense was the largest?",
   "Nak saya tunjuk transaksi di sebalik jumlah ini?": "Would you like to see the entries behind this total?",
   "Nak contoh cara kurangkan belanja ini?": "Want an example of how you could cut back here?",

@@ -1,5 +1,6 @@
 import { financeQuerySchema, type FinanceQuery, type FinanceTopicQuery } from "./schemas";
 import { expenseCategoriesIn, matchCategory } from "@/lib/telegram/categories";
+import { followupPeriod } from "@/lib/telegram/questions";
 import type { TelegramCategory } from "@/lib/telegram/parser";
 import { explicitChatAmount, parseChatAmount } from "@/lib/telegram/text";
 
@@ -58,7 +59,7 @@ export function parseFinanceFollowup(text: string): FinanceFollowup | null {
   if (/^(?:(?:jadi|so)\s+)?(?:apa|ada|bagi|beri)\s+(?:cadangan|tips)(?:\s+(?:pula|pulak|lagi|untuk saya|untuk aku))?$/.test(reply)) {
     return { kind: "SAVINGS" };
   }
-  const month = /^(?:(?:kalau|untuk|what about|how about|and|dan)\s+)?(bulan (?:ni|ini|lepas|lalu)|this month|last month|\d{4}-\d{2})(?:\s+(?:pula|pulak|instead))?$/.exec(reply);
+  const month = /^(bulan (?:ni|ini|lepas|lalu)|this month|last month|\d{4}-\d{2})$/.exec(followupPeriod(reply));
   if (month) return { kind: "PERIOD", period: relativePeriod(month[1]) };
   const amountReply = /^(?:kalau|what about|what if)\s+(.+?)(?:\s+(?:pula|pulak|instead))?$/.exec(reply) ??
     /^(.+?)\s+(?:pula|pulak|instead)$/.exec(reply);

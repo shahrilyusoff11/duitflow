@@ -8,6 +8,7 @@ import { interpretAiTransactions } from "./interpret";
 import type { FinanceFollowup } from "./question";
 import { aiChatSchema, financeQuerySchema, historySchema, MAX_AI_OUTPUT_BYTES, type DetailOffer, type FinanceQuery, type HistoryQuery } from "./schemas";
 import { historyRange } from "@/lib/telegram/history";
+import { currentReviewPeriod, normalizeQuestion } from "@/lib/telegram/questions";
 
 type Input = NonNullable<ReturnType<typeof prepareAiInput>>;
 export type ChatIntent =
@@ -76,7 +77,7 @@ export function interpretChat(raw: string, input: Input, text: string, categorie
   const output = aiChatSchema.parse(JSON.parse(raw));
   switch (output.intent) {
     case "search_records": {
-      const range = historyRange(text, now);
+      const range = historyRange(normalizeQuestion(text, now), now);
       if (!range || [...input.references.values()].some((slot) => slot.kind === "AMOUNT" || slot.kind === "NUMBER") ||
         /\b(?:if|should|would|kalau|mampu|plan|akan|tomorrow|next|esok)\b/i.test(text)) return { kind: "CLARIFY" };
       return { kind: "HISTORY", query: historySchema.parse({
@@ -90,7 +91,9 @@ export function interpretChat(raw: string, input: Input, text: string, categorie
     case "add_transactions":
       return { kind: "TRANSACTIONS", result: interpretAiTransactions(output, input.items, categories, now, localItems) };
     case "spending_change":
-      if ([...input.references.values()].some((slot) => slot.kind === "MONTH" && fromMonth(slot.text) !== "this_month")) return { kind: "CLARIFY" };
+      if (!currentReviewPeriod(normalizeQuestion(text, now)) ||
+          [...input.references.values()].some((slot) => slot.kind === "DATE" || slot.kind === "AMOUNT" || slot.kind === "NUMBER" ||
+            (slot.kind === "MONTH" && fromMonth(slot.text) !== "this_month"))) return { kind: "CLARIFY" };
       return { kind: "SPENDING_CHANGE" };
     case "follow_up": {
       const { kind, value } = output;
@@ -101,6 +104,10 @@ export function interpretChat(raw: string, input: Input, text: string, categorie
     }
     case "finance_query": {
       const query = output.query;
+      // An explicit amount cannot disappear into a total or ranking. Only
+      // a purchase simulation accepts a price, bound to the exact marker.
+      if ([...input.references.values()].some((slot) => slot.kind === "AMOUNT") &&
+          (query.operation !== "purchase_check" || !query.amount)) return { kind: "CLARIFY" };
       // A bare number in a purchase question could be an item count.
       if (query.operation === "purchase_check" && query.amount && input.references.get(query.amount)?.kind === "NUMBER") return { kind: "CLARIFY" };
       const period = query.operation === "recent_transactions" ? {} : { period: monthFor(input, query.period, text) };

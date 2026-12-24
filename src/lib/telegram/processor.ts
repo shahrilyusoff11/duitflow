@@ -1,8 +1,8 @@
 import "server-only";
 import { englishHelp } from "./english-help";
 import { conversationalReply, conversationalTurn, localContinuation } from "./conversation";
-import { categoryFollowup, normalizeQuestion } from "./questions";
-import { questionOrRequest } from "./text";
+import { categoryFollowup, currentReviewPeriod, normalizeQuestion } from "./questions";
+import { explicitCurrency, questionOrRequest, replyAmount } from "./text";
 import { botText, botCategory, botLanguage, setBotLanguage, withBotLanguage } from "@/lib/i18n/bot";
 import { editHint, reviseDraft } from "./draft";
 import { purchaseQuestion, purchaseTurn } from "./purchase";
@@ -12,13 +12,14 @@ import { getPlanningMemory, planAnswer } from "./forecast";
 import { localReview, scenarioAmount, signalsFor, type Focus, type Review } from "@/lib/ai/assistant";
 import { financialLanguage, prepareDialogue } from "@/lib/ai/dialogue";
 import { dialogueContext, dialogueMemory } from "./dialogue-memory";
+import { withoutOffer } from "./turn";
 import { prepareAiInput } from "@/lib/ai/input";
 import { getAiConfig } from "@/lib/config/ai";
 import { budgetIdeas, buildReview, monthlyAnalysis, previousSignal } from "./review";
 import { resolveRelativeDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { formatMyr } from "@/lib/finance/money";
 import { monthSchema } from "@/lib/finance/validation";
-import { approvePendingAction, cancelPendingAction, duplicateApprovalCode, getActionForUpdate, getPendingAction, getTelegramBills, getTelegramBudgets, getTelegramCategories, getTelegramFinanceTopic, getTelegramFinanceTurn, getTelegramReport, queryTelegramFinance, redeemLinkToken, replacePendingAction, resolveTelegramUser, setTelegramFinanceTopic, TelegramAccessError } from "./dal";
+import { approvePendingAction, cancelPendingAction, canUseAiResult, duplicateApprovalCode, getActionForUpdate, getPendingAction, getTelegramBills, getTelegramBudgets, getTelegramCategories, getTelegramFinanceTopic, getTelegramFinanceTurn, getTelegramReport, queryTelegramFinance, redeemLinkToken, replacePendingAction, resolveTelegramUser, setTelegramFinanceTopic, TelegramAccessError } from "./dal";
 import { clarificationQuestion, continueClarification, parseTelegramText, type TelegramCategory } from "./parser";
 import { answerCallbackQuery, sendMessage, sendPhoto, showTyping, TelegramTransportError } from "./transport";
 import { billClarificationSchema, billPaymentClarificationSchema, pendingClarificationSchema, pendingProposalSchema, transactionSelectionSchema, type BillProposal, type FinanceMutation, type RecordContext } from "./schemas";
@@ -29,7 +30,7 @@ import { continueFinanceTopic, parseFinanceFollowup, parseFinanceQuestion, type 
 import { financeTopicQuerySchema, type DetailOffer, type FinanceQuery, type FinanceTopicQuery, type HistoryQuery } from "@/lib/ai/schemas";
 import { renderFinanceAnswer, renderMonthlyReport } from "@/lib/ai/render";
 import { categoryList, parseManagement, describeFinanceMutation, describeNotifications, notificationChange, notificationHelp, parseBudgetChange, parseLedgerChange, recordReference } from "./finance-tools";
-import { parseHistory, historyFollowup, continueHistory, revisit, type HistoryRequest } from "./history";
+import { parseHistory, historyFollowup, continueHistory, categoryHistory, revisit, type HistoryRequest } from "./history";
 import { searchHistory, proposeBillChange, findLedgerRecords, getNotificationSettings, proposeBudget, proposeLedgerChange, readRecordContext, rememberRecords } from "./records";
 import { asksWhySpendingChanged, explainSpendingChange } from "./spending-change";
 
@@ -491,6 +492,9 @@ async function processMessage(update: TelegramUpdate) {
     if (clarification) await cancelPendingAction(user.id, telegramUserId, turn, clarification.id);
   };
   const updateId = update.update_id;
+  const latestTopic = () => getTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, now);
+  const askScope = () => reply(chatId, botText("Semakan mana yang anda maksudkan? Cuba “Berapa saya belanja minggu lepas?” atau sebut kategori dan tempoh."), undefined, user);
+  const askCategory = () => reply(chatId, botText("Kategori mana yang anda maksudkan? Balas dengan nama kategori dan “pula”, contohnya “Makan pula?”."), undefined, user);
   const answerReview = async (review: Review, analysis?: Awaited<ReturnType<typeof monthlyAnalysis>>) => {
     await dismissClarification();
     const answer = await buildReview(user.id, telegramUserId, review, now, analysis);
@@ -504,19 +508,21 @@ async function processMessage(update: TelegramUpdate) {
       else if (memory.priority === "simpanan") hints.push(botText("Keutamaan anda ialah simpanan. Tetapkan sasaran melalui /memori."));
       if (hints.length) answer.text = hints.join("\n") + "\n\n" + answer.text;
     }
-    await replyWithRecords(chatId, answer.text, user, updateId, "transaction", answer.ids);
-    await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, answer.topic, now);
+    if (await replyWithRecords(chatId, answer.text, user, updateId, "transaction", answer.ids))
+      await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, answer.topic, now);
   };
   const answerContinuation = async (topic: FinanceTopicQuery | HistoryQuery | null, focus: Focus) => {
     const query = revisit(topic, focus, now);
-    if (!query || !topic) return false;
+    if (!topic) return false;
+    if (!query) {
+      if (topic.operation === "top_categories" || topic.operation === "budget_status" ||
+          (topic.operation === "assistant_review" && topic.tools[0] === "budgets")) await askCategory();
+      else await askScope();
+      return true;
+    }
     const answer = await searchHistory(user.id, telegramUserId, query, focus);
     const delivered = await replyWithRecords(chatId, answer.text, user, updateId, "transaction", answer.ids);
-    if (delivered) {
-      const retained = topic.operation === "assistant_review"
-        ? { operation: topic.operation, period: topic.period, tools: topic.tools } : topic;
-      await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, retained, now);
-    }
+    if (delivered) await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, withoutOffer(topic), now);
     return true;
   };
   const activePurchase = purchaseSchema.safeParse(clarification?.payload).data;
@@ -534,16 +540,28 @@ async function processMessage(update: TelegramUpdate) {
     }
     return;
   }
-  if (/^(?:(?:ha|haa|haah)[ ,]+)?(?:ya|yes|ok|okay|boleh|sahkan|go ahead)(?:[, ]+(?:buatlah|buat la|teruskan|please))?[.!]*$/i.test(chatText)) {
-    if (!pending && user.assistant && !/^sahkan/i.test(chatText)) {
-      const last = await getTelegramFinanceTurn(user.id, telegramUserId, user.connectionId, updateId, now);
-      const topic = last?.latest ? last.query : null;
-      if (last?.offer && await answerContinuation(topic, last.offer)) return;
-      if (topic?.operation === "assistant_review" && topic.nextCheck) {
-        await answerReview({ tools: [topic.nextCheck] });
-        return;
-      }
+  const accept = /^(?:(?:ha|haa|haah)[ ,]+)?(?:ya|yes|ok|okay|boleh|sahkan|go ahead)(?:[, ]+(?:buatlah|buat la|teruskan|please))?[.!]*$/i.test(chatText);
+  const decline = /^(?:tak|tidak|tak perlu|tak payah|no|nope|not now)(?:[, ]+(?:thanks|thank you|terima kasih))?[.!]*$/i.test(chatText);
+  if ((accept || decline) && !pending && user.assistant && !/^sahkan/i.test(chatText)) {
+    const last = await getTelegramFinanceTurn(user.id, telegramUserId, user.connectionId, updateId, now);
+    const topic = last?.query;
+    const nextCheck = topic?.operation === "assistant_review" && topic.nextCheck;
+    if (decline && topic && (last?.offer || nextCheck)) {
+      await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, withoutOffer(topic), now);
+      await reply(chatId, botText("Baik, kita berhenti di sini dulu."), undefined, user);
+      return;
     }
+    if (last?.offer && await answerContinuation(topic ?? null, last.offer)) return;
+    if (nextCheck) {
+      await answerReview({ tools: [nextCheck] });
+      return;
+    }
+  }
+  if (decline && pending) {
+    await reply(chatId, botText("Draf masih belum disimpan. Taip /cancel untuk batalkan draf."), undefined, user);
+    return;
+  }
+  if (accept) {
     const response = pending?.kind === "PROPOSAL" ? botText("Tekan butang Sahkan pada cadangan tertentu untuk menyimpan. /cancel untuk batal.") : botText("Baik. Beritahu saya apa yang nak dicatat atau disemak.");
     if (pending || !user.freeChat || /^sahkan/i.test(chatText)) {
       if (clarification) await presentStored(chatId, clarification, categories, user);
@@ -671,16 +689,20 @@ async function processMessage(update: TelegramUpdate) {
     if ("error" in request) { await reply(chatId, request.error, undefined, user); return; }
     await dismissClarification();
     const answer = await searchHistory(user.id, telegramUserId, request.query);
-    await replyWithRecords(chatId, answer.text, user, updateId, "transaction", answer.ids);
-    await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, request.query, now);
+    if (await replyWithRecords(chatId, answer.text, user, updateId, "transaction", answer.ids))
+      await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, request.query, now);
   };
   const questionText = normalizeQuestion(request, now);
   const next = !clarification && historyFollowup(questionText, now);
   const nextCategory = !clarification && !next && categoryFollowup(questionText, categories);
-  const previousTopic = next || nextCategory ? await getTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, now) : null;
+  // A price alone can answer a hypothetical check. Never steal a pending
+  // draft's answer or a numbered record selection to complete a simulation.
+  const price = !pending && explicitCurrency.test(request) && replyAmount(request);
+  const previousTopic = next || nextCategory || price ? await latestTopic() : null;
   if (next && previousTopic) {
     const continuation = continueHistory(previousTopic, next, now);
     if (continuation) { await answerHistory(continuation); return; }
+    if (next.order) { await answerContinuation(previousTopic, "details"); return; }
   }
 
   const answerFinance = async (directQuestion: FinanceQuery | null, followup: FinanceFollowup | null, offer?: DetailOffer) => {
@@ -688,7 +710,7 @@ async function processMessage(update: TelegramUpdate) {
       await reply(chatId, botText("Bulan tidak sah. Cuba YYYY-MM, contohnya 2026-11 (tahun 2000–2100)."));
       return;
     }
-    const topic = !followup ? null : next ? previousTopic : await getTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, now);
+    const topic = !followup ? null : next || price ? previousTopic : await latestTopic();
     if (topic?.operation === "search_records") {
       if (followup?.kind === "PERIOD") {
         const period = historyFollowup(followup.period.replace("_", " "), now);
@@ -710,7 +732,7 @@ async function processMessage(update: TelegramUpdate) {
     await dismissClarification();
     const answer = await queryTelegramFinance(user.id, telegramUserId, question, now);
     const suggestion = !pending && offer && (answer.kind === "SPEND" || answer.kind === "NET" ||
-      (answer.kind === "TOP" && answer.rows.length) || (answer.kind === "TOTAL" && answer.type === "EXPENSE")) ? offer : undefined;
+      (answer.kind === "TOTAL" && answer.type === "EXPENSE")) ? offer : undefined;
     const prompts = {
       why: botText("Nak tengok belanja mana yang paling besar?"),
       details: botText("Nak saya tunjuk transaksi di sebalik jumlah ini?"),
@@ -722,14 +744,19 @@ async function processMessage(update: TelegramUpdate) {
       ? await replyWithRecords(chatId, content, user, updateId, "transaction", records.map((row) => row.id))
       : await reply(chatId, content, undefined, user);
     if (delivered && "month" in answer) {
-      const remembered = financeTopicQuerySchema.safeParse(answer.kind === "PURCHASE"
+      const remembered = financeTopicQuerySchema.safeParse(answer.kind === "PURCHASE" || answer.kind === "PURCHASE_AMOUNT"
         ? { operation: "purchase_check", categoryName: answer.categoryName, period: answer.month }
         : { ...question, period: answer.month });
       if (remembered.success) await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, remembered.data, now, suggestion);
     }
   };
+  if (price && (previousTopic?.operation === "purchase_check" ||
+      (previousTopic?.operation === "assistant_review" && previousTopic.tools.includes("scenario")))) {
+    await answerFinance(null, { kind: "AMOUNT", amount: price });
+    return;
+  }
   if (/^(?:(?:ok|okay|baik)[ ,]+)?(?:ikut cadangan tadi|buat macam yang (?:kau |awak )?cadangkan tadi|guna cadangan pertama|use (?:that|the first) suggestion)[.!]*$/i.test(request)) {
-    const topic = await getTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, now);
+    const topic = await latestTopic();
     const target = topic?.operation === "assistant_review" && topic.period === todayInMalaysia(now).slice(0, 7) && topic.tools.includes("plan") && topic.suggestionCategory;
     const ideas = target && await budgetIdeas(user.id, telegramUserId, now);
     const idea = ideas && ideas.find((row) => row.category.id === target);
@@ -746,9 +773,9 @@ async function processMessage(update: TelegramUpdate) {
     return;
   }
   if (nextCategory) {
-    if (previousTopic?.operation === "search_records" && previousTopic.type !== "INCOME" && !previousTopic.view) {
-      const { from, to, order } = previousTopic;
-      await answerHistory({ query: { operation: "search_records", from, to, order, type: "EXPENSE", categoryName: nextCategory } });
+    const query = categoryHistory(previousTopic, nextCategory, now);
+    if (query) {
+      await answerHistory({ query });
     } else if (previousTopic && previousTopic.operation !== "search_records" &&
       !(previousTopic.operation === "total_for_period" && previousTopic.type === "INCOME")) {
       const budget = previousTopic.operation === "budget_status" || previousTopic.operation === "purchase_check" ||
@@ -765,8 +792,12 @@ async function processMessage(update: TelegramUpdate) {
   if (history && "error" in history) { await answerHistory(history); return; }
   const combined = local.kind === "UNSUPPORTED" && /\b(?:dan|and|serta|plus)\b/i.test(request)
     && /\b(?:bajet|budgets?|trend|bil|bills|cashflow|cash flow|komitmen|commitments|kewangan)\b/i.test(request);
-  const cue = localContinuation(request);
-  const change = asksWhySpendingChanged(chatText);
+  const cue = !clarification && localContinuation(questionText);
+  const change = asksWhySpendingChanged(questionText);
+  if (change && !currentReviewPeriod(questionText)) {
+    await reply(chatId, botText("Saya boleh bandingkan belanja bulan ini dengan tempoh yang sama bulan lepas. Untuk bulan lain, cuba “Analisis kewangan 2024-02”."), undefined, user);
+    return;
+  }
   const openQuestion = review || combined || cue || change || (!directQuestion && !history && questionOrRequest.test(request)) ||
     /\b(?:review|explain|macam mana|bagaimana|check|cuba|tengok|bandingkan|compare|mana|bocor|cashflow|rasa|risau|nasihat|cadang(?:kan|an)?|jimat|berjimat|boros|kenapa|kewangan|mampu|cukup|patut|bantu|help|finances|financial|advice|afford|worried|should|why|save|overspend(?:ing)?)\b/i.test(request);
   let dispatched = false;
@@ -795,7 +826,7 @@ async function processMessage(update: TelegramUpdate) {
   if (triedAssistant) {
     const context = freeText ? await dialogueContext(user.id, telegramUserId, user.connectionId, updateId, now) : undefined;
     if (context === null) return;
-    const topic = context ? context.latest : await getTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, now);
+    const topic = context ? context.latest : await latestTopic();
     const previous = previousSignal(topic);
     const snapshot = !freeText || (financeLanguage && (!knownRead || review || combined || directQuestion?.operation === "analyze_for_period"))
       ? await monthlyAnalysis(user.id, telegramUserId, now) : undefined;
@@ -806,13 +837,20 @@ async function processMessage(update: TelegramUpdate) {
     } : undefined;
     const intent = await interpretTelegramWithAi(user.id, telegramUserId, user.connectionId, chatText, categories, local, now,
       feedback, signals, dialogue);
-    const focus = intent?.kind === "CONTINUE" ? intent.focus : topic && cue;
+    if (dispatched && !await canUseAiResult(user.id, telegramUserId, turn, dialogue ? "free" : "assistant")) return;
+    // A whole-message cue is more specific than a model guess. A new
+    // financial question or time window takes precedence over either.
+    const focus = cue || (intent?.kind === "CONTINUE" && intent.focus);
+    if ((accept || decline) && intent?.kind !== "ANSWER") {
+      await reply(chatId, botText("Baik. Beritahu saya apa yang nak dicatat atau disemak."), undefined, user);
+      return;
+    }
     const specific = history || billRead || (directQuestion && directQuestion.operation !== "analyze_for_period" && !combined);
     const newScope = /\d|\b(?:yesterday|semalam|hari ini|today|bulan|months?|minggu|weeks?|tahun|years?)\b/i.test(questionText);
-    if (!aside && focus && !specific && !newScope && !review?.amount) {
+    if (!aside && focus && !specific && !newScope && (cue || !knownRead)) {
       if (await answerContinuation(topic, focus)) return;
-      if (!knownRead) {
-        await reply(chatId, botText("Semakan mana yang anda maksudkan? Cuba “Berapa saya belanja minggu lepas?” atau sebut kategori dan tempoh."), undefined, user);
+      if (!knownRead && intent?.kind !== "ANSWER") {
+        await askScope();
         return;
       }
     }
@@ -851,9 +889,13 @@ async function processMessage(update: TelegramUpdate) {
       }
     }
   }
+  if (!triedAssistant && cue) {
+    if (await answerContinuation(await latestTopic(), cue)) return;
+    if (!knownRead) { await askScope(); return; }
+  }
   if (friendly) { await reply(chatId, friendly); return; }
   if (review) { await answerReview(review); return; }
-  if (asksWhySpendingChanged(chatText)) { await explainSpending(); return; }
+  if (change) { await explainSpending(); return; }
   if (history) { await answerHistory(history); return; }
   if (/^(?:how am i doing(?: financially)?|how are my finances|what(?:'s| is) my financial (?:situation|status)|(?:semak|ringkasan|status|macam mana|bagaimana)(?: keadaan)? (?:akaun|kewangan|duit)(?: aku| saya|ku)?(?: sekarang| hari ini)?)[?!.,]*$/i.test(request)) {
     await dismissClarification();
@@ -862,8 +904,8 @@ async function processMessage(update: TelegramUpdate) {
     const analysis = await queryTelegramFinance(user.id, telegramUserId, query, now);
     const bills = await getTelegramBills(user.id, telegramUserId, undefined, now);
     const summary = renderFinanceAnswer(analysis) + "\n\n" + billList(bills, todayInMalaysia(now));
-    await replyWithRecords(chatId, summary, user, updateId, "bill", bills.slice(0, 10).map((row) => row.id));
-    await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, query, now);
+    if (await replyWithRecords(chatId, summary, user, updateId, "bill", bills.slice(0, 10).map((row) => row.id)))
+      await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId, query, now);
     return;
   }
   if (directQuestion || followup) {
@@ -978,6 +1020,7 @@ async function processMessage(update: TelegramUpdate) {
 
   // Spend at most one provider call on an incoming message.
   const intent = triedAssistant ? null : await interpretTelegramWithAi(user.id, telegramUserId, user.connectionId, chatText, categories, local, now, feedback);
+  if (!triedAssistant && dispatched && !await canUseAiResult(user.id, telegramUserId, turn, "chat")) return;
   switch (intent?.kind) {
     case "HISTORY": await answerHistory(intent); return;
     case "FINANCE": await answerFinance(intent.query, null); return;

@@ -74,6 +74,7 @@ export function renderFinanceAnswer(result: FinanceAnswer, conversational = fals
     case "ANALYSIS": return renderAnalysis(result);
     case "TREND": return botText("Trend belanja yang direkod\n{0}", result.rows.map((row) => `${row.month}${row.partial ? botText(" (setakat hari ini)") : ""} · ${formatMyr(row.amount)}`).join("\n"));
     case "PURCHASE": return renderPurchaseCheck(result);
+    case "PURCHASE_AMOUNT": return botText("Berapa harga untuk kategori {0}? Balas dengan amaun seperti RM50 untuk semak bajet {1}.", botCategory(result.categoryName, result.categoryId), result.month);
     case "PURCHASE_DETAILS": return botText("Sebut amaun dan satu kategori bajet supaya saya boleh kira kesannya. Contoh ‘Boleh spend RM100 untuk makan?’");
     case "UNKNOWN_CATEGORY": return botText("Kategori tidak jelas. Hantar semula soalan dengan nama kategori tepat daripada senarai web anda, atau gunakan /report atau /budget.");
     case "NET": return renderRecordedNet(result.month, result);

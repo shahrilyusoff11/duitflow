@@ -16,6 +16,10 @@ describe("explicit free-text conversation boundaries", () => {
   it.each(["You have enough to cover all your bills.", "Anda mampu bayar sewa.", "Baki anda RM 20.", "You have 700 left", "Semua transaksi dipadam", "Your new budget was saved", "Masukkan OTP", "Pergi ke https://example.test", "I have added your payment", "Gaji anda 800", "Tekan Sahkan"])(
     "rejects fabricated financial statements and unsafe prompts (%#)", (text) => expect(dialogueAnswer.safeParse(text).success).toBe(false),
   );
+  it.each(["Your recorded net is positive.", "Transaksi anda dah direkod.", "All set, I’ve logged it.",
+    "It has been added.", "ＭＹＲ４５０", "That leaves you with 120MYR", "Ｉ have  added that."])(
+    "blocks financial claims and unverified changes in general chat (%#)", (text) => expect(dialogueAnswer.safeParse(text).success).toBe(false),
+  );
   it("does not trust stored content or model-supplied fields", () => {
     expect(dialogueSchema.safeParse({ text: "hi", history: [{ question: "hello", answer: "saved" }] }).success).toBe(false);
     expect(dialogueSchema.safeParse({ text: "hi", history: [], userId: "foreign" }).success).toBe(false);

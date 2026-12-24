@@ -28,6 +28,7 @@ export function normalizeQuestion(text: string, now: Date) {
     .replace(/\b[a-z]+\b/gi, (word) => shortWords.get(word.toLowerCase()) ?? word)
     .replace(/\b(?:hr|ari) (ni|ini)\b/gi, "hari $1")
     .replace(/\b(bulan|minggu|tahun) (?:yang )?(?:lepas|lalu|sebelumnya)\b/gi, "$1 lepas")
+    .replace(/\b(bulan|minggu|tahun) sebelum (?:ini|ni)\b/gi, "$1 lepas")
     .replace(/\b(?:previous|prior) month\b/gi, "last month")
     .replace(/\b(?:next month|bulan depan)\b/gi, (period) => /\b(?:budget|bajet)\b/i.test(text)
       ? shiftMonth(todayInMalaysia(now).slice(0, 7), 1) : period)
@@ -52,6 +53,20 @@ export function normalizeQuestion(text: string, now: Date) {
     const month = monthNames.get(name.toLowerCase());
     return month ? todayInMalaysia(now).slice(0, 4) + "-" + month : whole;
   });
+}
+
+// The review tools use the current month. Only the budget planner can
+// explicitly ask for the previous three full months.
+export function currentReviewPeriod(question: string, plan = false) {
+  const text = plan ? question.replace(/\b(?:(?:tiga|3) bulan lepas|(?:last|previous) (?:three|3) months)\b/gi, " ") : question;
+  return !/\b(?:semalam|kelmarin|yesterday|minggu|weeks?|tahun|years?|bulan (?:depan|lepas)|(?:last|next|previous) month|\d{4}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|\d+ (?:hari|days?))\b/i.test(text);
+}
+
+// Strip only conversational framing. The caller still has to match the
+// entire remainder to a supported period before reusing any saved filters.
+export function followupPeriod(text: string) {
+  return text.replace(/^(?:(?:kalau|macam mana kalau|dan)(?: untuk)?|untuk|(?:what about|how about|and)(?: for)?(?: the)?)\s+/i, "")
+    .replace(/\s+(?:pula|pulak|instead)$/i, "");
 }
 
 // A bare category can be a new entry. Require a follow-up cue before

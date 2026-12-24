@@ -394,6 +394,8 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] Local Telegram tests cover follow-ups without AI, scope across trends and month boundaries, simulation prices, declined offers and cancellation or consent withdrawal during inference. See [verification evidence](docs/STATUS.md).
+
 - [x] AI-first Free chat tests cover informal turns, read-only offers, topic changes, preserved category and dates, scoped illustrations, unavailable AI and cancellation. Eight live conversation cases and five intake cases passed with synthetic input (24 December 2026).
 - [x] Local Telegram checks cover shorthand, quantity and price separation, category and date follow-ups, draft corrections, bill questions and free chat during clarification. Five synthetic live DeepSeek checks passed after a prompt correction (24 December 2026).
 - [x] Local bilingual checks cover browser persistence, changing language without losing the selected month, English form validation, original stored names, confirmed Telegram language changes, replay protection and scheduled summaries (24 December 2026).

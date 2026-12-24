@@ -38,7 +38,10 @@ With **Free chat** enabled, DeepSeek interprets everyday conversation and
 financial questions first. It can reply in the language of your message.
 Try `mkn brp bln lps`, then `Why was that so high?` or
 `Macam mana nak kurangkan sikit?`. DuitFlow keeps the month and category
-locally and calculates the answer from your records.
+locally and recalculates the answer from your records. These examples
+also work with AI off. For a budget simulation, try `Can I spend on food?`
+then reply `RM50`. The bot shows how the purchase would affect the budget
+without creating an expense.
 
 ## Local interface preview
 
@@ -220,9 +223,13 @@ flowchart TD
   Sessions --> Web
   Telegram["Telegram private chat"] --> Hook["Secret + size + schema checks · update leases"]
   Hook --> Bot["Live connection checks · scoped bot DAL"]
-  Bot --> Parse["Deterministic parser · optional DeepSeek Flash"]
-  Parse --> Pending["Clarify or Sahkan/Batal · atomic approval"]
-  Parse --> Query["Fixed read operations · DB-rendered answers"]
+  Bot -->|Eligible messages with consent| AI["DeepSeek Flash · interpret intent"]
+  AI --> Validate["Validate response and bind user-supplied values"]
+  Validate -->|Free chat only| Chat["Filtered general reply"]
+  Validate -->|Financial intent| Rules["DuitFlow rules · dates, categories and Decimal amounts"]
+  Bot -->|Commands, drafts, AI off or unavailable| Rules
+  Rules --> Pending["Clarify or Sahkan/Batal · atomic approval"]
+  Rules --> Query["Fixed read operations · DB-rendered answers"]
   Pending --> DB["Prisma · Neon PostgreSQL"]
   Query --> DB
   Web --> DB
@@ -483,8 +490,9 @@ greetings, informal questions and direct spending totals. Commands, clear
 entries, named record searches, draft replies, edits and approvals keep
 their local handling. A financial reply may offer to show entries, explain
 the largest one or illustrate a 10% reduction. A plain `yes` accepts a
-read-only offer if no draft is pending. Only the confirmation button can
-save a change. The bot uses a typing indicator while waiting for the AI.
+read-only offer if no draft is pending. `No thanks` or `Tak perlu` declines
+the offer. Only the confirmation button can save a change. The bot uses
+a typing indicator while waiting for the AI.
 Try `Kenapa langit biru?`, then `Explain that in English`. The bot has no
 live web search. Free chat can send actual message text and up to four
 previous general question/answer pairs to DeepSeek by default. Confirm

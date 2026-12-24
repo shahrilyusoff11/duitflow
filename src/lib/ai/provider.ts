@@ -13,6 +13,7 @@ const spendingGuidance = [
   "Distinguish three questions. A total across all spending uses total_for_period with type EXPENSE. An explicitly named category uses spend_by_category. A question asking WHICH category, where money disappeared, or where most of it went uses top_categories. Never supply a default category when none was mentioned.",
   "In Malaysian chat, 'duit bocor', 'duit lari', 'duit habis kat mana' and 'apa paling banyak makan duit' ask where money went. In 'makan duit', makan does not identify a food purchase. For a merchant use search_records instead.",
   'Example for "Mana duit saya bocor [MONTH_1]?": {"intent":"finance_query","query":{"operation":"top_categories","period":"[MONTH_1]"}}',
+  'A month marker alone with words like "kalau", "untuk", "pulak" or "what about" changes the period of the previous check. Return {"intent":"follow_up","kind":"PERIOD","value":"[MONTH_1]"} using the actual marker. The server checks if a previous result exists.',
 ].join("\n");
 
 const instruction = [

@@ -1,6 +1,7 @@
 import { botText } from "@/lib/i18n/bot";
 import type { Focus } from "@/lib/ai/assistant";
 import { matchCategory } from "./categories";
+import { followupPeriod } from "./questions";
 import { historySchema, type FinanceTopicQuery, type HistoryQuery } from "@/lib/ai/schemas";
 import { parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { monthDates } from "@/lib/finance/ledger-links";
@@ -62,26 +63,51 @@ export function historyRange(text: string, now: Date): Range | null {
 
 export type HistoryRequest = { query: HistoryQuery } | { error: string };
 
-// Bind a conversational follow-up to the previous scoped read. A missing
-// topic or a simulation without its original price needs a new question.
-export function revisit(topic: HistoryQuery | FinanceTopicQuery | null, focus: Focus, now: Date): HistoryQuery | null {
-  if (!topic || topic.operation === "purchase_check" ||
-      (topic.operation === "assistant_review" && ["scenario", "commitments", "plan"].includes(topic.tools[0]))) return null;
-  const range = topic.operation === "search_records" ? { from: topic.from, to: topic.to }
-    : historyRange(topic.period.replace("_", " "), now);
+// A follow-up must cover the same records as the original answer. In
+// particular, analysis and trends stop at today, unlike full month reports.
+function topicHistory(topic: HistoryQuery | FinanceTopicQuery, now: Date): HistoryQuery | null {
+  if (topic.operation === "search_records") return topic;
+  const primary = topic.operation === "assistant_review" ? topic.tools[0] : null;
+  if (topic.operation === "purchase_check" || topic.operation === "top_categories" ||
+      (topic.operation === "budget_status" && !topic.categoryName) ||
+      (primary && primary !== "summary" && primary !== "trend")) return null;
+  const range = historyRange(topic.period.replace("_", " "), now);
   if (!range) return null;
-  const base: HistoryQuery = topic.operation === "search_records" ? topic : {
+  const analysis = topic.operation === "analyze_for_period" || primary === "summary";
+  const months = topic.operation === "spending_trend" ? topic.months : primary === "trend" ? 3 : 0;
+  if (analysis || months) {
+    const today = todayInMalaysia(now);
+    if (range.from > today) return null;
+    if (range.to > today) range.to = today;
+    if (months) {
+      const start = shiftMonth(range.from.slice(0, 7), 1 - months);
+      range.from = start < "2000-01" ? "2000-01-01" : start + "-01";
+    }
+  }
+  return {
     operation: "search_records", ...range, order: "LATEST",
     type: topic.operation === "total_for_period" ? topic.type : "EXPENSE",
-    ...(topic.operation === "net_for_period" || topic.operation === "analyze_for_period" ||
-      (topic.operation === "assistant_review" && topic.tools[0] === "summary") ||
+    ...(topic.operation === "net_for_period" || analysis ||
       (topic.operation === "report_for_period" && topic.view === "FULL") ? { view: "NET", type: undefined } : {}),
     ...("categoryName" in topic && topic.categoryName ? { categoryName: topic.categoryName } : {}),
   };
+}
+
+export function revisit(topic: HistoryQuery | FinanceTopicQuery | null, focus: Focus, now: Date): HistoryQuery | null {
+  const base = topic && topicHistory(topic, now);
+  if (!base) return null;
   if (focus === "reduce" && base.type === "INCOME") return null;
   if (focus === "simple") return base;
   return { ...base, view: undefined, order: "LARGEST",
     type: focus === "reduce" || (base.view === "NET" && focus === "why") ? "EXPENSE" : base.type };
+}
+
+export function categoryHistory(topic: HistoryQuery | FinanceTopicQuery | null, categoryName: string, now: Date): HistoryQuery | null {
+  if (!topic || !["search_records", "spending_trend", "analyze_for_period", "assistant_review"].includes(topic.operation)) return null;
+  const base = topicHistory(topic, now);
+  if (!base || base.type === "INCOME") return null;
+  const { from, to, order } = base;
+  return { operation: "search_records", from, to, order, type: "EXPENSE", categoryName };
 }
 
 export function historyFollowup(text: string, now: Date) {
@@ -90,28 +116,16 @@ export function historyFollowup(text: string, now: Date) {
     : /^(?:yang |the )?(?:paling murah|terkecil|terendah|cheapest|smallest)(?: one)?$/.test(value) ? "SMALLEST"
     : /^(?:(?:yang |the )?(?:terkini|latest|recent)(?: one)?|(?:show|list)(?: me)? (?:them|those|details|the details|the transactions|those transactions|all of them)|details|butiran|show me more|yang mana|detailnya|(?:tunjuk(?:kan)?|senarai(?:kan)?) (?:semua |saya )?(?:transaksi|rekod|butiran)(?:nya| tu| itu| tadi)?)$/.test(value) ? "LATEST" : undefined;
   if (order) return { order } as const;
-  const period = value.replace(/^(?:kalau|untuk|what about|how about|and)\s+/, "").replace(/\s+(?:pula|pulak|instead)$/, "");
+  const period = followupPeriod(value);
   if (!new RegExp("^" + periodPattern.source + "$", "i").test(period)) return null;
   const range = historyRange(period, now);
   return range && { range, monthly: /month|bulan|^\d{4}-\d{2}$/.test(period) };
 }
 
 export function continueHistory(topic: HistoryQuery | FinanceTopicQuery, next: NonNullable<ReturnType<typeof historyFollowup>>, now: Date): HistoryRequest | null {
-  let base: HistoryQuery;
-  if (topic.operation === "search_records") base = topic;
-  else {
-    if (next.monthly) return null;
-    if (!["total_for_period", "spend_by_category", "report_for_period", "net_for_period", "budget_status"].includes(topic.operation)) return null;
-    const range = historyRange(topic.period.replace("_", " "), now);
-    if (!range) return null;
-    base = {
-      operation: "search_records", order: "LATEST", ...range,
-      ...(topic.operation === "net_for_period" ? { view: "NET" as const } : {}),
-      type: topic.operation === "total_for_period" ? topic.type : topic.operation === "net_for_period" ||
-        (topic.operation === "report_for_period" && topic.view === "FULL") ? undefined : "EXPENSE",
-      ...("categoryName" in topic && topic.categoryName ? { categoryName: topic.categoryName } : {}),
-    };
-  }
+  if (topic.operation !== "search_records" && next.monthly) return null;
+  const base = topicHistory(topic, now);
+  if (!base) return null;
   const parsed = historySchema.safeParse({ ...base, ...(next.order ? { order: next.order, view: undefined } : next.range) });
   return parsed.success ? { query: parsed.data } : { error: askDates() };
 }

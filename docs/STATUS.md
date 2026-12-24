@@ -8,6 +8,30 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Financial follow-ups in Telegram — 24 December 2026, local checkout
+
+- [x] Short follow-ups work with or without AI. Explanations use a fresh
+  scoped read and preserve the requested period, including multi-month
+  trends and month-to-date analysis. A price reply can finish a budget
+  simulation without saving an expense. Draft replies keep priority.
+- [x] Rechecked permission, connection and update order after inference.
+  Tested cancellation and consent withdrawal during a call, older offers,
+  different subjects, invalid model output and unavailable AI. Telegram
+  transport was mocked and all database records were synthetic.
+- [x] The first live Flash run passed eight conversation checks and four
+  of five intake cases. The masked Malay month follow-up returned a
+  clarification. Preserved the word `untuk`, clarified period routing
+  and added local parsing and regression tests. All 13 cases passed on
+  the second run (362–939 ms per request). These two runs used 26
+  metered calls on the approved balance, without Telegram or a database.
+- [x] Prisma validation, lint, typecheck, 628 tests across 23 files and
+  the production build passed on Node 26.11.1. All 50 desktop and mobile
+  Chromium checks passed with three workers, including Telegram linking
+  and consent settings. The diff passed whitespace checks.
+
+This checkout has no new package, migration or provider configuration.
+No deployment, production database check or real linked chat was performed.
+
 ## AI-first Telegram conversation — 24 December 2026
 
 - [x] The owner requested an AI-first upgrade and production release.

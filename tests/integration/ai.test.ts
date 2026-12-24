@@ -245,6 +245,109 @@ describe("free chat with a second, explicit text-sharing permission", () => {
     expect(await telegram.getPendingAction(alice, sender)).toBeNull();
   });
 
+  it("rejects stale finance replies when the user cancels, revokes permission or asks a newer question", async () => {
+    await enable();
+    const response = JSON.stringify({ intent: "finance_query", query: { operation: "net_for_period" } });
+    context.parse.mockImplementationOnce(async () => {
+      await deliver(message(1501, "/cancel"));
+      return response;
+    }).mockImplementationOnce(async () => {
+      await deliver(message(1503, "/budget 2024-02"));
+      return response;
+    }).mockImplementationOnce(async () => {
+      await setAiConsent(alice, false, "free");
+      return answer("Jawapan terdahulu.");
+    });
+    expect((await deliver(message(1500, "What is my balance?"))).status).toBe(200);
+    expect(sendMessage).toHaveBeenCalledOnce();
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("dibatalkan");
+    expect((await link()).financeTopic).toMatchObject({ updateId: 1501, query: null });
+    await deliver(message(1502, "What is my balance?"));
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect((await link()).financeTopic).toMatchObject({ updateId: 1503, query: { operation: "budget_status" } });
+    await deliver(message(1504, "Ceritakan satu cerita"));
+    expect(context.parse).toHaveBeenCalledTimes(3);
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect((await link()).dialogue).toBeNull();
+    expect((await link()).financeTopic).toBeNull();
+  });
+
+  it("disarms declined offers and drops old filters after switching to general chat", async () => {
+    await enable();
+    const ask = JSON.stringify({ intent: "finance_query", query: { operation: "total_for_period", type: "EXPENSE" }, offer: "details" });
+    context.parse.mockResolvedValueOnce(ask).mockResolvedValueOnce(JSON.stringify({ intent: "continue_finance", focus: "details" }))
+      .mockResolvedValueOnce(answer("Musytari."));
+    await deliver(message(1510, "brp sy spend bln ni"));
+    await deliver(message(1511, "No thanks"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("berhenti");
+    expect(context.parse).toHaveBeenCalledOnce();
+    expect((await link()).financeTopic).not.toHaveProperty("offer");
+    await deliver(message(1512, "yes"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Beritahu saya");
+    await deliver(message(1513, "/report 2024-02"));
+    await deliver(message(1514, "Planet apa paling besar?"));
+    await deliver(message(1515, "Makan pula?"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Sebut tempoh");
+    await deliver(message(1516, "What about last month?"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Sebut soalan penuh");
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+  });
+
+  it("resolves explicit month changes locally and refuses to reuse this month for a historical comparison", async () => {
+    await enable();
+    await deliver(message(1540, "/balance"));
+    await deliver(message(1541, "Kalau untuk bulan yang lepas pulak?"));
+    const prior = shiftMonth(todayInMalaysia().slice(0, 7), -1);
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain(prior);
+    expect((await link()).financeTopic).toMatchObject({ query: { operation: "net_for_period", period: prior } });
+    await deliver(message(1542, "Kenapa belanja naik bln lps?"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Untuk bulan lain");
+    expect(context.parse).not.toHaveBeenCalled();
+  });
+
+  it("does not let a bill list or pending draft reactivate a previous read offer", async () => {
+    await enable();
+    const ask = JSON.stringify({ intent: "finance_query", query: { operation: "total_for_period", type: "EXPENSE" }, offer: "details" });
+    context.parse.mockResolvedValueOnce(ask).mockResolvedValueOnce(answer("Baik!")).mockResolvedValueOnce(ask);
+    await deliver(message(1530, "brp sy spend bln ni"));
+    await deliver(message(1531, "/bills"));
+    await deliver(message(1532, "yes"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toBe("Baik!");
+    expect(context.parse.mock.calls[1][0].dialogue.previous).toBeUndefined();
+    await deliver(message(1533, "brp sy spend bln ni"));
+    await deliver(message(1534, "Makan RM12"));
+    const draft = await telegram.getPendingAction(alice, sender);
+    await deliver(message(1535, "Tak perlu"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("/cancel");
+    await deliver(message(1536, "ya"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("butang Sahkan");
+    expect((await telegram.getPendingAction(alice, sender))?.id).toBe(draft?.id);
+    expect(await db.prisma.transaction.count()).toBe(0);
+    expect(context.parse).toHaveBeenCalledTimes(3);
+  });
+
+  it("honours explicit follow-ups despite invalid output, a wrong intent or an outage", async () => {
+    await enable();
+    const occurredOn = parseDate("2024-02-29");
+    await db.prisma.transaction.create({ data: { userId: alice, categoryId: food, type: "EXPENSE",
+      occurredOn, description: "Private meal", amount: "19.95" } });
+    context.parse.mockResolvedValueOnce(answer("Sure."))
+      .mockResolvedValueOnce(JSON.stringify({ intent: "continue_finance", focus: "simple" }))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(JSON.stringify({ intent: "continue_finance", focus: "why", amount: "9999" }));
+    await deliver(message(1520, "Berapa belanja makan 2024-02?"));
+    await deliver(message(1521, "Kenapa macam tu?"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Private meal");
+    await deliver(message(1522, "Break it down"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Private meal");
+    await deliver(message(1523, "Short version pls"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("RM 19.95");
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).not.toContain("Private meal");
+    expect(context.parse).toHaveBeenCalledTimes(4);
+    expect(JSON.stringify(context.parse.mock.calls)).not.toMatch(/Private meal|19\.95/);
+    expect((await link()).dialogue).toBeNull();
+  });
+
   it("limits proactive turns to read-only tools, falls back to exact reads and keeps new periods explicit", async () => {
     await enable();
     const current = todayInMalaysia().slice(0, 7);

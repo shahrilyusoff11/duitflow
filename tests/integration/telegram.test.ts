@@ -104,6 +104,53 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     await press((await pending()).id);
   };
 
+  it("explains filtered answers and recalculates them without an AI service", async () => {
+    await connect();
+    const occurredOn = parseDate("2024-02-29");
+    const market = { userId: alice, categoryId: food, type: "EXPENSE" as const, occurredOn };
+    await db.prisma.transaction.createMany({ data: [
+      { ...market, description: "Synthetic lunch", amount: "15.14" },
+      { ...market, description: "Other month", amount: "200", occurredOn: parseDate("2024-03-01") },
+      { ...market, description: "Other account", amount: "300", userId: bob, categoryId: foreignCategory },
+    ] });
+    expect(await send("Berapa belanja makan 2024-02?")).toContain("RM 15.14");
+    await db.prisma.transaction.create({ data: { ...market, description: "Synthetic dinner", amount: "44.91" } });
+    const why = await send("Why was that so high?");
+    expect(why).toContain("Synthetic dinner");
+    expect(why).toContain("RM 60.05");
+    expect(await send("Macam mana nak kurangkan sikit?")).toContain("RM 6.01");
+    const details = await send("Can you break that down?");
+    expect(details).toContain("Synthetic lunch");
+    expect(details).not.toContain("Other");
+    expect(await send("Ringkaskan")).toContain("RM 60.05");
+    await send("/cancel");
+    expect(await send("Kenapa macam tu?")).toContain("Semakan mana");
+    expect(await pending()).toBeNull();
+    expect(await db.prisma.transaction.count()).toBe(4);
+  });
+
+  it("asks for a category after a ranking and a price for a budget simulation", async () => {
+    await connect();
+    const current = parseDate(todayInMalaysia());
+    await db.prisma.budget.create({ data: { userId: alice, categoryId: food, year: current.getUTCFullYear(),
+      month: current.getUTCMonth() + 1, limitAmount: "100" } });
+    await send("Where did my money go this month?");
+    expect(await send("Why?")).toContain("Kategori mana");
+    expect(await send("Makan pula?")).toContain("Makanan & Minuman");
+    expect(await send("Can I spend on food?")).toContain("Berapa harga untuk kategori Makanan & Minuman");
+    expect(await send("RM18.09")).toContain("baki bajet jadi RM 81.91");
+    expect(await send("12 ringgit 50 sen")).toContain("baki bajet jadi RM 87.50");
+    const link = await db.prisma.telegramConnection.findUniqueOrThrow({ where: { userId: alice } });
+    expect(JSON.stringify(link.financeTopic)).not.toMatch(/18.09|12.50/);
+    expect(await send("Can I afford rent?")).toContain("Berapa amaun");
+    expect(await send("RM500")).toContain("kurang RM 500.00");
+    expect(await pending()).toBeNull();
+    await send("Makan nasi");
+    await send("RM8");
+    expect((await pending()).payload).toMatchObject({ transactions: [{ amount: "8.00" }] });
+    expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
   it("follows short questions across dates, categories and commands within one private chat", async () => {
     await connect();
     const transport = await db.prisma.category.findFirstOrThrow({ where: { userId: alice, name: "Pengangkutan" } });

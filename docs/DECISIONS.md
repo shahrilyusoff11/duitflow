@@ -1,5 +1,22 @@
 # Decisions
 
+## 2026-12-24 — Grounded Telegram follow-ups
+
+Use the private connection's update IDs to choose the latest applicable
+financial topic for both local replies and AI interpretation. Check the
+connection, consent level and ordering again after inference. A newer
+general answer, record list or draft disarms an older offer. Editing one
+of the displayed search results preserves the search until its original
+expiry. An acknowledgement alone cannot open an unoffered financial check.
+
+Use a single date range for contextual explanations, rankings of individual
+entries and changes of category. Trends cover every requested month.
+Current-month analysis and trends end today in Malaysia. Full monthly
+reports retain the entire calendar month. Ask for a category before
+drilling into a category ranking or a list of budgets. Apply a price reply
+only to an applicable simulation when no draft is waiting. Keep the
+prospective price out of the stored financial topic.
+
 ## 2026-12-24 — AI-first Telegram conversation
 
 The owner requested AI-first conversation, testing and publication. Keep

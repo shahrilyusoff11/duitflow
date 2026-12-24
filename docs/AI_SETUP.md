@@ -80,6 +80,14 @@ period and filters and computes every amount. A read-only follow-up offer
 can be accepted with `yes` when no proposal is pending. A new subject
 disarms the offer. The AI never sees the contents of the ledger.
 
+After a provider call, the server rechecks the live connection, consent
+and update order. It discards stale results when a cancellation or newer
+result has already taken effect. Short follow-ups such as `Ringkaskan`
+and `Break it down` also have local handling. A trend keeps its full
+range and an analysis of the current month runs through today in
+Malaysia. A ranking needs a category before the bot can explain individual
+expenses. A price reply to a simulation stays local and out of topic memory.
+
 General dialogue memory uses AES-256-GCM with a per-connection key derived
 from the existing server auth secret. By default, only the last four eligible
 pairs are retained. Confirming `/konteks 8` allows up to eight on this
@@ -181,8 +189,9 @@ retention and processing terms before approving wider real-data use.
 See the [local check results](STATUS.md). Automated checks use synthetic data,
 disposable PostgreSQL and mocked AI or an explicitly disabled provider.
 The manual check calls the configured Flash adapter with five synthetic
-messages and checks the corresponding server-validated routes. It runs
-outside CI and uses no database or Telegram account.
+intake messages and eight conversation cases, then checks the validated
+routes. Append `--intake` or `--conversation` to run one group. These are
+metered requests outside CI and use no database or Telegram account.
 
 ```sh
 npm exec -- tsx --conditions=react-server --env-file=.env scripts/verify-deepseek-chat.ts

@@ -18,6 +18,7 @@ import { billAfterPayment, billScheduleLabel } from "@/lib/finance/bill-schedule
 import { saveBillPayment } from "@/lib/finance/bill-payments";
 import { authorizeTelegram, lockUser, telegramId, TelegramAccessError } from "./access";
 import { applyFinanceMutation } from "./records";
+import { editedSearch, latestFinanceTurn, superseded, turnFields } from "./turn";
 
 export { TelegramAccessError } from "./access";
 const linkToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
@@ -170,12 +171,27 @@ export async function getTelegramFinanceTurn(userId: string, sender: string, con
     if (connection.id !== connectionId) throw new TelegramAccessError();
     const row = await tx.telegramConnection.findFirst({
       where: { id: connectionId, userId, financeTopicExpiresAt: { gt: now } },
-      select: { financeTopic: true, dialogueUpdateId: true },
+      select: turnFields,
     });
-    const topic = financeTopicSchema.safeParse(row?.financeTopic);
-    if (!topic.success || topic.data.updateId >= updateId) return null;
-    const latest = row?.dialogueUpdateId == null || BigInt(topic.data.updateId) > row.dialogueUpdateId;
-    return { query: topic.data.query, latest, offer: latest ? topic.data.offer : undefined };
+    return row && latestFinanceTurn(row, updateId, now);
+  });
+}
+
+// The provider call runs outside the user lock. A cancellation, a newer
+// result or a change of consent while it was running takes precedence.
+export async function canUseAiResult(userId: string, sender: string, turn: PendingTurn, mode: "chat" | "assistant" | "free") {
+  return getDatabase().$transaction(async (tx) => {
+    const link = await authorizeTelegram(tx, userId, sender);
+    if (link.id !== turn.connectionId) return false;
+    const row = await tx.telegramConnection.findFirst({
+      where: { userId, id: link.id, user: {
+        deepseekChatEnabled: true,
+        ...(mode !== "chat" && { deepseekAssistantEnabled: true }),
+        ...(mode === "free" && { deepseekFreeChatEnabled: true }),
+      } },
+      select: turnFields,
+    });
+    return Boolean(row && !superseded(row, turn.updateId, new Date()));
   });
 }
 
@@ -308,7 +324,8 @@ export async function queryTelegramFinance(userId: string, sender: string, input
       case "spending_trend":
         return { kind: "TREND" as const, month: month!, rows: await readSpendingTrend(tx, userId, month!, query.months, today) };
       case "purchase_check": {
-        if (!categoryId || !categoryName || !query.amount) return { kind: "PURCHASE_DETAILS" as const };
+        if (!categoryId || !categoryName) return { kind: "PURCHASE_DETAILS" as const };
+        if (!query.amount) return { kind: "PURCHASE_AMOUNT" as const, month: month!, categoryName, categoryId };
         const budget = await tx.budget.findFirst({
           where: { userId, categoryId, year: range!.start.getUTCFullYear(), month: range!.start.getUTCMonth() + 1 },
           select: { limitAmount: true },
@@ -608,7 +625,18 @@ export async function approvePendingAction(userId: string, sender: string, turn:
           nextDueOn: result.nextDueOn?.toISOString().slice(0, 10) ?? null,
         };
       }
-      return applyFinanceMutation(tx, userId, connection.id, payload);
+      const result = await applyFinanceMutation(tx, userId, connection.id, payload);
+      if (result.kind === "TRANSACTION_EDITED") {
+        const state = await tx.telegramConnection.findUniqueOrThrow({
+          where: { userId, id: connection.id }, select: { ...turnFields, recordContext: true },
+        });
+        const query = editedSearch(state, result.id, turn.updateId, now);
+        if (query) await tx.telegramConnection.update({
+          where: { userId, id: connection.id },
+          data: { financeTopic: { updateId: turn.updateId, query } },
+        });
+      }
+      return result;
     }
     const saved = [];
     for (const [index, proposed] of payload.transactions.entries()) {
