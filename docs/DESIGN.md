@@ -16,10 +16,19 @@ shows Home, Transactions, **+**, Budgets and More. The central orange
 button opens transaction entry. The current destination uses a soft
 lavender highlight. More groups recurring bills and the optional wallet
 with debt and split tools, followed by planning, reports and settings.
-The profile menu contains sign-out. On mobile the dashboard starts with
-monthly totals, then optional wallet balances and bill and budget links.
-The ledger keeps its filters while the entry dialog is open. Optional
-project tags expand beneath the date and wallet fields. Transaction details open in a
+On mobile the top bar keeps the amount visibility switch beside the
+profile. The profile menu contains language, theme and sign-out. Phones
+show the month picker beside the dashboard title and group net, income
+and expenses in one card. Wallet balances, when enabled, come next.
+The bill shortcut opens the list directly and the budget shortcut jumps
+to the monthly limits.
+
+The ledger keeps its filters while the entry dialog is open. The mobile
+dialog puts the amount beside sentence entry. Three frequent categories
+and the full list share two rows. The selected category suggests a
+description until the user edits it. Optional tags expand below the
+date and wallet. Save stays within reach as the form scrolls.
+Transaction details open in a
 dialog that sits at the bottom on phones. Each row retains its direct URL.
 Both detail views show tags and respect the wallet visibility setting.
 The annual report uses the same yellow for net as the dashboard. The

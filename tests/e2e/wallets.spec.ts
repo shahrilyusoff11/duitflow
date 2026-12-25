@@ -1,3 +1,4 @@
+import { changeAppearance } from "../helpers/appearance";
 import { expect, test } from "@playwright/test";
 import { fixtureSessionCookie } from "../helpers/session-cookie";
 
@@ -70,6 +71,8 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   await dialog.getByLabel("Amaun (MYR)").fill("12.50");
   await dialog.getByLabel("Keterangan").fill("Makan");
   await dialog.locator("select[name=categoryId]").selectOption({ label: "Makanan & Minuman" });
+  await expect(dialog.getByLabel("Keterangan")).toHaveValue("Makan");
+  await page.screenshot({ path: info.outputPath("entry-wallet.png"), scale: "css", animations: "disabled" });
   await dialog.getByRole("button", { name: "Simpan transaksi" }).click();
   await expect(strip).toContainText("RM 518.00");
   await strip.getByRole("link", { name: /TNG/ }).click();
@@ -111,10 +114,10 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   await expect(tng).toContainText("RM 118.00 → RM 120.00");
   await press("Sahkan rekod");
   await expect(main.locator(".wallet-total")).toContainText("RM 520.00");
-  await page.getByRole("button", { name: "English" }).click();
+  await changeAppearance(page, "English");
   await expect(main.getByRole("heading", { name: "Wallet", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Hide amounts" }).click();
-  await page.getByRole("button", { name: "Dark mode" }).click();
+  await changeAppearance(page, "Dark mode");
   await page.setViewportSize({ width: device === "mobile" ? 320 : 1080, height: 780 });
   await expect(main).not.toContainText("RM 520.00");
   await capture("wallet-dark");

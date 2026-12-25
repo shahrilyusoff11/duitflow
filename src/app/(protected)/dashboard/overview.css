@@ -3,7 +3,9 @@
   .month-overview .wallet-strip { order: -1; }
 }
 @media (max-width: 1024px) {
-  .month-overview .wallet-strip { margin: 18px 0 0; }
+  .month-overview .wallet-strip { margin: 12px 0 0; padding: 1px 1px 4px; }
+  .month-overview .wallet-strip a { padding: 8px 14px; border-radius: 12px; }
+  .month-overview .wallet-strip strong { font-size: 17px; }
 }
 .dashboard-shortcuts {
   display: flex;
@@ -43,11 +45,74 @@
 .dashboard-shortcuts a[data-alert="true"]:hover { background: light-dark(#ffd0ab, #6a422d); }
 @media (max-width: 1024px) {
   .dashboard-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
-  .dashboard-shortcuts a:not([href="#bil"], [href="#bajet"]) { display: none; }
   .dashboard-shortcuts a { justify-content: start; padding: 6px 10px; background: var(--sand); border-radius: 12px; }
   .dashboard-shortcuts a svg:last-child { margin-left: auto; }
+}
+@media (max-width: 820px) {
+  .workspace-main:has(.dashboard-page) { padding-top: 16px; }
+  .dashboard-page .dashboard-heading:has(.month-picker) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .dashboard-heading .workspace-tools { display: contents; }
+  .dashboard-heading .workspace-tools a.button { grid-column: 1 / -1; grid-row: auto; }
+  .dashboard-heading .dashboard-title p {
+    margin-bottom: 2px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .dashboard-heading .dashboard-title .account-title { font-size: clamp(21px, 6.9vw, 32px); }
+  .dashboard-heading .month-picker { grid-column: 2; grid-row: 1; }
+  .dashboard-heading .month-options { left: auto; right: 0; width: min(300px, calc(100vw - 32px)); }
+  .dashboard-page .summary-grid {
+    gap: 0; border-radius: 18px; border: var(--outline); box-shadow: 2px 2px var(--shade); overflow: hidden;
+  }
+  .dashboard-page .summary-grid > section { padding: 12px 14px; border: 0; border-radius: 0; box-shadow: none; }
+  .dashboard-page .summary-grid .net-panel {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    border-bottom: var(--outline); padding: 14px 16px;
+  }
+  .dashboard-page .net-panel :is(h2, p) { grid-column: 1 / -1; }
+  .dashboard-page .net-panel .mini-trend {
+    position: static; grid-area: 2 / 2; align-self: end; width: min(24cqi, 112px);
+  }
+  .dashboard-page .summary-grid .flow-income { border-right: var(--outline); }
+  .dashboard-page .summary-grid .metric-amount { margin-top: 7px; }
+  .dashboard-page .summary-grid p { margin-top: 5px; }
+  .dashboard-page .summary-grid p span { display: inline; white-space: normal; }
+  .dashboard-page .summary-grid .metric-link svg { top: 13px; }
+  .dashboard-page .metric-link:focus-visible { outline-offset: -4px; }
+  .dashboard-page .spending-insight { margin-top: 14px; font-size: 13px; }
+  .dashboard-page .spending-insight p { text-wrap: pretty; }
+  .dashboard-page .activity-heading { min-height: 54px; padding-block: 4px; }
+}
+@media (max-width: 540px) {
+  .dashboard-heading .month-picker summary { min-width: 88px; gap: 5px; font-size: 13px; }
+  .dashboard-heading .month-picker :is(.month-full, [data-icon="calendar"]) { display: none; }
+  .dashboard-heading .month-picker .month-short { display: inline; }
+}
+@media (max-width: 380px) {
+  .dashboard-heading .dashboard-title p { display: none; }
+  .dashboard-heading .month-picker summary { min-width: 72px; }
+  .dashboard-heading .month-picker summary svg { display: none; }
+  .dashboard-page .summary-grid > .flow-total { padding-inline: 9px; }
+  .dashboard-page .activity-heading h2 { font-size: 17px; }
+  .dashboard-page .activity-link { font-size: 12px; gap: 3px; }
+}
+@media (max-width: 355px) {
+  .dashboard-page .summary-grid p span { display: block; }
 }
 @media (max-width: 440px) {
   .dashboard-shortcuts a { font-size: 12px; gap: 6px; padding: 4px 7px; border-radius: 14px; }
   .dashboard-shortcuts a svg:last-child { display: none; }
+}
+@media (max-width: 540px) and (max-height: 700px) {
+  .workspace-main:has(.dashboard-page) { padding-top: 10px; }
+  .dashboard-page .dashboard-heading:has(.month-picker) { margin-bottom: 10px; }
+  .dashboard-page .summary-grid > section, .dashboard-page .summary-grid .net-panel { padding-block: 8px; }
+  .dashboard-page .summary-grid .net-panel p { display: none; }
+  .dashboard-page .summary-grid .metric-amount { margin-top: 4px; }
+  .dashboard-page .summary-grid .metric-link svg { top: 9px; }
+  .dashboard-page :is(.dashboard-shortcuts, .dashboard-activity, .spending-insight) { margin-top: 10px; }
+  .dashboard-page .activity-heading { min-height: 48px; padding-block: 2px; }
 }

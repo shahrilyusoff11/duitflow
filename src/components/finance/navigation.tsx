@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "@/components/language";
+import { LanguageToggle, useTranslations } from "@/components/language";
+import { ThemeToggle } from "@/components/theme-toggle";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, type ComponentProps } from "react";
@@ -8,6 +9,7 @@ import { SignOutButton } from "@/components/auth/auth-buttons";
 import { useWallets } from "./wallet-select";
 import { useFormReady } from "./use-form-ready";
 import { QuickTransaction } from "./quick-transaction";
+import type { Categories } from "./views";
 import { planningHref, planningTabs, selectedPlanningTab } from "./planning-links";
 import { Icon } from "@/components/icon";
 
@@ -17,11 +19,12 @@ function matches(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function FinanceNavigation() {
+export function FinanceNavigation({ entryCategories, today }: { entryCategories: Categories; today: string }) {
   const t = useTranslations();
   const { enabled } = useWallets();
   const pathname = usePathname();
   const search = useSearchParams();
+  const month = pathname === "/dashboard" || pathname === "/budgets" ? search.get("month") : null;
   const current = (href: string) => matches(pathname, href) ? "page" : undefined;
   const categories = t.language === "en" ? "Categories" : "Kategori";
   return <nav className="workspace-nav" aria-label={t("Navigasi kewangan")}>
@@ -30,7 +33,7 @@ export function FinanceNavigation() {
       <span className="desktop-only">Dashboard</span><span className="mobile-only">{t("Utama")}</span>
     </Link>
     <Link href="/transactions" aria-current={current("/transactions")}><Icon name="net" size={20} />{t("Transaksi")}</Link>
-    <QuickTransaction key={`entry:${pathname}:${search.get("month") ?? ""}`} />
+    <QuickTransaction key={`entry:${pathname}:${month ?? ""}`} floating categories={entryCategories} today={today} period={month} />
     <Link className="desktop-only" href="/bills" aria-current={current("/bills")}><Icon name="receipt" size={20} />{t("Bil")}</Link>
     <Link href="/budgets" aria-current={current("/budgets")}><Icon name="chart" size={20} />{t("Bajet")}</Link>
     {enabled && <Link className="desktop-only" href="/wallets" aria-current={current("/wallets")}><Icon name="wallet" size={20} />{t("Dompet")}</Link>}
@@ -115,20 +118,23 @@ export function ProfileMenu({ name }: { name: string }) {
       document.removeEventListener("focusin", dismiss);
     };
   }, []);
-  const close = () => { if (menu.current) menu.current.open = false; };
+  function dismissMenu() {
+    if (!menu.current) return;
+    menu.current.open = false;
+    menu.current.querySelector("summary")?.focus();
+  }
   return <details className="profile-menu" ref={menu}
-    onKeyDown={event => {
-      if (event.key === "Escape") {
-        close();
-        menu.current?.querySelector("summary")?.focus();
-      }
-    }}>
+    onKeyDown={event => { if (event.key === "Escape") dismissMenu(); }}>
     <summary aria-label={t("Profil")} title={t("Profil")}>
       <span aria-hidden="true">{Array.from(name.trim())[0]?.toUpperCase() ?? "?"}</span>
       <strong>{name}</strong><Icon name="chevron" size={16} />
     </summary>
     <div className="profile-panel">
       <strong>{name}</strong>
+      <div className="mobile-only" onClick={dismissMenu}>
+        <LanguageToggle />
+        <ThemeToggle />
+      </div>
       <SignOutButton />
     </div>
   </details>;

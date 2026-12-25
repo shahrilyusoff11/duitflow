@@ -3,41 +3,48 @@
 import { useTranslations } from "@/components/language";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { loadQuickEntry, mutateFinance } from "@/app/(protected)/actions";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { mutateFinance, refreshEntryDay } from "@/app/(protected)/actions";
 import { Icon } from "@/components/icon";
 import { EntryFields } from "./entry-fields";
+import type { Categories } from "./views";
 import { useFormReady } from "./use-form-ready";
 import { PrivacyToggle } from "./privacy";
-import type { Categories } from "./views";
 import { WalletMascot } from "./wallet-mascot";
-import { displayDate } from "@/lib/finance/dates";
+import { displayDate, todayInMalaysia } from "@/lib/finance/dates";
 import "./quick-transaction.css";
 
-export function QuickTransaction({ period, categories, initialDate }: { period?: string; categories?: Categories; initialDate?: string }) {
+function entryDate(today: string, period: string | null) {
+  if (!period || today.startsWith(period) || !/^(?:20\d{2}|2100)-(?:0[1-9]|1[0-2])$/.test(period)) return today;
+  return `${period}-01`;
+}
+
+export function QuickTransaction({ categories, today, period, floating = false }: {
+  categories: Categories; today: string; period: string | null; floating?: boolean;
+}) {
   const t = useTranslations();
   const pathname = usePathname();
   const ready = useFormReady();
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const [loading, startLoading] = useTransition();
-  const [options, setOptions] = useState<Awaited<ReturnType<typeof loadQuickEntry>>>();
-  const choices = categories ?? options?.categories;
-  const date = initialDate ?? options?.initialDate;
-  const floating = !categories;
+  const [date, setDate] = useState("");
+  const [checkingDay, startDayCheck] = useTransition();
+  const checkedDay = useRef<{ client: string; server: string } | null>(null);
   const [pending, startSaving] = useTransition();
   const [error, setError] = useState("");
   const [savedDate, setSavedDate] = useState("");
-  const dashboardMonth = period ?? (pathname === "/dashboard" ? date?.slice(0, 7) : undefined);
+  const dashboardMonth = pathname === "/dashboard" ? date?.slice(0, 7) : undefined;
   const otherMonth = savedDate && (!dashboardMonth || !savedDate.startsWith(dashboardMonth));
 
-  useEffect(() => {
-    if (open) dialog.current?.showModal();
+  useLayoutEffect(() => {
+    if (!open) return;
+    dialog.current?.showModal();
+    dialog.current?.querySelector<HTMLInputElement>('input[name="amount"]')?.focus({ preventScroll: true });
   }, [open]);
 
   useEffect(() => {
-    if (open && !loading) dialog.current?.querySelector<HTMLInputElement>('input[name="amount"]')?.focus();
-  }, [open, loading]);
+    if (error) dialog.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: "nearest" });
+  }, [error]);
 
   useEffect(() => {
     if (!savedDate || (dashboardMonth && otherMonth)) return;
@@ -49,13 +56,27 @@ export function QuickTransaction({ period, categories, initialDate }: { period?:
     setError("");
     setSavedDate("");
     setOpen(true);
-    if (!floating) return;
-    setOptions(undefined);
-    startLoading(async () => {
-      const month = ["/dashboard", "/budgets"].includes(pathname)
-        ? new URLSearchParams(location.search).get("month") ?? undefined : undefined;
-      try { setOptions(await loadQuickEntry(month)); }
-      catch { setError(t("Sambungan terganggu. Sila cuba lagi.")); }
+    // The server supplies the date. Only recheck when a tab spans a
+    // Malaysian day boundary, without blocking entry of the amount.
+    const client = todayInMalaysia();
+    if (today === client) {
+      setDate(entryDate(today, period));
+      return;
+    }
+    if (checkedDay.current?.client === client) {
+      setDate(entryDate(checkedDay.current.server, period));
+      return;
+    }
+    if (checkingDay) return;
+    setDate("");
+    startDayCheck(async () => {
+      try {
+        const server = await refreshEntryDay();
+        checkedDay.current = { client, server };
+        setDate(entryDate(server, period));
+      } catch {
+        setError(t("Sambungan terganggu. Sila cuba lagi."));
+      }
     });
   }
 
@@ -67,7 +88,7 @@ export function QuickTransaction({ period, categories, initialDate }: { period?:
         <span className="mobile-only sr-only">{t("Tambah transaksi")}</span>
       </> : t("Tambah transaksi")}
     </button>
-    {open && <dialog className="quick-entry" ref={dialog} aria-labelledby="quick-heading"
+    {open && <dialog className="quick-entry transaction-sheet" ref={dialog} aria-labelledby="quick-heading"
       onCancel={(event) => { if (pending) event.preventDefault(); }}
       onClose={() => setOpen(false)}>
       <header>
@@ -77,11 +98,10 @@ export function QuickTransaction({ period, categories, initialDate }: { period?:
           <Icon name="close" size={21} />
         </button>
       </header>
-      {loading ? <p role="status">{t("Memuatkan rekod anda…")}</p> : !choices?.length || !date ?
-        error ? <p role="alert">{error}</p> : <Link className="inline-link" href="/categories" onClick={() => dialog.current?.close()}>{t("Tambah kategori dahulu")}</Link> :
+      {!categories.length ? <Link className="inline-link" href="/categories" onClick={() => dialog.current?.close()}>{t("Tambah kategori dahulu")}</Link> :
       <form method="post" className="finance-form" aria-busy={pending} onSubmit={(event) => {
         event.preventDefault();
-        if (pending || event.currentTarget.querySelector('.phrase-entry[data-open="true"]')) return;
+        if (pending || checkingDay || event.currentTarget.querySelector('.phrase-entry[data-open="true"]')) return;
         const form = new FormData(event.currentTarget);
         setError("");
         startSaving(async () => {
@@ -99,11 +119,11 @@ export function QuickTransaction({ period, categories, initialDate }: { period?:
       }}>
         <input type="hidden" name="operation" value="createTransaction" />
         <fieldset disabled={pending}>
-          <EntryFields quick categories={choices} initialDate={date} />
+          <EntryFields quick categories={categories} initialDate={date} />
           {error && <p className="form-error" role="alert">{error}</p>}
           <footer>
             <button type="button" className="quiet-button" onClick={() => dialog.current?.close()}>{t("Batal")}</button>
-            <button className="button" type="submit">{pending ? t("Menyimpan…") : t("Simpan transaksi")}</button>
+            <button className="button" type="submit" disabled={checkingDay}>{pending ? t("Menyimpan…") : t("Simpan transaksi")}</button>
           </footer>
         </fieldset>
       </form>}

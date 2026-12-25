@@ -11,19 +11,16 @@ import { Prisma } from "@/generated/prisma/client";
 import { AccessError, requireUser } from "@/lib/auth/session";
 import { todayInMalaysia } from "@/lib/finance/dates";
 import { dateSchema } from "@/lib/finance/validation";
-import { selectedMonth } from "@/lib/finance/page-params";
 import { parseTelegramText } from "@/lib/telegram/parser";
 import { sensitiveInput } from "@/lib/telegram/text";
 import { ledgerHref, readLedgerFilters } from "@/lib/finance/ledger-links";
-import { copyBudgets, createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, listCategories, listEntryCategories, recordBillPayment, undoTransactionDelete, updateBill, updateBudget, updateCategory, updateTransaction } from "@/lib/finance/dal";
+import { copyBudgets, createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, listCategories, recordBillPayment, undoTransactionDelete, updateBill, updateBudget, updateCategory, updateTransaction } from "@/lib/finance/dal";
 
 export type MutationState = { message: string; ok: boolean };
 
-export async function loadQuickEntry(month?: string) {
-  const user = await requireUser();
-  const today = todayInMalaysia();
-  const period = selectedMonth(month);
-  return { categories: await listEntryCategories(user.id), initialDate: period && !today.startsWith(period) ? `${period}-01` : today };
+export async function refreshEntryDay() {
+  await requireUser();
+  return todayInMalaysia();
 }
 
 export async function draftTransaction(text: string, formDate?: string) {

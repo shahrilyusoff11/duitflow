@@ -1,5 +1,72 @@
+import { changeAppearance } from "../helpers/appearance";
 import { test, expect } from "@playwright/test";
 import { fixtureSessionCookie } from "../helpers/session-cookie";
+
+test("quick entry opens repeatedly without a server action on each signed-in page", async ({ page, context }, info) => {
+  const device = info.project.name.startsWith("mobile") ? "mobile" : "desktop";
+  const [name, value] = fixtureSessionCookie(`browser-token-quick-${device}`, "synthetic-browser-test-secret-at-least-32-characters").split("=");
+  await context.addCookies([{ name, value, url: "http://127.0.0.1:3100", httpOnly: true, sameSite: "Lax" }]);
+  const entry = page.getByRole("dialog", { name: "Tambah transaksi" });
+  const amount = entry.getByLabel("Amaun (MYR)");
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(new Date());
+  let posts = 0;
+  await page.route("**/*", route => {
+    if (route.request().method() !== "POST") return route.continue();
+    posts++;
+    return route.abort();
+  });
+  for (const path of ["/dashboard?month=2020-03", "/transactions", "/budgets?month=2020-03", "/bills", "/planning", "/settings"]) {
+    await page.goto(path);
+    const add = page.getByRole("button", { name: device === "mobile" || path.startsWith("/dashboard") ? "Tambah transaksi" : "Catat pantas", exact: true });
+    for (let i = 0; i < 2; i++) {
+      await add.click();
+      await expect(amount).toBeFocused();
+      await expect(amount).toHaveValue("");
+      await expect(entry.getByLabel("Tarikh")).toHaveValue(path.includes("month=") ? "2020-03-01" : today);
+      await expect(entry.getByRole("group", { name: "Kategori pantas" }).getByRole("button")).toHaveCount(3);
+      await amount.fill("7.90");
+      await page.keyboard.press("Escape");
+      await expect(add).toBeFocused();
+    }
+    expect(posts, path).toBe(0);
+  }
+});
+
+test("a Malaysian day check keeps the amount editable and only runs once", async ({ page, context }, info) => {
+  const device = info.project.name.startsWith("mobile") ? "mobile" : "desktop";
+  const [name, value] = fixtureSessionCookie(`browser-token-quick-${device}`, "synthetic-browser-test-secret-at-least-32-characters").split("=");
+  await context.addCookies([{ name, value, url: "http://127.0.0.1:3100", httpOnly: true, sameSite: "Lax" }]);
+  await page.goto("/bills");
+  await page.clock.setFixedTime(new Date("2040-01-01T18:00:00Z"));
+  const release = Promise.withResolvers<void>();
+  let checks = 0;
+  await page.route("**/bills", async route => {
+    if (route.request().method() === "POST") {
+      checks++;
+      await release.promise;
+    }
+    await route.continue();
+  });
+  const add = page.getByRole("button", { name: device === "mobile" ? "Tambah transaksi" : "Catat pantas", exact: true });
+  const entry = page.getByRole("dialog", { name: "Tambah transaksi" });
+  const amount = entry.getByLabel("Amaun (MYR)");
+  const date = entry.getByLabel("Tarikh");
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(new Date());
+  await add.click();
+  try {
+    await expect(amount).toBeFocused();
+    await amount.fill("9.80");
+    await expect(entry.getByRole("button", { name: "Simpan transaksi" })).toBeDisabled();
+  } finally {
+    release.resolve();
+  }
+  await expect(date).toHaveValue(today);
+  await expect(amount).toHaveValue("9.80");
+  await page.keyboard.press("Escape");
+  await add.click();
+  await expect(date).toHaveValue(today);
+  expect(checks).toBe(1);
+});
 
 test("quick entry reviews a sentence, respects the selected month and keeps amounts private across views", async ({ context, page }, testInfo) => {
   const device = testInfo.project.name.startsWith("mobile") ? "mobile" : "desktop";
@@ -45,6 +112,7 @@ test("quick entry reviews a sentence, respects the selected month and keeps amou
   await expect(category).toHaveValue(/:default:food$/);
   await choices.getByRole("button", { name: "Pengangkutan" }).click();
   await expect(category).toHaveValue(/:default:transport$/);
+  await expect(entry.getByLabel("Keterangan")).toHaveValue("Makan nasi ayam");
   await choices.getByRole("button", { name: "Makanan & Minuman" }).click();
   await entry.getByLabel("Amaun (MYR)").fill("12.50");
   await entry.getByText("Projek & tag", { exact: true }).click();
@@ -123,8 +191,8 @@ test("one mobile transaction action and a grouped More menu replace desktop cont
   await page.getByRole("link", { name: "Tambah transaksi" }).click();
   await expect(page.locator("#tambah")).toBeVisible();
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.getByRole("button", { name: "English" }).click();
-  await page.getByRole("button", { name: "Dark mode" }).click();
+  await changeAppearance(page, "English");
+  await changeAppearance(page, "Dark mode");
   await page.getByRole("button", { name: "More", exact: true }).click();
   const english = page.getByRole("dialog", { name: "More" });
   await expect(english.getByRole("link", { name: "Recurring bills" })).toBeVisible();
@@ -132,4 +200,78 @@ test("one mobile transaction action and a grouped More menu replace desktop cont
   await page.screenshot({ path: info.outputPath("more-narrow-dark.png"), scale: "css" });
   await english.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+});
+
+test("compact dashboard saves a quick expense and keeps controls reachable at short heights", async ({ page, context }, info) => {
+  const mobile = info.project.name.startsWith("mobile");
+  const [name, value] = fixtureSessionCookie(`browser-token-entry-${mobile ? "mobile" : "desktop"}`, "synthetic-browser-test-secret-at-least-32-characters").split("=");
+  await context.addCookies([{ name, value, url: "http://127.0.0.1:3100", httpOnly: true, sameSite: "Lax" }]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/dashboard?month=2024-02");
+  const profile = page.locator(".profile-menu summary");
+  await expect(page.getByRole("button", { name: "English" })).toBeHidden();
+  await profile.click();
+  await expect(page.getByRole("button", { name: "English" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("profile-320.png"), scale: "css" });
+  await page.keyboard.press("Escape");
+  await expect(profile).toBeFocused();
+  await page.locator(".month-picker summary").click();
+  await expect(page.locator(".month-options")).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+
+  const add = page.getByRole("button", { name: "Tambah transaksi" });
+  await add.click();
+  const entry = page.getByRole("dialog", { name: "Tambah transaksi" });
+  const amount = entry.getByLabel("Amaun (MYR)");
+  const save = entry.getByRole("button", { name: "Simpan transaksi" });
+  const description = entry.getByLabel("Keterangan");
+  await expect(entry.getByLabel("Tarikh")).toHaveValue("2024-02-01");
+  await expect(amount).toBeFocused();
+  await expect(amount).toHaveAttribute("inputmode", "decimal");
+  await amount.fill("8.90");
+  await entry.getByRole("button", { name: "Makanan & Minuman" }).click();
+  await expect(description).toHaveValue("Makanan & Minuman");
+  await expect(save).toBeInViewport({ ratio: 1 });
+  expect(await entry.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("entry-320.png"), scale: "css" });
+  await save.click();
+  await expect(entry).toBeHidden();
+  await expect(page.locator(".flow-expense .metric-amount")).toHaveText("RM 8.90");
+  await expect(page.locator(".ledger-name")).toHaveText("Makanan & Minuman");
+  await expect(page.locator(".ledger-category")).toBeHidden();
+  await page.getByRole("button", { name: "Tutup pemberitahuan" }).click();
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: info.outputPath("dashboard-320.png"), scale: "css" });
+  const label = (await page.locator(".net-panel h2").boundingBox())!;
+  const line = (await page.locator(".net-panel .mini-trend").boundingBox())!;
+  expect(line.y).toBeGreaterThanOrEqual(label.y + label.height);
+  const first = (await page.locator(".ledger-row").boundingBox())!;
+  expect(first.y + first.height).toBeLessThanOrEqual((await page.locator(".workspace-nav").boundingBox())!.y);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await add.click();
+  await expect(description).toHaveValue("");
+  await amount.fill("12");
+  await entry.getByRole("combobox", { name: "Kategori" }).selectOption({ label: "Kesihatan" });
+  await expect(description).toHaveValue("Kesihatan");
+  await expect(entry.locator(".category-picker-label")).toHaveText("Kesihatan");
+  await page.setViewportSize({ width: 390, height: 410 });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("entry-short.png"), scale: "css" });
+  await amount.fill("0");
+  await save.click();
+  const alert = entry.getByRole("alert");
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  const errorBox = (await alert.boundingBox())!;
+  expect(errorBox.y + errorBox.height).toBeLessThanOrEqual((await save.boundingBox())!.y);
+  await expect(description).toHaveValue("Kesihatan");
+  await description.fill("Farmasi");
+  await entry.getByText("Projek & tag", { exact: true }).click();
+  await entry.getByLabel("Projek & tag").fill("Rumah");
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".flow-expense .metric-amount")).toHaveText("RM 8.90");
+  await page.locator(".dashboard-shortcuts").getByRole("link", { name: "Bil berulang" }).click();
+  await expect(page).toHaveURL(/\/bills$/);
 });

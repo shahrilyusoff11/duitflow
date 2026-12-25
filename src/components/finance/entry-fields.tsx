@@ -18,6 +18,8 @@ export function EntryFields({ categories, initialDate, quick = false }: {
   const hidden = useAmountsHidden();
   const [composing, setComposing] = useState(false);
   const [text, setText] = useState("");
+  const [suggestion, setSuggestion] = useState("");
+  const [description, setDescription] = useState<string>();
   const date = useRef<HTMLInputElement>(null);
   const [parsed, setParsed] = useState<{ revision: number; draft: Draft }>();
   const [pending, start] = useTransition();
@@ -32,6 +34,8 @@ export function EntryFields({ categories, initialDate, quick = false }: {
         const result = await draftTransaction(text, date.current?.value || initialDate);
         if (!result.draft) return setError(result.error);
         const draft = result.draft;
+        setDescription(draft.description);
+        setSuggestion("");
         setParsed(current => ({ revision: (current?.revision ?? 0) + 1, draft }));
         setComposing(false);
       } catch {
@@ -40,7 +44,10 @@ export function EntryFields({ categories, initialDate, quick = false }: {
     });
   }
   const direction = <TypeCategoryFields categories={categories} initialType={type}
-    initialCategory={draft?.categoryId} segmented={quick} shortcuts />;
+    initialCategory={draft?.categoryId} segmented={quick} shortcuts onCategoryChange={quick ? setSuggestion : undefined} />;
+  const dateField = <label>{t("Tarikh")}<input ref={date} name="occurredOn" type="date"
+    defaultValue={draft?.occurredOn ?? initialDate} min="2000-01-01" max="2100-12-31" required /></label>;
+  const wallet = <WalletSelect initial={draft?.walletId} />;
   return <>
     <div className="phrase-entry" data-open={composing}>
       <button type="button" className="phrase-toggle" disabled={pending} aria-expanded={composing}
@@ -67,17 +74,22 @@ export function EntryFields({ categories, initialDate, quick = false }: {
       {draft && <p className="draft-note" role="status">{!draft.amount ? t("Masukkan amaun dan semak butiran.") :
         !draft.categoryId ? t("Pilih kategori dan semak butiran.") : t("Draf tersedia. Semak sebelum simpan.")}</p>}
       {!quick && direction}
-      <label>{t("Amaun (MYR)")}<AmountInput name="amount" inputMode="decimal" defaultValue={draft?.amount}
-        placeholder="RM12.50" maxLength={80} required title={t("Amaun positif, maksimum dua tempat perpuluhan. Contoh: RM12.50 atau 12 ringgit 50 sen.")} /></label>
+      <label className="entry-amount">{t("Amaun (MYR)")}<AmountInput name="amount" inputMode="decimal" defaultValue={draft?.amount}
+        placeholder={quick ? "0.00" : "RM12.50"} maxLength={80} required title={t("Amaun positif, maksimum dua tempat perpuluhan. Contoh: RM12.50 atau 12 ringgit 50 sen.")} /></label>
       {quick && direction}
-      <label>{t("Keterangan")}<input name="description" defaultValue={draft?.description} placeholder={t("Contoh: Makan tengah hari")} maxLength={500} required /></label>
-      <label>{t("Tarikh")}<input ref={date} name="occurredOn" type="date" defaultValue={draft?.occurredOn ?? initialDate} min="2000-01-01" max="2100-12-31" required /></label>
-      <WalletSelect initial={draft?.walletId} />
+      <label>{t("Keterangan")}<input name="description" value={description ?? suggestion}
+        onChange={event => setDescription(event.target.value)}
+        onFocus={event => { if (description === undefined && suggestion) event.target.select(); }}
+        placeholder={t("Contoh: Makan tengah hari")} maxLength={500} required /></label>
+      {!quick && <>{dateField}{wallet}</>}
     </Fragment>
-    {quick ? <details className="entry-tags">
-      <summary><Icon name="tag" />{t("Projek & tag")}<Icon name="chevron" size={16} /></summary>
-      <input aria-label={t("Projek & tag")} name="tags" maxLength={350} placeholder={t("Percutian, Keluarga")} />
-      <p>{t("Pisahkan tag dengan koma.")}</p>
-    </details> : <label>{t("Projek & tag")}<input name="tags" maxLength={350} placeholder={t("Percutian, Keluarga")} /></label>}
+    {quick ? <div className="entry-extras">
+      <Fragment key={parsed?.revision}>{dateField}{wallet}</Fragment>
+      <details className="entry-tags">
+        <summary><Icon name="tag" />{t("Projek & tag")}<Icon name="chevron" size={16} /></summary>
+        <input aria-label={t("Projek & tag")} name="tags" maxLength={350} placeholder={t("Percutian, Keluarga")} />
+        <p>{t("Pisahkan tag dengan koma.")}</p>
+      </details>
+    </div> : <label>{t("Projek & tag")}<input name="tags" maxLength={350} placeholder={t("Percutian, Keluarga")} /></label>}
   </>;
 }

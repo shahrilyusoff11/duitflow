@@ -1,3 +1,4 @@
+import { changeAppearance } from "../helpers/appearance";
 import { expect, test, type Page } from "@playwright/test";
 import { fixtureSessionCookie } from "../helpers/session-cookie";
 
@@ -49,6 +50,11 @@ test("workspace loading respects motion preferences and disappears when records 
     await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
     await expect(loading.locator(".wallet-coin")).toHaveCSS("animation-name", "none");
     expect(await loading.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+    if (mobile) {
+      await page.getByRole("button", { name: "Add transaction" }).click();
+      await expect(page.getByRole("dialog").getByLabel("Amount (MYR)")).toBeFocused();
+      await page.keyboard.press("Escape");
+    }
   } finally {
     records.resolve();
   }
@@ -67,8 +73,13 @@ test("dashboard quick entry keeps errors editable and refreshes totals, alerts a
   const save = entry.getByRole("button", { name: "Simpan transaksi" });
   const category = entry.getByRole("combobox", { name: "Kategori" });
   const amount = entry.getByLabel("Amaun (MYR)");
+  const description = entry.getByLabel("Keterangan");
+  let posts = 0;
+  page.on("request", request => { if (request.method() === "POST") posts++; });
   await start.click();
   await expect(amount).toBeFocused();
+  expect(posts).toBe(0);
+  await page.screenshot({ path: testInfo.outputPath("entry-start.png"), scale: "css", animations: "disabled" });
   await page.keyboard.press("Tab");
   await expect(entry.getByRole("radio", { name: "Perbelanjaan" })).toBeFocused();
   const shortcuts = entry.getByRole("group", { name: "Kategori pantas" }).getByRole("button");
@@ -83,12 +94,19 @@ test("dashboard quick entry keeps errors editable and refreshes totals, alerts a
   await expect(entry).toBeHidden();
   await expect(start).toBeFocused();
   await start.click();
-  await category.selectOption({ label: "Makanan & Minuman" });
+  await shortcuts.first().click();
+  await expect(description).toHaveValue((await shortcuts.first().textContent())!);
+  await amount.fill("12.50");
+  await shortcuts.filter({ hasText: "Makanan & Minuman" }).click();
+  await expect(description).toHaveValue("Makanan & Minuman");
+  await page.screenshot({ path: testInfo.outputPath("entry-expense.png"), scale: "css", animations: "disabled" });
   await entry.getByText("Pendapatan", { exact: true }).click();
   await expect(category).toHaveValue("");
+  await expect(description).toHaveValue("");
   await entry.getByText("Perbelanjaan", { exact: true }).click();
-  await category.selectOption({ label: "Makanan & Minuman" });
   await entry.getByLabel("Keterangan").fill("Makan tengah hari");
+  await category.selectOption({ label: "Makanan & Minuman" });
+  await expect(description).toHaveValue("Makan tengah hari");
   await entry.getByLabel("Tarikh").fill("2026-11-12");
   await amount.fill("12.345");
   await save.click();
@@ -113,10 +131,20 @@ test("dashboard quick entry keeps errors editable and refreshes totals, alerts a
   await page.mouse.move(0, 0);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.screenshot({ path: testInfo.outputPath("overview.png"), fullPage: device === "desktop", scale: "css", animations: "disabled" });
-  await page.getByRole("button", { name: "Mod gelap" }).click();
+  if (device === "mobile") {
+    const original = page.viewportSize()!;
+    for (const [width, height, count] of [[original.width, original.height, 3], [390, 844, 3], [375, 740, 2]]) {
+      await page.setViewportSize({ width, height });
+      const row = (await page.locator(".activity-ledger .ledger-row").nth(count - 1).boundingBox())!;
+      const bar = (await page.locator(".workspace-nav").boundingBox())!;
+      expect(row.y + row.height).toBeLessThanOrEqual(bar.y);
+    }
+    await page.setViewportSize(original);
+  }
+  await changeAppearance(page, "Mod gelap");
   await page.mouse.move(0, 0);
   await page.screenshot({ path: testInfo.outputPath("overview-dark.png"), fullPage: device === "desktop", scale: "css", animations: "disabled" });
-  await page.getByRole("button", { name: "Mod terang" }).click();
+  await changeAppearance(page, "Mod terang");
   const chart = page.getByRole("region", { name: "Trend enam bulan" });
   const spendingOnly = chart.getByRole("checkbox", { name: "Belanja sahaja" });
   await spendingOnly.check();
@@ -141,6 +169,7 @@ test("dashboard quick entry keeps errors editable and refreshes totals, alerts a
   await expect(amount).toHaveValue("");
   await entry.getByText("Pendapatan", { exact: true }).click();
   await category.selectOption({ label: "Gaji" });
+  await expect(description).toHaveValue("Gaji");
   await amount.fill("3750");
   await entry.getByLabel("Keterangan").fill("Gaji Disember");
   await entry.getByLabel("Tarikh").fill("2026-12-01");
@@ -207,6 +236,11 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await category.getByLabel("Nama kategori").fill("Synthetic meals");
   await category.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(page.getByRole("region", { name: "Kategori Synthetic meals", exact: true }).locator("summary")).toHaveText("Synthetic meals");
+  const quick = page.getByRole("dialog", { name: "Tambah transaksi" });
+  await page.getByRole("button", { name: device === "mobile" ? "Tambah transaksi" : "Catat pantas", exact: true }).click();
+  await expect(quick.locator("select[name=categoryId] option")).toContainText(["Synthetic meals"]);
+  await expect(quick.getByRole("option", { name: "Synthetic food" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   await page.goto("/transactions");
   if (device === "mobile") {
@@ -393,7 +427,7 @@ test("populated dashboard keeps activity, trend, bills and budgets usable", asyn
   const shortcuts = page.getByRole("navigation", { name: "Bahagian dashboard" });
   if (device === "mobile") await expect(shortcuts.getByRole("link")).toHaveCount(2);
   else await expect(shortcuts.getByRole("link", { name: "5 transaksi" })).toHaveAttribute("href", "#terkini");
-  await expect(shortcuts.getByRole("link", { name: "4 bil akan datang" })).toHaveAttribute("href", "#bil");
+  await expect(shortcuts.getByRole("link", { name: "4 bil akan datang" })).toHaveAttribute("href", device === "mobile" ? "/bills" : "#bil");
   await expect(bills.getByText("2 hari lagi")).toBeVisible();
   await expect(bills.getByText("RM 2,034.50", { exact: true })).toBeVisible();
   await expect(bills.getByRole("link", { name: "Rekod bayaran Ansuran kereta" })).toBeVisible();

@@ -19,6 +19,8 @@ export async function TransactionLedger({ rows, query, grouped = false }: {
   return <div className="transaction-ledger" data-grouped={grouped}>
     <ul className="ledger-list">{rows.map((row, index) => {
       const income = row.type === "INCOME";
+      const category = t.category(row.categoryName, row.categoryId);
+      const repeated = row.description === category && !row.financialAccountId && !row.tags?.length;
       const date = displayDate(row.occurredOn, t.locale);
       const money = (income ? "+" : "−") + formatMyr(row.amount);
       const heading = row.occurredOn === today ? t("Hari ini") : row.occurredOn === yesterday ? t("Semalam") : date;
@@ -33,7 +35,9 @@ export async function TransactionLedger({ rows, query, grouped = false }: {
         }}>
           <CategoryMark name={row.categoryName} income={income} />
           <strong id={`record-name-${row.id}`} className="ledger-name">{row.description}</strong>
-          <span id={`record-category-${row.id}`} className="ledger-category">{t.category(row.categoryName, row.categoryId)}<WalletName id={row.financialAccountId} />{row.tags?.map(tag => " #" + tag)}</span>
+          <span id={`record-category-${row.id}`} className="ledger-category" data-repeated={repeated}>
+            {category}<WalletName id={row.financialAccountId} />{row.tags?.map(tag => " #" + tag)}
+          </span>
           <time id={`record-date-${row.id}`} className={grouped ? "sr-only" : "ledger-date"} dateTime={row.occurredOn}>{date}</time>
           <strong id={`record-amount-${row.id}`} className="ledger-money"><span className="sr-only">{income ? t("Pendapatan") : t("Perbelanjaan")} </span><PrivateAmount>{money}</PrivateAmount></strong>
         </RecordLink>

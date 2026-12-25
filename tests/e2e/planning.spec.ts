@@ -1,3 +1,4 @@
+import { changeAppearance } from "../helpers/appearance";
 import { expect, test } from "@playwright/test";
 import { fixtureSessionCookie } from "../helpers/session-cookie";
 
@@ -126,11 +127,11 @@ test("loans, goals, salary, annual review and CSV use the private ledger", async
   await expect(main.getByRole("alert")).toBeVisible();
   expect((await page.request.get("/planning/export?year=2024&year=2025")).status()).toBe(400);
   await page.goto("/planning?tab=goals");
-  await page.getByRole("button", { name: "English" }).click();
+  await changeAppearance(page, "English");
   await expect(main.getByRole("heading", { name: "Planning" })).toBeVisible();
   await page.getByRole("button", { name: "Hide amounts" }).click();
   await expect(main).not.toContainText("RM 100.00");
-  await page.getByRole("button", { name: "Dark mode" }).click();
+  await changeAppearance(page, "Dark mode");
   await page.setViewportSize({ width: device === "mobile" ? 320 : 1080, height: 780 });
   await tab("Debts & receivables");
   await expect(main).not.toContainText("RM 23.03");

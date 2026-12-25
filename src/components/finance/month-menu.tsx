@@ -12,7 +12,8 @@ export function MonthMenu({ period, current }: { period: string; current: string
   const [year, setYear] = useState(period.slice(0, 4));
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDetailsElement>(null);
-  const label = t.month.format(new Date(`${period}-01T00:00:00Z`));
+  const selected = new Date(`${period}-01T00:00:00Z`);
+  const label = t.month.format(selected);
 
   useEffect(() => {
     if (!open) return;
@@ -39,7 +40,12 @@ export function MonthMenu({ period, current }: { period: string; current: string
   }} onKeyDown={(event) => {
     if (event.key === "Escape" && open) dismiss();
   }}>
-    <summary aria-label={t("Pilih bulan, {0}", label)}><Icon name="calendar" /><span className="month-change">{label}</span><Icon name="chevron" size={15} /></summary>
+    <summary aria-label={t("Pilih bulan, {0}", label)}>
+      <Icon name="calendar" />
+      <span className="month-change month-full">{label}</span>
+      <span className="month-change month-short">{t.shortMonth.format(selected)} {period.slice(0, 4)}</span>
+      <Icon name="chevron" size={15} />
+    </summary>
     <div className="month-options">
       <label>{t("Tahun")}
         <select value={year} onChange={(event) => setYear(event.target.value)}>

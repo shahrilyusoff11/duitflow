@@ -1,4 +1,4 @@
-# Implementation status — 25 December 2026
+# Implementation status — 26 December 2026
 
 **Phases 1–5 are complete.** The approved Vercel Hobby release and public demo
 are live. Local/CI tests, automated hosted readiness and official Telegram
@@ -8,10 +8,71 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Production release — 26 December 2026
+
+- [x] Promoted [the mobile release](https://vercel.com/sy-74fc/duitflow/DH2QUpZfF5UrwsBNVRznE2N4jPi2)
+  to [DuitFlow](https://duitflow-lyart.vercel.app). Vercel MCP and CLI
+  both resolved the canonical domain at promotion to READY deployment
+  `dpl_DH2QUpZfF5UrwsBNVRznE2N4jPi2`. The prior live target was
+  `dpl_HK1k4fM8rAhm9Md5CM2go8g9e29h`.
+- [x] Source was the tested local working tree based on
+  `0226bd0948e34cd3aca75cfaf72c35f4b82a5f8b`, including uncommitted
+  mobile changes. CLI staging kept the public domain on the prior
+  version during checks. All 292 uploaded files matched the reviewed
+  manifest. This CLI release preceded the GitHub push. No migration
+  or environment change was needed.
+- [x] All 11 staged HTTP checks and 15 public checks passed. Public
+  landing, demo, sign-in and health returned 200. Anonymous private
+  pages redirected to sign-in. Profile and CSV export returned 401.
+  Hosted `npm run verify:app` confirmed database connectivity through
+  the health endpoint and zero browser runtime errors.
+- [ ] Signed-in phone testing remains with the owner. Production checks
+  did not sign in or create, edit or delete any financial records.
+
+## Mobile dashboard and quick entry — 26 December 2026
+
+Shipped in the 26 December release. Functional tests used synthetic data.
+
+- On phones the month picker shares the title row and the monthly
+  figures share one card. The header keeps amount visibility and the
+  profile menu contains language, theme and sign-out. The bill shortcut
+  opens the list directly.
+- The central **+** uses categories loaded by the signed-in layout. On
+  the same Malaysian day, opening and reopening the dialog needs no
+  extra server action. If the device and server dates disagree, the
+  server checks the date while the amount field stays editable.
+  Quick entry suggests the selected category's stored
+  name until the description is edited. Changing category preserves
+  manual text and sentence drafts. Saving remains explicit. In narrow
+  ledger rows, identical descriptions and category names appear once
+  when there is no associated wallet or tag.
+- The mobile dialog keeps Save reachable while scrolling. Short-height
+  Chromium checks simulate the space taken by an on-screen keyboard.
+  Physical device keyboards and Safari were not tested.
+
+Local checks passed with `npm run lint`, `npm run typecheck`, `npm test`
+(657 tests across 23 files), `npm run build` and
+`npm run test:e2e -- --workers=4` (68 desktop and mobile Chromium tests).
+Using synthetic records, the dashboard showed at least three complete
+rows above the bar at 412 × 839 and 390 × 844, two at 375 × 740 and
+one at 320 × 568. The smallest test used a single expense. Other
+checks covered the amount error above Save at 390 × 410, keyboard
+navigation, a category outside the three shortcuts, wallets and tags.
+
+Follow-up checks blocked POST requests while opening the form twice on
+each of Dashboard, Transactions, Budgets, Bills, Planning and Settings.
+All 24 opens across both Chromium profiles focused the amount with zero
+POST attempts. On mobile, the amount also received focus while the
+dashboard page response was held back. A separate test held the date check open and verified
+that the amount survived the response. Another checked that renaming
+a category updated the choices without reloading the page.
+
+[Dashboard](screenshots/dashboard-mobile.png) ·
+[Quick expense](screenshots/quick-entry-mobile.png)
+
 ## Mobile navigation and transaction entry — 25 December 2026
 
-These changes are local to the checkout. No deployment, database migration,
-provider change or live financial activity was part of this update.
+This navigation is included in the 26 December production release.
 
 - **Bottom bar.** At widths up to 1024px, the signed-in workspace shows
   **Utama**, **Transaksi**, **+**, **Bajet** and **Lagi**. The orange plus

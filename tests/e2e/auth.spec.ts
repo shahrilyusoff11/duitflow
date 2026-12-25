@@ -1,3 +1,4 @@
+import { changeAppearance } from "../helpers/appearance";
 import { expect, test } from "@playwright/test";
 import { fixtureSessionCookie } from "../helpers/session-cookie";
 
@@ -16,7 +17,7 @@ test("a real database session opens only its owner's space and sign-out revokes 
   await expect(page.getByText(`${project}@example.test`, { exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("dashboard.png"), fullPage: true, scale: "css", animations: "disabled" });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.getByRole("button", { name: "Mod gelap" }).click();
+  await changeAppearance(page, "Mod gelap");
   await expect(page.locator(".empty-ledger .wallet-body")).toHaveCSS("animation-name", "none");
   await page.mouse.move(0, 0);
   await page.screenshot({ path: testInfo.outputPath("empty-dark.png"), fullPage: true, scale: "css" });
@@ -27,7 +28,9 @@ test("a real database session opens only its owner's space and sign-out revokes 
   const more = nav.getByRole("button", { name: "Lagi", exact: true });
   if (project === "mobile") await more.press("Enter");
   await destinations.getByRole("link", { name: "Tetapan" }).press("Enter");
+  if (project === "mobile") await profileButton.click();
   await expect(page.getByRole("button", { name: "Mod terang" })).toBeVisible();
+  if (project === "mobile") await page.keyboard.press("Escape");
   await expect(page.getByRole("region", { name: "Maklumat akaun" })).toContainText(`${project}@example.test`);
   await expect(page.getByRole("region", { name: "Privasi dan penghuraian AI" })).toContainText("Dimatikan");
   if (project === "mobile") await more.click();

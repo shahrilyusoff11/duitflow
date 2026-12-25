@@ -33,9 +33,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const warnings = budgets.filter(({ status }) => status !== "OK").length;
   const hasTrend = dashboard.trend.some((row) => !new Decimal(row.income).isZero() || !new Decimal(row.expense).isZero());
   const hasSpending = dashboard.breakdown.length > 0;
+  const hasOverview = hasTrend || budgets.length > 0 || bills.overdue > 0 || bills.occurrences.length > 0;
+  const billLabel = bills.overdue ? t("{0} bil tertunggak", bills.overdue) :
+    bills.occurrences.length ? t("{0} bil akan datang", bills.occurrences.length) : t("Bil berulang");
   const shortcuts = [
     { id: "terkini", icon: "net", label: t("{0} transaksi", recordCount) },
-    { id: "bil", icon: "receipt", label: bills.overdue ? t("{0} bil tertunggak", bills.overdue) : t("{0} bil akan datang", bills.occurrences.length), alert: bills.overdue > 0 },
+    { id: "bil", icon: "receipt", label: billLabel, alert: bills.overdue > 0 },
     { id: "bajet", icon: warnings ? "alert" : "wallet", label: warnings ? t("{0} amaran bajet", warnings) : budgets.length ? t("{0} bajet", budgets.length) : t("Belum ada bajet"), alert: warnings > 0 },
     { id: hasSpending ? "kategori" : "trend", icon: hasSpending ? "pie" : "chart", label: hasSpending ? t("Pecahan belanja") : t("Trend enam bulan") },
   ] as const;
@@ -47,8 +50,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       </div>
       <div className="workspace-tools">
         <MonthPicker key={period} period={period} />
-        {categories.length ? <QuickTransaction key={`add-${period}`} period={period} categories={categories}
-          initialDate={today.startsWith(period) ? today : `${period}-01`} /> : <Link className="button" href="/categories">{t("Tambah kategori")}</Link>}
+        {categories.length ? <QuickTransaction key={`add-${period}`} period={period} categories={categories} today={today} />
+          : <Link className="button" href="/categories">{t("Tambah kategori")}</Link>}
       </div>
     </header>
     <div className="month-overview month-change" key={period}>
@@ -73,12 +76,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         <WalletMascot mood="celebrating" />
         <div><strong>{t("Sasaran simpanan tercapai!")}</strong><p><Link href="/planning?tab=goals">{t("Perancangan")} →</Link></p></div>
       </div>}
-      {(hasTrend || budgets.length > 0 || bills.overdue > 0 || bills.occurrences.length > 0) &&
-        <nav className="dashboard-shortcuts" aria-label={t("Bahagian dashboard")}>
-          {shortcuts.map((item) => <a key={item.id} href={`#${item.id}`} data-alert={"alert" in item && item.alert}>
-            <Icon name={item.icon} />{item.label}<Icon name="chevron" size={15} />
-          </a>)}
-        </nav>}
+      <nav className={hasOverview ? "dashboard-shortcuts" : "dashboard-shortcuts mobile-only"} aria-label={t("Bahagian dashboard")}>
+        <Link className="mobile-only" href={bills.overdue ? "/bills#tertunggak" : "/bills"} data-alert={bills.overdue > 0}>
+          <Icon name="receipt" />{billLabel}<Icon name="arrow" size={15} />
+        </Link>
+        {shortcuts.map((item) => <a key={item.id} href={`#${item.id}`} className={item.id === "bajet" ? undefined : "desktop-only"}
+          data-alert={"alert" in item && item.alert}>
+          <Icon name={item.icon} />{item.label}<Icon name="chevron" size={15} />
+        </a>)}
+      </nav>
     </div>
     <div className="dashboard-activity">
       <div className="dashboard-column">

@@ -1,3 +1,4 @@
+import { changeAppearance } from "../helpers/appearance";
 import { expect, test } from "@playwright/test";
 import { fixtureSessionCookie } from "../helpers/session-cookie";
 
@@ -32,7 +33,7 @@ test("switching languages keeps the month, amounts and user text across the work
   const separator = cookie.indexOf("=");
   await context.addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: "http://127.0.0.1:3100", httpOnly: true, sameSite: "Lax" }]);
   await page.goto("/dashboard?month=2026-08");
-  await page.getByRole("button", { name: "English" }).click();
+  await changeAppearance(page, "English");
   await expect(page).toHaveURL(/dashboard\?month=2026-08$/);
   await expect(page.getByText("August 2026", { exact: true }).last()).toBeVisible();
   await page.getByRole("button", { name: "Add transaction" }).click();
@@ -48,11 +49,11 @@ test("switching languages keeps the month, amounts and user text across the work
   await expect(page.locator(".flow-expense .metric-amount")).toHaveText("RM 12.50");
   await expect(page.locator(".ledger-category").first()).toHaveText("Food & Drinks");
   await page.screenshot({ path: testInfo.outputPath("dashboard-en.png"), scale: "css" });
-  await page.getByRole("button", { name: "Bahasa Melayu" }).click();
+  await changeAppearance(page, "Bahasa Melayu");
   await expect(page.locator(".ledger-category").first()).toHaveText("Makanan & Minuman");
   await expect(page.locator(".flow-expense .metric-amount")).toHaveText("RM 12.50");
   await expect(page.getByText("Kopi contoh {0}")).toBeVisible();
-  await page.getByRole("button", { name: "English" }).click();
+  await changeAppearance(page, "English");
   for (const [path, heading] of [
     ["transactions", "Transactions"], ["categories", "Categories"], ["bills", "Bills and instalments"],
     ["budgets", "Monthly budgets"], ["settings", "Settings"],

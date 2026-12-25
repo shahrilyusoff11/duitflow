@@ -5,6 +5,10 @@ and following [Vercel's getting-started guide](https://vercel.com/get-started.md
 Deployment uses the owner's personal Hobby workspace; Gemini and paid services
 remain excluded. Existing Neon and other agent configuration were preserved.
 
+The [26 December mobile release](STATUS.md#production-release--26-december-2026)
+used the existing Production project, CLI staging and Vercel MCP promotion.
+The public origin remains [DuitFlow](https://duitflow-lyart.vercel.app).
+
 ## Verified machine and agent setup
 
 | Item | Actual result |

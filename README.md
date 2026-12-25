@@ -23,8 +23,9 @@ web transaction deletion.
 [Multi-Wallet](#multi-wallet) are available after sign-in. Wallets are
 optional and default to OFF. Turn them on under **Tetapan → Multi-Wallet**.
 
-The mobile navigation and entry changes described below are local to this
-checkout. The hosted release still uses the earlier navigation.
+**Live since 26 December 2026.** The [mobile dashboard](https://duitflow-lyart.vercel.app/dashboard)
+has one central **+** for transactions. The form opens with the amount
+field focused and categories ready to use.
 
 - [Implementation evidence and acceptance status](docs/STATUS.md)
 - [Actual Vercel setup and release record](docs/VERCEL_SETUP.md)
@@ -34,8 +35,9 @@ checkout. The hosted release still uses the earlier navigation.
 ## Language options
 
 The web app starts in Bahasa Melayu. Choose **EN** for English or **BM** for
-Bahasa Melayu in the header, or above the theme control in the desktop
-sidebar. The choice stays in this browser for up to one year and applies to
+Bahasa Melayu. After signing in, tap your profile on mobile or use the
+desktop sidebar. Public pages keep the switch in the header.
+The choice stays in this browser for up to one year and applies to
 the landing page, sign-in, demo and signed-in pages. The month, filters and
 currency stay the same. The category editor shows the original saved name.
 
@@ -59,8 +61,8 @@ See the [design notes and artwork](docs/DESIGN.md)
 and the [mobile landing page](docs/screenshots/landing-mobile.png).
 
 The web app follows the device theme until you choose **Mod gelap** or
-**Mod terang**. The button is in the top bar or, on a signed-in desktop,
-above the account name. The browser remembers your choice. Preview the
+**Mod terang**. The theme button sits beside the language controls.
+The browser remembers your choice. Preview the
 [dark dashboard](docs/screenshots/dashboard-dark-desktop.png) and
 [wallet illustrations](docs/screenshots/dashboard-empty-dark.png).
 While a signed-in page loads, the wallet tosses a coin between two
@@ -127,12 +129,21 @@ a category to check its records or choose **Tetapkan had** to add a budget
 there. Saving a limit opens its month and highlights the category.
 
 Use **+** on mobile or **Tambah transaksi** on the desktop dashboard.
-The date starts at today in Malaysia for the current month, or the first day
-of the selected month. You can change it. If you save to another month,
+The signed-in workspace loads categories ahead of time so you can type
+the amount as soon as you open the form. Saving requires a connection.
+The date starts at today in Malaysia. On Dashboard and Budgets, selecting
+another month sets the date to its first day. You can change it.
+If you save to another month,
 **Lihat bulan tersebut** opens that month's dashboard.
 
-Choose a frequent category or use **Isi dengan ayat** for one transaction,
-for example `Makan nasi ayam RM12 tadi`. DuitFlow prepares an editable draft
+In the quick dialog, enter the amount and choose a frequent category.
+On mobile, **Semua kategori** opens the full list. The saved category
+name fills the description until you edit it. Check the date and tap
+**Simpan transaksi**. A description you type stays in place when you
+change the category.
+
+You can also use **Isi dengan ayat** for one transaction such as
+`Makan nasi ayam RM12 tadi`. DuitFlow prepares an editable draft
 using its local parser. The draft keeps the date in the form unless the
 sentence supplies a date. Expand **Projek & tag** to include optional
 comma-separated tags. Review the amount, category and date, then save.
@@ -300,8 +311,9 @@ budgets, opening balances, transfers, corrections or settings.
 | Public demo | Immutable synthetic snapshot isolated from real accounts and provider calls |
 
 Recorded net means income minus recorded expenses for the selected period.
-Open **Bil** on desktop or **Lagi → Bil berulang** on mobile to see
-overdue, scheduled, paused and completed bills.
+On mobile, tap the bill shortcut under the dashboard summary or choose
+**Lagi → Bil berulang**. On desktop, open **Bil**. The list shows overdue,
+scheduled, paused and completed bills.
 Use a distinct name for each active bill, ignoring letter case. If older bills
 share a name, use the web list to rename one or select a specific bill.
 The dashboard shows a 30-day forecast with a link to the bill list.

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { requireUser, AccessError } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import type { Prisma, Transaction } from "@/generated/prisma/client";
@@ -43,10 +44,12 @@ export async function listCategories(userId: string) {
   return getDatabase().category.findMany({ where: { userId }, select: { id: true, name: true, transactionType: true }, orderBy: [{ transactionType: "asc" }, { name: "asc" }] });
 }
 
-export async function listEntryCategories(userId: string) {
+// The workspace and the ledger can request the same choices in one render.
+// React only shares this read within that server request.
+export const listEntryCategories = cache(async (userId: string) => {
   await authorize(userId);
   return entryCategories(getDatabase(), userId);
-}
+});
 
 async function entryCategories(tx: Prisma.TransactionClient, userId: string) {
   const rows = await tx.category.findMany({

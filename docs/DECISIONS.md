@@ -1,5 +1,26 @@
 # Decisions
 
+## 2026-12-26 — Mobile dashboard and faster entry
+
+Keep amount visibility in the header and move language and theme to the
+mobile profile menu. Group phone totals and keep the month picker beside
+the title so more recent records fit above the bottom bar. Open recurring
+bills directly from the mobile dashboard.
+
+The signed-in layout loads the user's ranked categories alongside the
+wallet options and passes the Malaysian server date to the navigation.
+The ledger and layout share one category read within a server render
+using React's request-scoped memoization, keyed by user ID. The desktop
+dashboard retains its own consistent snapshot. No entry choices are
+persisted in browser storage or shared across requests.
+
+Open the form and focus the amount immediately. Dashboard and Budgets
+respect the selected month. If the Malaysian date on the device differs
+from the supplied day, recheck the server date while the user can type.
+The selected category suggests its stored name until the user edits the
+description. Parsed descriptions take precedence. Saving still requires
+explicit submission and the existing authenticated server checks.
+
 ## 2026-12-25 — Mobile navigation and transaction entry
 
 Keep one transaction entry point in the signed-in bottom bar through

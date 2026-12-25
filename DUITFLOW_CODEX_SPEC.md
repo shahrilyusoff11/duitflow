@@ -397,6 +397,9 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] The 26 December 2026 mobile release is live on Vercel. All 11 staged and 15 public HTTP checks passed. [Release evidence](docs/STATUS.md#production-release--26-december-2026) distinguishes hosted checks from local signed-in tests.
+- [x] Opening quick entry twice on each of Dashboard, Transactions, Budgets, Bills, Planning and Settings requires no extra server action on the same Malaysian day in local desktop and mobile Chromium checks. The form accepts an amount even while a date change is being checked.
+- [x] Local Chromium checks cover compact mobile totals, recent rows above the navigation bar, direct bill access and quick entry without another request on the loaded dashboard. Category suggestions preserve edited and parsed descriptions. Short-screen checks cover saving a new expense at 320 × 568 and correcting invalid input at 390 × 410. See [local verification](docs/STATUS.md).
 - [x] Local Chromium checks cover one mobile transaction action on the dashboard, ledger and projects page, grouped **Lagi** navigation, keyboard dismissal and the desktop layout at 1025px. Quick entry saves optional project tags. See [local verification](docs/STATUS.md).
 - [x] Locally verified that protected planning forms wait for their handlers and use POST. Undated drafts, hidden salary wallet links, goal identity and selected report years survive the corresponding edits and navigation.
 - [x] Local web and Telegram checks agree on active bill names, the 30-day window, remaining budget at the warning boundary and duplicate matching with wallets on or off.

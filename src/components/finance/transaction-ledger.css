@@ -49,6 +49,8 @@
   .ledger-row .category-mark { width: 30px; height: 30px; grid-row: span 2; }
   .ledger-name { grid-column: 2; grid-row: 1; }
   .ledger-category { grid-column: 2; grid-row: 2; background: transparent; padding: 0; }
+  .ledger-category[data-repeated="true"] { display: none; }
+  .ledger-name:has(+ .ledger-category[data-repeated="true"]) { grid-row: 1 / 3; }
   .ledger-money { grid-column: 3; grid-row: 1; }
   .ledger-date { grid-column: 3; grid-row: 2; text-align: right; font-size: 12px; }
 }
