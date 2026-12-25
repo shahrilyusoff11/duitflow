@@ -7,12 +7,24 @@ import { Icon } from "@/components/icon";
 import { CategoryMark } from "./category-mark";
 import { PrivateAmount, PrivacyToggle } from "./privacy";
 import { MutationForm } from "./mutation-form";
+import { useWallets } from "./wallet-select";
 
 type RecordDetails = {
   id: string; categoryName: string; categoryId: string; type: "INCOME" | "EXPENSE";
   description: string; source: "WEB" | "TELEGRAM"; updatedAt: string;
   money: string; date: string; created: string;
+  financialAccountId: string | null; tags: string[];
 };
+
+export function RecordAssociations({ financialAccountId, tags }: Pick<RecordDetails, "financialAccountId" | "tags">) {
+  const t = useTranslations();
+  const { enabled, choices } = useWallets();
+  const wallet = choices.find(item => item.id === financialAccountId);
+  return <>
+    {enabled && <div><dt>{t("Dompet")}</dt><dd>{wallet?.name ?? t("Tanpa dompet")}</dd></div>}
+    {!!tags.length && <div><dt>{t("Projek & tag")}</dt><dd>{tags.map(tag => "#" + tag).join(" ")}</dd></div>}
+  </>;
+}
 
 export function RecordLink({ row, query, children }: { row: RecordDetails; query?: string; children: ReactNode }) {
   const t = useTranslations();
@@ -43,6 +55,7 @@ export function RecordLink({ row, query, children }: { row: RecordDetails; query
         <dl>
           <div><dt>{t("Tarikh")}</dt><dd>{row.date}</dd></div>
           <div><dt>{t("Kategori")}</dt><dd>{t.category(row.categoryName, row.categoryId)}</dd></div>
+          <RecordAssociations financialAccountId={row.financialAccountId} tags={row.tags} />
           <div><dt>{t("Sumber")}</dt><dd>{row.source === "WEB" ? "Web" : "Telegram"}</dd></div>
           <div><dt>{t("Dicipta")}</dt><dd>{row.created}</dd></div>
         </dl>

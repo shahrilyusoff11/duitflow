@@ -5,6 +5,10 @@ export function readLanguage(value: unknown): Language {
   return value === "en" ? "en" : "ms";
 }
 
+export function isSingular(count: unknown) {
+  return count === 1 || count === "1";
+}
+
 // Substitute only in the trusted template. Never interpret user text as a message key.
 export function formatMessage(template: string, values: readonly unknown[]) {
   return template.replace(/\{(\d+)\}/g, (_, index) => String(values[index]));

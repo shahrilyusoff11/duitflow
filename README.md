@@ -91,10 +91,11 @@ chart includes an expandable table of exact MYR values.
 
 ## Review a month in the signed-in app
 
-Use the sidebar on desktop. On smaller screens the bottom bar opens the
-dashboard, transactions, bills and budgets. Use the central **+** to record a
-transaction from any of these pages. The profile menu holds **Log keluar**
-and, on small screens, **Kategori** and **Tetapan**.
+The desktop sidebar has seven destinations, or eight with **Dompet** enabled.
+On smaller screens the bottom bar opens the dashboard, transactions, bills
+and budgets. Use the central **+** to record a transaction. The profile menu
+holds **Perancangan**, **Kategori**, **Tetapan**, **Log keluar** and, when
+Multi-Wallet is on, **Dompet**.
 
 **Sembunyi amaun** masks currency figures across the signed-in interface.
 The browser remembers the choice. Percentages, chart shapes, descriptions
@@ -102,8 +103,8 @@ and names remain visible. Sign out when leaving a shared device.
 
 On compact phones **Utama** opens the dashboard. Use the arrows on **Dashboard** or **Bajet** to change
 months. Select the month name to pick a year and month or choose **Bulan ini**
-to return to the current month in Malaysia. Upcoming bills always cover the
-next 30 days from today. Open **Pendapatan**,
+to return to the current month in Malaysia. The 30-day forecast covers today and
+the following 29 Malaysian dates. Overdue bills are listed separately. Open **Pendapatan**,
 **Perbelanjaan** or an expense category to see its records. **Semua transaksi**
 shows the whole selected month. From **Bajet**, use **Lihat perbelanjaan** to
 check the expenses behind a category limit.
@@ -128,7 +129,8 @@ of the selected month. You can change it. If you save to another month,
 
 Choose a frequent category or use **Isi dengan ayat** for one transaction,
 for example `Makan nasi ayam RM12 tadi`. DuitFlow prepares an editable draft
-using its local parser. Review the amount, category and date, then save.
+using its local parser. The draft keeps the date in the form unless the
+sentence supplies a date. Review the amount, category and date, then save.
 
 When a category has spending in both months, the dashboard can highlight
 the largest change in MYR and show its percentage. The current month uses
@@ -155,7 +157,8 @@ error keeps the draft in place so you can correct it.
 Totals cover all matching pages. **Cari dan tapis** offers
 shortcuts for today, this month and last month in Malaysia. Remove a filter
 individually or use **Kosongkan penapis**. Records are grouped by Malaysian
-calendar date. Open a record for details, editing or confirmed deletion.
+calendar date. Open a record to check its tags and, with Multi-Wallet
+enabled, the wallet before editing or confirming deletion.
 The list keeps its filters and page. **Pulihkan** can restore the latest web
 deletion once within 60 seconds if the category and bill schedule still allow it.
 
@@ -232,8 +235,9 @@ change it under **Dompet → Urus dompet**.
   dan laraskan baki** to reconcile a wallet with your own records. Review
   the before and after amounts first. DuitFlow never accesses a bank or
   moves money. Web savings goals and salary allocations are references only.
-- Switch OFF to hide wallets. Existing links remain and new transactions
-  have no wallet. Re-enable to see the balances again. Assign older entries
+- Switch OFF to hide wallets. Existing links survive renaming a salary
+  allocation while wallets are hidden. New transactions have no wallet.
+  Re-enable to see the balances again. Assign older entries
   in the transaction editor only if the starting balance excludes them.
 
 ## Planning
@@ -247,9 +251,9 @@ The public demo has no access to these tools.
 | --- | --- |
 | Hutang & piutang | Choose who owes whom, enter the original amount, and optionally set a due date and request a Telegram reminder. Record partial payments and review the remaining amount and history. |
 | Pecah bil | Enter a bill you paid and up to 20 other people. Review equal shares before saving. Each friend gets a receivable. Pick a category to record just your own share as an expense. If you already entered the full bill, edit that entry instead. |
-| Tabung | Set a target, amount saved and optional monthly contribution. Add contributions or edit the total. Web goals survive unlinking. Choosing Telegram stores the goal in the linked profile, which is deleted on unlink. |
+| Tabung | Set a target, amount saved and optional monthly contribution. Add contributions or edit the total. Web and Telegram goals with the same name count separately. Web goals survive unlinking. Choosing Telegram stores the goal in the linked profile, which is deleted on unlink. |
 | Pelan gaji | Set a monthly payday, take-home salary and extra amounts still to reserve. Review recorded expenses, outstanding bills, savings and daily allowance. Reduce manual reserves as you spend. |
-| Laporan tahunan | Select a year to see monthly income, expenses and net, category totals and net as a percentage of income. Open a month or category for its transactions. |
+| Laporan tahunan | Select a year to see monthly income, expenses and net, category totals and net as a percentage of income. Open a month or category for its transactions. The selected year follows you to **Import & eksport**. |
 | Projek & tag | Add up to eight comma-separated tags in the transaction form or editor. A tag groups records across dates. Rename or remove tags and open the filtered ledger. |
 | Import & eksport | Download a template or export transactions for one year or all years. Review a UTF-8 CSV of up to 500 records and 400 KB before confirming an import. |
 
@@ -261,7 +265,8 @@ blank and optionally choose a fallback during import. Dates use `YYYY-MM-DD`. Us
 for that direction. Quote cells containing commas or newlines and double
 embedded quotation marks. A repeated date, type, amount and case-insensitive
 description is skipped even when the category or tags differ. With
-wallets enabled the wallet must also match. Review the
+wallets enabled the wallet must also match. Telegram uses the same fields
+and asks for extra confirmation on a match. Review the
 preview for legitimate repeats. Fix invalid rows and upload again.
 Large exports must be split to meet import limits.
 
@@ -285,8 +290,11 @@ budgets, opening balances, transfers, corrections or settings.
 | Public demo | Immutable synthetic snapshot isolated from real accounts and provider calls |
 
 Recorded net means income minus recorded expenses for the selected period.
-Open the **Bil** tab to see overdue, scheduled, paused and completed bills. The dashboard
-shows a 30-day forecast with a link to the bill list. **Rekod bayaran**
+Open the **Bil** tab to see overdue, scheduled, paused and completed bills.
+Use a distinct name for each active bill, ignoring letter case. If older bills
+share a name, use the web list to rename one or select a specific bill.
+The dashboard shows a 30-day forecast with a link to the bill list.
+**Rekod bayaran**
 prefills the bill's name, amount, and today's payment date. Confirming records
 the actual expense and advances or completes the schedule. Planned bills
 stay out of spending totals until a payment is confirmed. In this checkout,

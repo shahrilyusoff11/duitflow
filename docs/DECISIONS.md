@@ -1,5 +1,25 @@
 # Decisions
 
+## 2026-12-25 — Consistency across web, CSV and Telegram
+
+- Compare transactions by owner, Malaysian date, direction, exact MYR,
+  trimmed case-insensitive description and, while enabled, wallet. CSV
+  skips matches. Telegram requires explicit confirmation of the warning.
+- Active bill names are unique per owner ignoring case for creation,
+  rename, resumption and reopening after payment deletion. Check under
+  the same owner lock on both channels. Preserve existing records and
+  allow legacy duplicates to be paused or renamed. Forecast today through
+  day 29 inclusive. The wallet estimate adds arrears separately.
+- Web and Telegram goals have separate name scopes and balances. Deposits
+  use source, owned ID and revision. Preserve a salary allocation's wallet
+  by its original key in that plan revision when the wallet field is hidden.
+  A new row cannot inherit a removed row's link by reusing its name.
+- Use the form date for undated sentences. Keep financial forms that need
+  client handlers disabled until hydration and give them POST semantics.
+  Keep the exact amount for calculations, CSV data and review digests.
+  Display budget percentages without rounding up across a whole-number
+  warning or limit.
+
 ## 2026-12-25 — Optional manual wallets
 
 After the initial planning request, the owner approved Multi-Wallet with a

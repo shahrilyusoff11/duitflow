@@ -10,6 +10,7 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { AccessError, requireUser } from "@/lib/auth/session";
 import { todayInMalaysia } from "@/lib/finance/dates";
+import { dateSchema } from "@/lib/finance/validation";
 import { selectedMonth } from "@/lib/finance/page-params";
 import { parseTelegramText } from "@/lib/telegram/parser";
 import { sensitiveInput } from "@/lib/telegram/text";
@@ -25,9 +26,11 @@ export async function loadQuickEntry(month?: string) {
   return { categories: await listEntryCategories(user.id), initialDate: period && !today.startsWith(period) ? `${period}-01` : today };
 }
 
-export async function draftTransaction(text: string) {
+export async function draftTransaction(text: string, formDate?: string) {
   const user = await requireUser();
   const t = await getTranslations();
+  const fallback = dateSchema.optional().safeParse(formDate);
+  if (!fallback.success) return { error: t("Pilihan tarikh atau penapis tidak sah. Sila semak pilihan anda.") };
   if (typeof text !== "string" || !text.trim() || text.length > 500 || sensitiveInput.test(text)) {
     return { error: t("Tulis satu transaksi tanpa maklumat sulit.") };
   }
@@ -35,7 +38,7 @@ export async function draftTransaction(text: string) {
   const choices = named ? (await getWalletOptions(user.id)).choices : [];
   const wallet = choices.find(w => w.name.toLowerCase() === named?.name.toLowerCase());
   if (named && choices.length && !wallet) return { error: t("Semak nama dompet dan cuba lagi.") };
-  const result = parseTelegramText(wallet && named ? named.body : text, await listCategories(user.id));
+  const result = parseTelegramText(wallet && named ? named.body : text, await listCategories(user.id), new Date(), fallback.data);
   if (result.kind === "UNSUPPORTED" || result.payload.transactions.length !== 1) {
     return { error: t("Tulis satu transaksi dengan amaun yang jelas, contohnya Kopi RM8.") };
   }
@@ -114,6 +117,7 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
         CATEGORY_MISMATCH: t("Kategori tidak sepadan dengan jenis transaksi atau tidak tersedia."),
         DEMO_READ_ONLY: t("Akaun demo hanya boleh dibaca."),
         NOT_FOUND: t("Rekod tidak ditemui atau tidak tersedia."),
+        BILL_NAME_IN_USE: t("Nama bil aktif ini sudah digunakan. Pilih nama lain atau jeda bil sedia ada."),
         BILL_CHANGED: t("Bil ini sudah dikemas kini atau tidak tersedia. Muat semula sebelum mencuba lagi."),
         BUDGET_CHANGED: budgetChanged,
         UNDO_EXPIRED: t("Tempoh pemulihan tamat atau transaksi telah dipulihkan."),

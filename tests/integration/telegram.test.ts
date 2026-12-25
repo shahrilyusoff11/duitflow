@@ -104,6 +104,111 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     await press((await pending()).id);
   };
 
+  it("allows the bot to add a namesake after a web goal and applies each deposit to its own source", async () => {
+    await connect();
+    const { getGoals, savePlanning } = await import("../../src/lib/finance/planning");
+    const create = new FormData();
+    create.set("operation", "addGoal");
+    create.set("name", "Kahwin");
+    create.set("target", "3000");
+    await savePlanning(alice, create);
+    await remember("Aku nak kumpul RM5000 untuk kahwin");
+    const goals = await getGoals(alice);
+    expect(goals.rows).toHaveLength(2);
+    for (const goal of goals.rows) {
+      const deposit = new FormData();
+      deposit.set("operation", "deposit");
+      deposit.set("source", goal.telegram ? "telegram" : "web");
+      deposit.set("id", goal.id);
+      deposit.set("version", String(goal.version));
+      deposit.set("connection", goals.connection!);
+      deposit.set("revision", String(goals.revision));
+      deposit.set("amount", goal.telegram ? "15" : "10");
+      await savePlanning(alice, deposit);
+    }
+    expect((await getGoals(alice)).rows).toMatchObject([
+      { telegram: false, saved: "10.00" }, { telegram: true, saved: "15.00" },
+    ]);
+  });
+
+  it("never reports reaching a budget with one sen left in the dashboard, budget plan or chat", async () => {
+    await connect();
+    const { createBudget, createTransaction, getDashboard, getBudgetPlan } = await import("../../src/lib/finance/dal");
+    const period = "2024-03";
+    await createBudget(alice, { categoryId: food, period, limitAmount: "1000", warningAt: 80 });
+    await createTransaction(alice, { categoryId: food, amount: "999.99", occurredOn: "2024-03-10", type: "EXPENSE", description: "Meal" });
+    expect((await getDashboard(alice, period)).budgets[0]).toMatchObject({ status: "WARNING", percent: "99.9", remaining: "0.01" });
+    expect((await getBudgetPlan(alice, period)).summary).toMatchObject({ percent: "99.9", remaining: "0.01" });
+    expect(await telegram.queryTelegramFinance(alice, sender, { operation: "budget_status", period })).toMatchObject({
+      rows: [{ percent: "99.99", remaining: "0.01" }],
+    });
+  });
+
+  it("keeps monthly questions separate from wallet balances and uses the same 30 days as the dashboard", async () => {
+    await connect();
+    const question = "Baki bulan ni berapa?";
+    const monthly = await send(question);
+    expect(monthly).toMatch(/bersih|Pendapatan/i);
+    const command = await send("/balance");
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: true } });
+    expect(await send(question)).toBe(monthly);
+    await db.prisma.financialAccount.create({ data: { userId: alice, name: "Cash", kind: "CASH", isDefault: true, opening: "200" } });
+    expect(await send(question)).toBe(monthly);
+    expect(await send("/balance")).toBe(command);
+    expect(await send("Baki Cash berapa?")).toContain("RM 200.00");
+    await db.prisma.financialAccount.create({ data: { userId: alice, name: "Bulan ni", kind: "CASH", opening: "50" } });
+    expect(await send(question)).toBe(monthly);
+    expect(await send("/wallet Bulan ni")).toContain("RM 50.00");
+    for (const offset of [0, 29, 30]) {
+      const day = parseDate(todayInMalaysia());
+      day.setUTCDate(day.getUTCDate() + offset);
+      await db.prisma.recurringBill.create({ data: { name: "Bill" + offset, userId: alice, categoryId: food,
+        cadence: "YEARLY", nextDueOn: day, dayOfMonth: day.getUTCDate(), amount: "17.23" } });
+    }
+    const { getUpcomingBills } = await import("../../src/lib/finance/dal");
+    expect((await getUpcomingBills(alice)).total).toBe("34.46");
+    const bills = await send("/bills");
+    expect(bills).toContain("Bill0");
+    expect(bills).toContain("Bill29");
+    expect(bills).not.toContain("Bill30");
+    expect(await send("Berapa duit yang belum diperuntukkan selepas tolak bil dan tabung?")).toContain("RM 215.54");
+  });
+
+  it("agrees with CSV on duplicates across wallets and still checks linked history with wallets off", async () => {
+    await connect();
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: true } });
+    const cash = await db.prisma.financialAccount.create({ data: { userId: alice, name: "Cash", kind: "CASH", isDefault: true, opening: "200" } });
+    const tng = await db.prisma.financialAccount.create({ data: { userId: alice, name: "TNG", kind: "EWALLET", opening: "100" } });
+    await send("Makan RM12 guna Cash");
+    await press((await pending()).id);
+    const entry = await db.prisma.transaction.findFirstOrThrow({ where: { userId: alice, financialAccountId: cash.id } });
+    const { reviewLedger } = await import("../../src/lib/finance/csv");
+    const csv = "date,type,amount,category,description,tags,wallet\n" + todayInMalaysia() + ",EXPENSE,12,Makanan & Minuman," + entry.description + ",,TNG";
+    expect((await reviewLedger(alice, csv)).preview[0]).toMatchObject({ duplicate: false, financialAccountId: tng.id });
+    expect(await send("Makan RM12 guna TNG")).not.toContain("mungkin berganda");
+    await press((await pending()).id);
+    expect(await db.prisma.transaction.count({ where: { userId: alice } })).toBe(2);
+    expect((await reviewLedger(alice, csv)).preview[0].duplicate).toBe(true);
+    expect(await send("Makan RM12 guna TNG")).toContain("mungkin berganda");
+    await press((await pending()).id, "c");
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: false } });
+    expect(await send("Makan RM12")).toContain("mungkin berganda");
+    expect((await reviewLedger(alice, csv.replace(",wallet", "").replace(",TNG", ""))).preview[0].duplicate).toBe(true);
+  });
+
+  it("rechecks active names when a web bill is created before Telegram resume approval", async () => {
+    await connect();
+    const { createBill } = await import("../../src/lib/finance/dal");
+    const base = { name: "Internet", categoryId: food, amount: "70", cadence: "MONTHLY", nextDueOn: todayInMalaysia() };
+    const paused = await createBill(alice, { ...base, active: "no" });
+    await send("Resume bill Internet");
+    const action = await pending();
+    await createBill(alice, { ...base, name: "INTERNET", active: "yes" });
+    await press(action.id);
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Nama bil aktif");
+    expect(await db.prisma.recurringBill.findUnique({ where: { id: paused.id } })).toMatchObject({ active: false, version: 0 });
+  });
+
   it("uses the bill wallet, permits an explicit override and keeps the choice across clarifications", async () => {
     await connect();
     await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: true } });

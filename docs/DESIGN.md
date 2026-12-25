@@ -10,11 +10,16 @@ the shared scale in **Trend enam bulan**. **Lihat angka bulanan** shows
 the exact numbers. The two flow cards open the corresponding ledger when
 signed in.
 
-On wider screens, six destinations stay in a sidebar. At 1024 CSS pixels
-and below, the bottom bar keeps four destinations around a central **+**.
-Categories and settings move into the profile menu alongside sign-out.
+On wider screens the sidebar has seven destinations. Enabling Multi-Wallet
+adds Wallet as the eighth. At 1024 CSS pixels and below the bottom bar keeps
+Dashboard, Transactions, Bills and Budgets around a central **+**. Planning,
+Categories, Settings and the optional Wallet move into the profile menu
+alongside sign-out. The current destination has an active highlight.
 Compact phones label Dashboard **Utama**. Transaction details open in a
 dialog that sits at the bottom on phones. Each row retains its direct URL.
+Both detail views show tags and respect the wallet visibility setting.
+The annual report uses the same yellow for net as the dashboard. The
+chart staggers month labels when space is tight and keeps all 12 visible.
 The skip link goes directly to the main content. The month picker supports
 the keyboard and Escape. The public demo uses section links with a fixed
 set of synthetic examples.

@@ -1,4 +1,13 @@
 import type { BillCadence } from "@/generated/prisma/client";
+import { parseDate } from "./dates";
+
+// Thirty Malaysian dates, including today. Each view handles arrears separately.
+export function billForecastWindow(today: string) {
+  const start = parseDate(today);
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + 30);
+  return { start, end };
+}
 
 type BillSchedule = {
   cadence: BillCadence; nextDueOn: Date; dayOfMonth: number;

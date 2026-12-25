@@ -1,6 +1,23 @@
 import { expect, test } from "@playwright/test";
 import { fixtureSessionCookie } from "../helpers/session-cookie";
 
+test("private planning forms wait for JavaScript and never submit a native GET", async ({ page, context }, info) => {
+  const device = info.project.name.startsWith("mobile") ? "mobile" : "desktop";
+  const [name, value] = fixtureSessionCookie(`browser-token-planning-${device}`, "synthetic-browser-test-secret-at-least-32-characters").split("=");
+  await context.addCookies([{ name, value, url: "http://127.0.0.1:3100", httpOnly: true, sameSite: "Lax" }]);
+  await page.route("**/_next/static/**/*.js", route => route.abort());
+  for (const tab of ["salary", "debts", "split", "goals", "files"]) {
+    await page.goto("/planning?tab=" + tab);
+    const forms = page.locator(".planning form.finance-form");
+    await expect(forms.first()).toBeAttached();
+    for (const form of await forms.all()) {
+      await expect(form).toHaveAttribute("method", "post");
+      await expect(form.locator("button").last()).toBeDisabled();
+    }
+    if (tab === "salary") await expect(page.locator("input[name=salary]")).toBeDisabled();
+  }
+});
+
 test("loans, goals, salary, annual review and CSV use the private ledger", async ({ page, context }, info) => {
   test.setTimeout(90_000);
   const device = info.project.name.startsWith("mobile") ? "mobile" : "desktop";
@@ -28,8 +45,12 @@ test("loans, goals, salary, annual review and CSV use the private ledger", async
   await page.goto("/dashboard");
   await page.getByRole("link", { name: "Perancangan", exact: true }).filter({ visible: true }).first().click();
   await tab("Pecah bil");
-  await fill("Jumlah bil (MYR)", "100");
+  await fill("Jumlah bil (MYR)", "4000");
   await fill("Nama bil", "Lunch");
+  await main.getByLabel("Nama rakan").fill("Ali");
+  await press("Semak pecahan");
+  await expect(main.getByRole("status")).toContainText("RM 2,000.00");
+  await fill("Jumlah bil (MYR)", "100");
   await main.getByLabel("Nama rakan").fill("Ali, Mei");
   await main.getByLabel("Rekod bahagian").selectOption({ label: "Makanan & Minuman" });
   await press("Semak pecahan");
@@ -63,6 +84,11 @@ test("loans, goals, salary, annual review and CSV use the private ledger", async
   await main.getByLabel("Fail CSV").setInputFiles({ name: "records.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   await press("Semak fail");
   await expect(main.getByRole("status")).toContainText("1 baharu · 1 pendua");
+  await expect(main.locator(".import-preview")).toContainText("RM 4,400.00");
+  await page.getByRole("button", { name: "Sembunyi amaun" }).click();
+  await expect(main.locator(".import-preview .amount-mask")).toHaveCount(2);
+  await expect(main.locator(".import-preview")).not.toContainText("4,400.00");
+  await page.getByRole("button", { name: "Tunjuk amaun" }).click();
   await press("Sahkan import");
   await expect(main.getByRole("status")).toContainText("Berjaya import 1 transaksi");
   const download = page.waitForEvent("download");
@@ -73,11 +99,26 @@ test("loans, goals, salary, annual review and CSV use the private ledger", async
   await press("Lihat");
   await expect(main).toContainText("RM 4,400.00");
   await capture("annual");
+  await tab("Import & eksport");
+  await expect(main.locator("input[name=year]")).toHaveValue("2024");
+  const yearFile = page.waitForEvent("download");
+  await main.locator(".plan-year button").click();
+  expect((await yearFile).suggestedFilename()).toBe("duitflow-2024.csv");
+  await tab("Laporan tahunan");
+  await expect(main.locator("input[name=year]")).toHaveValue("2024");
   await tab("Projek & tag");
   await main.getByRole("link", { name: "1 transaksi" }).click();
   await expect(page).toHaveURL(/tag=Trip/);
   await expect(main).toContainText("#Trip");
   await expect(main).toContainText("RM 4,400.00");
+  await main.locator(".ledger-row").click();
+  const detail = page.getByRole("dialog", { name: "Butiran transaksi" });
+  await expect(detail.locator(".record-summary")).toContainText("#Trip");
+  await detail.getByRole("link", { name: "Ubah transaksi" }).click();
+  await expect(main.locator("section.record-summary")).toContainText("#Trip");
+  await page.goto("/planning?tab=annual&year=1999");
+  await expect(main.getByRole("alert")).toBeVisible();
+  expect((await page.request.get("/planning/export?year=2024&year=2025")).status()).toBe(400);
   await page.goto("/planning?tab=goals");
   await page.getByRole("button", { name: "English" }).click();
   await expect(main.getByRole("heading", { name: "Planning" })).toBeVisible();
@@ -89,6 +130,16 @@ test("loans, goals, salary, annual review and CSV use the private ledger", async
   await expect(main).not.toContainText("RM 23.03");
   await tab("Savings goals");
   await capture("goals-en-hidden");
+  await tab("Annual report");
+  const labels = main.locator(".annual-bars span");
+  await expect(labels).toHaveCount(12);
+  const boxes = await labels.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+  for (const [i, box] of boxes.entries()) {
+    expect(box.height).toBeLessThan(24);
+    for (const other of boxes.slice(i + 1)) expect(box.right <= other.left || box.bottom <= other.top || other.bottom <= box.top).toBe(true);
+  }
+  await capture("annual-small-en");
+  await tab("Savings goals");
   await page.getByRole("button", { name: "Show amounts" }).click();
   await expect(main).toContainText("RM 100.00");
   expect(errors).toEqual([]);

@@ -81,7 +81,7 @@ export async function Savings({ userId }: { userId: string }) {
               <option value="web">{t("Akaun web")}</option>
               <option value="telegram">Telegram · /tabung</option>
             </select></label>
-            <p>{t("Tabung Telegram turut berubah dalam chat dan dipadam apabila sambungan diputuskan. Tabung web kekal.")}</p>
+            <p>{t("Tabung Telegram turut berubah dalam chat dan dipadam apabila sambungan diputuskan. Tabung web kekal. Tabung bernama sama di web dan Telegram dikira berasingan.")}</p>
           </>}
         </PlanForm>
       </section>

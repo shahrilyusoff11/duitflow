@@ -9,16 +9,16 @@ import {
 import { matchedMonthRanges, monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
 import { planningSchema } from "@/lib/telegram/schemas";
 import { funds } from "@/lib/telegram/funds";
-import { budgetProgress, Decimal } from "./money";
-import { billAfterPayment, billDueDate, billsDueBetween } from "./bill-schedule";
-import { lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment, saveBillPayment } from "./bill-payments";
+import { budgetPercent, budgetProgress, Decimal } from "./money";
+import { billAfterPayment, billDueDate, billForecastWindow, billsDueBetween } from "./bill-schedule";
+import { activeBillNameTaken, lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment, saveBillPayment } from "./bill-payments";
 import { z } from "zod";
 import { lockWalletOwner, selectWallet, walletFields } from "./wallet-core";
 
 const transactionSchema = webTransactionSchema.extend(walletFields);
 
 export class FinanceError extends Error {
-  constructor(public readonly code: "NOT_FOUND" | "CATEGORY_MISMATCH" | "DEMO_READ_ONLY" | "BILL_CHANGED" | "TRANSACTION_CHANGED" | "BUDGET_CHANGED" | "UNDO_EXPIRED") { super(code); }
+  constructor(public readonly code: "NOT_FOUND" | "CATEGORY_MISMATCH" | "DEMO_READ_ONLY" | "BILL_CHANGED" | "BILL_NAME_IN_USE" | "TRANSACTION_CHANGED" | "BUDGET_CHANGED" | "UNDO_EXPIRED") { super(code); }
 }
 
 export async function authorize(userId: string, write = false) {
@@ -128,7 +128,10 @@ export async function deleteTransaction(userId: string, transactionId: string, v
     const undo = await tx.transactionUndo.upsert({
       where: { userId }, create: snapshot, update: snapshot, select: { token: true },
     });
-    if (record.billId && !await restoreBillPayment(tx, userId, record)) throw new FinanceError("BILL_CHANGED");
+    if (record.billId) {
+      const status = await restoreBillPayment(tx, userId, record);
+      if (status !== "OK") throw new FinanceError(status);
+    }
     found((await tx.transaction.deleteMany({ where: { id, userId } })).count);
     return undo;
   });
@@ -315,9 +318,7 @@ export async function getBill(userId: string, billId: string) {
 
 export async function getUpcomingBills(userId: string, now = new Date()) {
   await authorize(userId);
-  const start = parseDate(todayInMalaysia(now));
-  const end = new Date(start);
-  end.setUTCDate(end.getUTCDate() + 30);
+  const { start, end } = billForecastWindow(todayInMalaysia(now));
   const rows = await getDatabase().recurringBill.findMany({
     where: { userId, active: true, nextDueOn: { lt: end } },
     select: { id: true, name: true, amount: true, cadence: true, nextDueOn: true, dayOfMonth: true, paymentLimit: true, endsOn: true, paymentsMade: true },
@@ -346,6 +347,7 @@ export async function createBill(userId: string, input: unknown) {
   return getDatabase().$transaction(async (tx) => {
     const financialAccountId = await selectWallet(tx, userId, { walletId, walletVersion });
     await checkCategory(tx, userId, data.categoryId, "EXPENSE");
+    if (data.active && await activeBillNameTaken(tx, userId, data.name)) throw new FinanceError("BILL_NAME_IN_USE");
     return tx.recurringBill.create({
       data: { ...data, financialAccountId, userId, amount: new Decimal(data.amount), nextDueOn, dayOfMonth: nextDueOn.getUTCDate() }, select: { id: true },
     });
@@ -360,7 +362,7 @@ export async function updateBill(userId: string, billId: string, expectedVersion
   await getDatabase().$transaction(async (tx) => {
     const financialAccountId = await selectWallet(tx, userId, { walletId, walletVersion });
     const current = await tx.recurringBill.findFirst({ where, select: {
-      nextDueOn: true, dayOfMonth: true, endsOn: true, paymentLimit: true, paymentsMade: true, cadence: true, completed: true,
+      name: true, active: true, nextDueOn: true, dayOfMonth: true, endsOn: true, paymentLimit: true, paymentsMade: true, cadence: true, completed: true,
     } });
     if (!current || current.completed || (current.endsOn && nextDueOn > current.endsOn) ||
       ((current.endsOn || current.paymentLimit) && current.cadence !== data.cadence)) throw new FinanceError("BILL_CHANGED");
@@ -369,6 +371,9 @@ export async function updateBill(userId: string, billId: string, expectedVersion
       throw new FinanceError("BILL_CHANGED");
     }
     await checkCategory(tx, userId, data.categoryId, "EXPENSE");
+    if (data.active && (!current.active || current.name !== data.name) && await activeBillNameTaken(tx, userId, data.name, where.id)) {
+      throw new FinanceError("BILL_NAME_IN_USE");
+    }
     const { count } = await tx.recurringBill.updateMany({ where, data: { ...data, financialAccountId, amount: new Decimal(data.amount), nextDueOn, dayOfMonth, version: { increment: 1 } } });
     if (count !== 1) throw new FinanceError("BILL_CHANGED");
   });
@@ -440,7 +445,7 @@ export async function getBudgetPlan(userId: string, month: string) {
     const summary = {
       limit: limit.toFixed(2), spent: spent.toFixed(2), remaining: limit.minus(spent).toFixed(2),
       outside: outside.toFixed(2), warnings: budgets.filter((row) => row.status !== "OK").length,
-      percent: limit.isZero() ? null : spent.div(limit).mul(100).toFixed(1),
+      percent: limit.isZero() ? null : budgetPercent(spent.div(limit).mul(100)),
     };
     return { categories, budgets, available, unbudgeted, summary };
   }, { isolationLevel: "RepeatableRead", timeout: 15000 });

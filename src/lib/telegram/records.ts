@@ -4,7 +4,8 @@ import { createDebt, recordRepayment } from "@/lib/finance/debts";
 import { botText, botCategory } from "@/lib/i18n/bot";
 import { Prisma, type Transaction } from "@/generated/prisma/client";
 import { getDatabase } from "@/lib/db";
-import { getBillRestoration, lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment } from "@/lib/finance/bill-payments";
+import { literalMatch } from "@/lib/finance/duplicates";
+import { activeBillNameTaken, getBillRestoration, lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment } from "@/lib/finance/bill-payments";
 import { paymentDateSchema } from "@/lib/finance/validation";
 import { monthRange, parseDate } from "@/lib/finance/dates";
 import { Decimal, formatMyr } from "@/lib/finance/money";
@@ -167,6 +168,7 @@ export async function proposeLedgerChange(userId: string, sender: string, id: st
     if (change.mode !== "undo") return { operation: "change_transaction" as const, change, record: serializeLedgerRecord(row) };
     const restoration = await getBillRestoration(tx, userId, row);
     if (restoration.kind === "LEGACY") return { error: botText("Rekod lama ini tiada maklumat pautan bil yang diperlukan untuk undo dengan selamat.") };
+    if (restoration.kind === "BILL_NAME_IN_USE") return { error: botText("Nama bil aktif ini sudah digunakan. Pilih nama lain atau jeda bil sedia ada.") };
     if (restoration.kind === "BILL_CHANGED") return { error: botText("Jadual bil sudah berubah selepas bayaran ini. Bayaran dan jadual perlu disemak bersama di DuitFlow.") };
     const restore = restoration.kind === "RESTORE"
       ? { name: restoration.name, dueOn: restoration.due.toISOString().slice(0, 10), version: restoration.version } : undefined;
@@ -215,7 +217,7 @@ export async function proposeBillChange(userId: string, sender: string, target: 
   return getDatabase().$transaction(async (tx) => {
     await authorizeTelegram(tx, userId, sender);
     const rows = await tx.recurringBill.findMany({
-      where: { userId, ...("id" in target ? { id: target.id } : { name: { equals: target.name, mode: "insensitive" } }) },
+      where: { userId, ...("id" in target ? { id: target.id } : { name: literalMatch(target.name) }) },
       select: { id: true, name: true, amount: true, nextDueOn: true, version: true, active: true, completed: true },
       take: 2,
     });
@@ -302,6 +304,7 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
       const removed = await tx.recurringBill.deleteMany({ where });
       return removed.count ? { kind: "MANAGED" as const, message: botText("Jadual bil {0} dipadam. Transaksi lama kekal.", name) } : stale;
     }
+    if (change.mode === "resume" && await activeBillNameTaken(tx, userId, name, id)) return { kind: "BILL_NAME_IN_USE" as const };
     const saved = await tx.recurringBill.updateMany({
       where: { ...where, completed: false },
       data: { version: { increment: 1 }, ...(change.mode === "amount" ? { amount: new Decimal(change.amount) } : { active: change.mode === "resume" }) },
@@ -340,8 +343,10 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
     const saved = await tx.transaction.update({ where, data: { ...data, updatedAt: nextLedgerTimestamp(current.updatedAt) }, include: { category: { select: { name: true } } } });
     return { kind: "TRANSACTION_EDITED" as const, ...serializeLedgerRecord(saved) };
   }
-  if (current.billPaidVersion !== (payload.restore?.version ?? null)
-    || !await restoreBillPayment(tx, userId, current)) return stale;
+  if (current.billPaidVersion !== (payload.restore?.version ?? null)) return stale;
+  const status = await restoreBillPayment(tx, userId, current);
+  if (status === "BILL_NAME_IN_USE") return { kind: status };
+  if (status !== "OK") return stale;
   await tx.transaction.delete({ where });
   return { kind: "TRANSACTION_UNDONE" as const, description: record.description, restore: payload.restore };
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma, Transaction } from "@/generated/prisma/client";
+import { literalMatch } from "./duplicates";
 import { parseDate } from "./dates";
 import { Decimal } from "./money";
 import { billAfterPayment } from "./bill-schedule";
@@ -8,6 +9,14 @@ import type { z } from "zod";
 
 type Tx = Prisma.TransactionClient;
 type Receipt = Pick<Transaction, "billId" | "billDueOn" | "billPaidVersion" | "paymentTrackingKnown">;
+
+// The owner is locked before creating or reactivating a schedule on either channel.
+export async function activeBillNameTaken(tx: Tx, userId: string, name: string, exceptId?: string) {
+  return !!await tx.recurringBill.findFirst({
+    where: { userId, active: true, name: literalMatch(name), ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { id: true },
+  });
+}
 
 // Call inside the same transaction that claims the web form or Telegram action.
 export async function saveBillPayment(
@@ -48,19 +57,23 @@ export async function getBillRestoration(tx: Tx, userId: string, record: Receipt
   if (!record.billId || !record.billDueOn || record.billPaidVersion === null) return { kind: "ORDINARY" as const };
   const bill = await tx.recurringBill.findFirst({
     where: { id: record.billId, userId, version: record.billPaidVersion, paymentsMade: { gt: 0 } },
-    select: { id: true, name: true, version: true },
+    select: { id: true, name: true, version: true, active: true },
   });
-  return bill ? { kind: "RESTORE" as const, ...bill, due: record.billDueOn } : { kind: "BILL_CHANGED" as const };
+  if (!bill) return { kind: "BILL_CHANGED" as const };
+  if (!bill.active && await activeBillNameTaken(tx, userId, bill.name)) return { kind: "BILL_NAME_IN_USE" as const };
+  return { kind: "RESTORE" as const, id: bill.id, name: bill.name, version: bill.version, due: record.billDueOn };
 }
 
 // The caller locks the ledger row. A later payment or schedule edit makes the
 // version stale, so neither the ledger nor the schedule is changed.
-export async function restoreBillPayment(tx: Tx, userId: string, record: Receipt) {
+export async function restoreBillPayment(tx: Tx, userId: string, record: Receipt): Promise<"OK" | "BILL_CHANGED" | "BILL_NAME_IN_USE"> {
   const restoration = await getBillRestoration(tx, userId, record);
-  if (restoration.kind !== "RESTORE") return restoration.kind === "ORDINARY";
+  if (restoration.kind === "ORDINARY") return "OK";
+  if (restoration.kind === "LEGACY") return "BILL_CHANGED";
+  if (restoration.kind !== "RESTORE") return restoration.kind;
   const result = await tx.recurringBill.updateMany({
     where: { userId, id: restoration.id, version: restoration.version },
     data: { active: true, completed: false, nextDueOn: restoration.due, paymentsMade: { decrement: 1 }, version: { increment: 1 } },
   });
-  return result.count === 1;
+  return result.count === 1 ? "OK" : "BILL_CHANGED";
 }

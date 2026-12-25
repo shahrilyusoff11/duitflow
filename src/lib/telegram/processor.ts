@@ -201,7 +201,7 @@ async function presentStored(chatId: string, pending: Pending, categories: Teleg
     { text: botText("Batal"), callback_data: `c:${pending.id}` },
   ];
   const warning = duplicates
-    ? botText("\n⚠️ Item {0} mungkin berganda. Jenis, tarikh, amaun dan keterangan sepadan dengan rekod atau item lain. Tekan Sahkan juga hanya jika transaksi ini berasingan.", duplicates.join(", "))
+    ? botText("\n⚠️ Item {0} mungkin berganda. Jenis, tarikh, amaun dan keterangan sepadan dengan rekod atau item lain. Jika Multi-Wallet aktif, dompet juga sepadan. Tekan Sahkan juga hanya jika transaksi ini berasingan.", duplicates.join(", "))
     : "";
   const minutes = Math.max(1, Math.ceil((pending.expiresAt.getTime() - Date.now()) / 60_000));
   await reply(chatId, botText("Semak cadangan ini sebelum simpan:\n{0}{1}\nBelum disimpan. Luput dalam {2} minit.{3}", details + walletPreview(payload.data), warning, minutes, hint ? botText(" Tekan Edit atau balas terus untuk ubah.") : ""),
@@ -293,6 +293,10 @@ async function processCallback(update: TelegramUpdate) {
         case "DUPLICATE_REVIEW":
           notification = botText("Semak kemungkinan rekod berganda.");
           await presentStored(chatId, saved.pending, await getTelegramCategories(user.id, telegramUserId), user);
+          break;
+        case "BILL_NAME_IN_USE":
+          notification = botText("Nama bil sudah digunakan.");
+          await reply(chatId, botText("Nama bil aktif ini sudah digunakan. Pilih nama lain atau jeda bil sedia ada."), undefined, user);
           break;
         case "BILL_CHANGED":
           notification = botText("Butiran bil sudah berubah.");

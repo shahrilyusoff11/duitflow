@@ -28,12 +28,19 @@ export function formatMyr(value: string): string {
   return `${amount.isNegative() ? "−" : ""}RM ${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${sen}`;
 }
 
+// Never round up across a whole-number warning threshold or the limit.
+export function budgetPercent(percent: Decimal, places: 1 | 2 = 1) {
+  const rounded = percent.toDecimalPlaces(places);
+  if (rounded.isInteger() && rounded.gt(percent)) return percent.toFixed(places, Decimal.ROUND_DOWN);
+  return rounded.toFixed(places);
+}
+
 export function budgetProgress(spent: string, limit: string, warningAt: number) {
   const used = new Decimal(spent);
   const cap = new Decimal(limit);
   const percent = used.div(cap).mul(100);
   return {
-    remaining: cap.minus(used).toFixed(2), percent: percent.toFixed(1),
+    remaining: cap.minus(used).toFixed(2), percent: budgetPercent(percent),
     // Only a bounded display percentage becomes a number; money stays Decimal.
     bar: percent.clamp(0, 100).toNumber(),
     status: percent.gte(100) ? "EXCEEDED" : percent.gte(warningAt) ? "WARNING" : "OK",

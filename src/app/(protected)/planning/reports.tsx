@@ -28,7 +28,7 @@ export async function Annual({ userId, year }: { userId: string; year: string })
         <div className="legend"><span>{t("Pendapatan")}</span><span>{t("Perbelanjaan")}</span></div>
         <div className="annual-bars" aria-hidden="true">{data.months.map(m => <div key={m.period}>
           <div><i style={{ height: m.incomeHeight + "%" }} /><i style={{ height: m.expenseHeight + "%" }} /></div>
-          {month(m.period)}
+          <span>{month(m.period)}</span>
         </div>)}</div>
         <div className="plan-table" tabIndex={0}>
           <table>
@@ -122,7 +122,7 @@ export async function Files({ userId, year }: { userId: string; year: string }) 
       <p>{t("Fail mengandungi amaun penuh walaupun disembunyikan pada skrin. Simpan di tempat selamat.")}</p>
       <a className="button" href="/planning/export">{t("Semua transaksi")} · CSV <Icon name="down" /></a>
       <form className="filter-form plan-year" action="/planning/export">
-        <input type="number" min={2000} max={2100} required name="year" defaultValue={year} aria-label={t("Tahun")} />
+        <input key={year} type="number" min={2000} max={2100} required name="year" defaultValue={year} aria-label={t("Tahun")} />
         <button className="button">{t("Eksport")} <Icon name="down" /></button>
       </form>
       <p>{t("CSV meliputi transaksi, tag dan nama dompet jika diaktifkan. Import tidak memulihkan jadual bil, baki permulaan, pindahan atau tetapan.")}</p>

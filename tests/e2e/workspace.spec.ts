@@ -18,6 +18,17 @@ test("quick entry reviews a sentence, respects the selected month and keeps amou
   await text.fill("Kopi RM10");
   await text.press("Enter");
   await expect(entry.getByLabel("Amaun (MYR)")).toHaveValue("10.00");
+  await expect(entry.getByLabel("Tarikh")).toHaveValue("2020-02-01");
+  await entry.getByRole("button", { name: "Batal" }).click();
+  await page.goto("/dashboard?month=2024-01");
+  await page.getByRole("button", { name: "Tambah transaksi", exact: true }).click();
+  await expect(entry.getByLabel("Tarikh")).toHaveValue("2024-01-01");
+  await entry.getByLabel("Tarikh").fill("2024-01-21");
+  await entry.getByRole("button", { name: "Isi dengan ayat" }).click();
+  await text.fill("Kopi RM9");
+  await text.press("Enter");
+  await expect(entry.getByLabel("Amaun (MYR)")).toHaveValue("9.00");
+  await expect(entry.getByLabel("Tarikh")).toHaveValue("2024-01-21");
   await entry.getByRole("button", { name: "Batal" }).click();
   await page.goto("/transactions");
   await expect(page.locator('.records-empty [data-mood="welcome"]')).toBeVisible();

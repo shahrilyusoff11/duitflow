@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { getDatabase } from "@/lib/db";
 import { authorize } from "./dal";
+import { transactionKey } from "./duplicates";
 import { parseDate } from "./dates";
 import { yearDates } from "./reports";
 import { webTransactionSchema } from "./validation";
@@ -70,10 +71,6 @@ export async function exportLedger(userId: string, year: string | null) {
   ].map(cell).join(","))].join("\r\n") + "\r\n";
 }
 
-function fingerprint(type: string, date: string, amount: string, description: string, walletId?: string | null) {
-  return JSON.stringify([type, date, amount, description.trim().toLowerCase(), walletId ?? null]);
-}
-
 export async function reviewLedger(userId: string, text: string, confirmation?: string, fallbackId?: string) {
   await authorize(userId, true);
   const rows = parseCsv(text);
@@ -94,9 +91,9 @@ export async function reviewLedger(userId: string, text: string, confirmation?: 
     const existing = await tx.transaction.findMany({ where: { userId,
       occurredOn: { in: [...new Set(entries.map(r => r.occurredOn))].map(parseDate) } },
       select: { occurredOn: true, type: true, amount: true, description: true, financialAccountId: true } });
-    const seen = new Set(existing.map(r => fingerprint(r.type, r.occurredOn.toISOString().slice(0, 10), r.amount.toFixed(2), r.description, owner.walletsEnabled ? r.financialAccountId : null)));
+    const seen = new Set(existing.map(r => transactionKey(r.type, r.occurredOn.toISOString().slice(0, 10), r.amount.toFixed(2), r.description, owner.walletsEnabled ? r.financialAccountId : null)));
     const preview = entries.map(r => {
-      const key = fingerprint(r.type, r.occurredOn, r.amount, r.description, r.financialAccountId);
+      const key = transactionKey(r.type, r.occurredOn, r.amount, r.description, r.financialAccountId);
       const duplicate = seen.has(key);
       seen.add(key);
       return { ...r, duplicate };

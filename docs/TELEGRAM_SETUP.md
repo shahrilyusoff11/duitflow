@@ -15,6 +15,10 @@ require approval. Follow [the deployment runbook](DEPLOYMENT.md) before live set
 Enable **Tetapan → Multi-Wallet** and add named wallets in the web app.
 Type `/wallet` or `/dompet` in a linked private chat to see balances.
 The star marks the default. Use the exact wallet name, ignoring case.
+`Baki bulan ni berapa?` asks about this month's net income even with wallets on.
+Use `/wallet Bulan ni` if a wallet itself is named “Bulan ni”. The estimate
+after bills and savings includes overdue bills plus the 30-day window
+starting today, matching the dates used for upcoming bills on the dashboard.
 
 | Message | Result |
 | --- | --- |
@@ -167,6 +171,8 @@ The Edit button shows examples. Send the correction as text. Each revised
 draft invalidates its predecessor. Use the numbered item when a draft has
 multiple entries. A duplicate warning covers matching dates, amounts,
 transaction directions and descriptions within the batch or ledger.
+With Multi-Wallet enabled the wallet must also match. Hidden wallet
+links are ignored when the switch is off. CSV applies the same comparison.
 Approve with **Sahkan juga** only for an intentional separate transaction.
 
 ## Link, use and unlink

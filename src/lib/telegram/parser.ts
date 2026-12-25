@@ -70,7 +70,7 @@ export function finishParse(transactions: PartialTransaction[]): ParseResult {
   return { kind: "PROPOSAL", payload: proposalSchema.parse({ transactions }) };
 }
 
-export function parseTelegramText(text: string, categories: TelegramCategory[], now = new Date()): ParseResult {
+export function parseTelegramText(text: string, categories: TelegramCategory[], now = new Date(), defaultDate = "today"): ParseResult {
   if (!text.trim() || text.length > 4000 || text.trimStart().startsWith("/") || /[+\-−‐-―﹣－➖]\s*(?:rm|myr)/i.test(text) || questionOrRequest.test(text.trim()) || unsupportedWrite.test(text) || plannedWrite.test(text) || financeDiscussion.test(text)) return unsupported();
   const parts = splitPurchases(text.trim());
   if (parts.length === 0 || parts.length > 10) return unsupported();
@@ -80,7 +80,7 @@ export function parseTelegramText(text: string, categories: TelegramCategory[], 
     const dates = [...part.matchAll(transactionDatePattern)];
     if (dates.length > 1) return unsupported();
     let occurredOn: string;
-    try { occurredOn = resolveTransactionDate(dates[0]?.[0] ?? inheritedDate ?? "today", now); }
+    try { occurredOn = resolveTransactionDate(dates[0]?.[0] ?? inheritedDate ?? defaultDate, now); }
     catch { return unsupported(); }
     const clause = part.replace(transactionDatePattern, " ").trim();
     // Preserve an explicit quantity in the description only if there is

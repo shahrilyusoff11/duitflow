@@ -9,6 +9,10 @@ import { resolveTransactionDate, type TelegramCategory } from "./parser";
 import { sensitiveInput, unsupportedWrite } from "./text";
 
 const periodPattern = /\b(?:\d{4}-\d{2}(?:-\d{2})?|\d{1,2}\/\d{1,2}\/\d{4}|\d{1,3} (?:hari (?:yang )?lalu|days? ago)|day before yesterday|hari (?:ini|ni)|harini|today|semalam|yesterday|kelmarin|(?:minggu|bulan|tahun) (?:ini|ni|lepas|lalu)|(?:this|last|previous) (?:week|month|year)|last \d{1,3} days|\d{1,3} hari (?:lepas|terakhir))\b/gi;
+export function hasHistoryPeriod(text: string) {
+  return !text.matchAll(periodPattern).next().done;
+}
+
 const askDates = () => botText("Pilih satu tempoh, contohnya ‘minggu lepas’ atau ‘2026-11-01 hingga 2026-11-15’.");
 type Range = Pick<HistoryQuery, "from" | "to">;
 
@@ -134,7 +138,7 @@ export function parseHistory(text: string, categories: TelegramCategory[], now: 
   if (text.length > 500 || unsupportedWrite.test(text) || /\b(?:bajet|budget|bills?|bil|ansuran|trend|analisis|report|laporan|kenapa|why|mampu|afford|kalau|should|would|could i spend|can i spend|boleh saya belanja)\b/i.test(text)) return null;
   let words = text.replace(periodPattern, " ").replace(/[?？!.]+$/, "").replace(/\s+/g, " ").trim();
   if (sensitiveInput.test(words)) return null;
-  const hasDate = [...text.matchAll(periodPattern)].length > 0;
+  const hasDate = hasHistoryPeriod(text);
   if (hasDate && !/\d/.test(words) && !/\b(?:bulan|month|\d{4}-\d{2}(?!-))\b/i.test(text) &&
       /^(?:belanja|perbelanjaan|expenses?|spend(?:ing)?|income|pendapatan|transaksi|transactions?|rekod|records?)(?: (?:saya|aku))?$/i.test(words))
     words = "jumlah " + words;

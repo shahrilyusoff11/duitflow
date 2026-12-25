@@ -8,6 +8,38 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Local consistency fixes — 25 December 2026
+
+The following changes are in the working tree after the production release
+below. They need no schema, dependency or provider changes.
+
+- **Planning forms and links.** Client-managed financial forms use POST.
+  Planning and Wallet controls wait for their handlers. Salary allocations
+  keep hidden links on rename. Web and chat goals with matching names
+  accept independent deposits and retain their own revision checks.
+- **Transactions.** Undated sentences keep the selected form date. Explicit
+  dates take precedence. Both transaction detail views show tags and
+  respect wallet visibility. CSV and Telegram compare the same fields and
+  include wallet identity when enabled, including at approval.
+- **Bills and budgets.** Active name checks cover web and bot writes,
+  resumption and reopening a completed schedule. Upcoming bills use today
+  through day 29. Period-based balance questions work with or without
+  wallets. Percentages stay below the next warning or limit until reached.
+- **Reports and presentation.** Planning tabs retain a valid year. Invalid
+  years show a reset link and invalid exports return 400. Split and CSV
+  previews use masked or formatted MYR. English counts include singular
+  forms in both channels. Annual net follows the dashboard palette and
+  narrow charts stagger month labels. The mobile profile highlights Wallet.
+
+Local verification passed with `npm run lint`, `npm run typecheck`,
+`npm test` (657 tests across 23 files), `npm run build`,
+`npm run test:e2e -- --workers=4` (60 Chromium tests, desktop and mobile)
+and `git diff --check`. Reviewed the annual report on desktop and mobile,
+including 320px English dark mode. The browser tests also cover blocked
+JavaScript, masked CSV previews and the selected year in the download.
+All finance data was synthetic. This pass did not publish changes, run
+live Neon checks, contact the model provider or deliver real bot messages.
+
 ## Production release — 25 December 2026
 
 - [x] Published the seven planning tools and optional Multi-Wallet to

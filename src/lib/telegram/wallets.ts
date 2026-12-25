@@ -4,10 +4,12 @@ import { getDatabase } from "@/lib/db";
 import { botText } from "@/lib/i18n/bot";
 import { monthRange, parseDate, todayInMalaysia } from "@/lib/finance/dates";
 import { walletEntry } from "@/lib/finance/wallet-entry";
-import { billsDueBetween } from "@/lib/finance/bill-schedule";
+import { billForecastWindow, billsDueBetween } from "@/lib/finance/bill-schedule";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { prepareMovement, snapshot, walletBook, WalletError } from "@/lib/finance/wallet-core";
 import { authorizeTelegram, TelegramAccessError } from "./access";
+import { hasHistoryPeriod } from "./history";
+import { normalizeQuestion } from "./questions";
 import { funds } from "./funds";
 import { pendingProposalSchema, planningSchema } from "./schemas";
 import { parseChatAmount, sensitiveInput } from "./text";
@@ -50,6 +52,9 @@ export async function walletAnswer(userId: string, sender: string, connectionId:
   const scenario = /^(?:kalau|jika|if) .+? (rm\s*[\d,.]+) (?:guna|using) (.+?)[, ]+ *(?:tinggal berapa|how much is left)$/i.exec(phrase);
   const entry = walletEntry(phrase);
   const move = topup || transfer || adjust;
+  // A wallet named after a period is still available via /wallet or "baki dompet".
+  const explicitWallet = /^(?:\/|(?:berapa )?baki dompet |balance of )/i.test(phrase);
+  if (balance && !move && !available && !all && !explicitWallet && hasHistoryPeriod(normalizeQuestion(phrase, new Date()))) return;
   if (!(all || balance || move || entry || scenario || ranking || spend || available)) return;
   const hint = botText("Contoh: Makan RM12 guna TNG · Topup TNG RM100 dari Maybank · Baki TNG sekarang RM80");
   return getDatabase().$transaction(async tx => {
@@ -79,14 +84,13 @@ export async function walletAnswer(userId: string, sender: string, connectionId:
       }
     }
     if (available) {
-      const end = parseDate(book.today);
-      end.setUTCDate(end.getUTCDate() + 31);
+      const { end } = billForecastWindow(book.today);
       const bills = await tx.recurringBill.findMany({ where: { userId, active: true, nextDueOn: { lt: end } } });
       const due = bills.reduce((sum, b) => sum.plus(b.amount.mul(billsDueBetween(b, b.nextDueOn, end).length)), new Decimal(0));
       const web = await tx.savingsGoal.aggregate({ where: { userId }, _sum: { saved: true } });
       const chat = await tx.telegramConnection.findUniqueOrThrow({ where: { userId, id: connectionId }, select: { planningMemory: true } });
       const saved = funds(planningSchema.parse(chat.planningMemory ?? {})).reduce((sum, g) => sum.plus(g.saved ?? 0), new Decimal(web._sum.saved ?? 0));
-      return botText("Baki direkod {0} − bil tertunggak dan 30 hari seterusnya {1} − simpanan tabung {2} = {3}. Anggaran ini menganggap semua tabung termasuk dalam dompet.",
+      return botText("Baki direkod {0} − bil tertunggak dan bil dalam 30 hari mulai hari ini {1} − simpanan tabung {2} = {3}. Anggaran ini menganggap semua tabung termasuk dalam dompet.",
         ...[new Decimal(book.total), due, saved, new Decimal(book.total).minus(due).minus(saved)].map(x => formatMyr(x.toFixed(2))));
     }
     if (ranking || spend) {
@@ -102,7 +106,7 @@ export async function walletAnswer(userId: string, sender: string, connectionId:
     if (balance) {
       const row = find(balance[1]);
       if (row) return line(row);
-      if (/^\/|^baki dompet | berapa$/i.test(phrase)) return missing;
+      if (explicitWallet || / berapa$/i.test(phrase)) return missing;
       return;
     }
     const row = find(scenario?.[2] ?? entry?.name);

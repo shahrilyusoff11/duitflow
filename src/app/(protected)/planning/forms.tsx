@@ -1,6 +1,7 @@
 "use client";
 
 import { WalletSelect } from "@/components/finance/wallet-select";
+import { useFormReady } from "@/components/finance/use-form-ready";
 import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "@/components/language";
@@ -16,10 +17,11 @@ export function PlanForm({ operation, id, version, label, danger, children }: {
   const [busy, start] = useTransition();
   const [confirm, setConfirm] = useState(false);
   const [state, setState] = useState<PlanResult>();
+  const ready = useFormReady();
   const [telegramGoal, setTelegramGoal] = useState(false);
   const splitting = operation === "split";
   const preview = splitting && !state?.shares;
-  return <form className="finance-form plan-form" aria-busy={busy} onReset={() => setTelegramGoal(false)}
+  return <form method="post" className="finance-form plan-form" aria-busy={busy} onReset={() => setTelegramGoal(false)}
     onChange={event => {
       setState(undefined);
       setConfirm(false);
@@ -27,7 +29,7 @@ export function PlanForm({ operation, id, version, label, danger, children }: {
     }}
     onSubmit={event => {
       event.preventDefault();
-      if (busy) return;
+      if (!ready || busy) return;
       if (danger && !confirm) { setConfirm(true); return; }
       const form = event.currentTarget;
       const data = new FormData(form);
@@ -46,13 +48,13 @@ export function PlanForm({ operation, id, version, label, danger, children }: {
         } catch { setState({ error: t("Semak sambungan dan muat semula untuk mengesahkan perubahan.") }); }
       });
     }}>
-    <fieldset disabled={busy}>
+    <fieldset disabled={!ready || busy}>
       {children}
       {operation === "addGoal" && !telegramGoal && <WalletSelect optional label={t("Dompet untuk tabung web (rujukan sahaja)")} />}
       {state?.shares && <div className="share-preview" role="status">
         <h3>{t("Bahagian setiap orang")}</h3>
-        <div><b>{t("Bahagian saya")}</b><PrivateAmount>RM {state.shares.own}</PrivateAmount></div>
-        {state.shares.others.map(item => <div key={item.person}><span>{item.person}</span><PrivateAmount>RM {item.amount}</PrivateAmount></div>)}
+        <div><b>{t("Bahagian saya")}</b><PrivateAmount>{state.shares.own}</PrivateAmount></div>
+        {state.shares.others.map(item => <div key={item.person}><span>{item.person}</span><PrivateAmount>{item.amount}</PrivateAmount></div>)}
       </div>}
       {confirm && <p>{t("Padam rekod ini secara kekal?")} <button type="button" onClick={() => setConfirm(false)}>{t("Batal")}</button></p>}
       <button className={danger ? "danger" : "button"}>{busy ? t("Sila tunggu…") : confirm ? t("Sahkan padam") : preview ? t("Semak pecahan") : label}</button>
@@ -70,6 +72,7 @@ export function Allocations({ initial }: { initial: { name: string; amount: stri
   const [next, setNext] = useState(initial.length + 1);
   return <div className="allocations">
     {rows.map(i => <div className="plan-pair" key={i}>
+      <input type="hidden" name="originalLabel" value={initial[i]?.name ?? ""} />
       <label>{t("Peruntukan")}<input defaultValue={initial[i]?.name} name="label" placeholder={t("Contoh, minyak")} maxLength={60} /></label>
       <label>{t("Amaun (MYR)")}<AmountInput defaultValue={initial[i]?.amount} name="reserve" inputMode="decimal" maxLength={80} /></label>
       <WalletSelect field="allocationWallet" optional initial={initial[i]?.walletId} />
@@ -81,11 +84,13 @@ export function Allocations({ initial }: { initial: { name: string; amount: stri
 
 export function ImportForm() {
   const t = useTranslations();
+  const ready = useFormReady();
   const [busy, start] = useTransition();
   const [state, setState] = useState<Awaited<ReturnType<typeof csvAction>>>();
   const review = state?.result;
-  return <form className="finance-form" onChange={() => setState(undefined)} onSubmit={event => {
+  return <form method="post" className="finance-form" aria-busy={busy} onChange={() => setState(undefined)} onSubmit={event => {
     event.preventDefault();
+    if (!ready || busy) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     if (review) data.set("digest", review.digest);
@@ -97,7 +102,7 @@ export function ImportForm() {
       } catch { setState({ error: t("Semak sambungan dan muat semula untuk mengesahkan perubahan.") }); }
     });
   }}>
-    <fieldset disabled={busy}>
+    <fieldset disabled={!ready || busy}>
       <label>{t("Fail CSV")}<input required type="file" name="file" accept=".csv,text/csv" onChange={event => {
         setState(undefined);
         event.target.setCustomValidity((event.target.files?.[0]?.size ?? 0) > 400_000 ? t("Fail melebihi 400 KB.") : "");
@@ -106,7 +111,7 @@ export function ImportForm() {
       {review && <>
         <strong role="status">{t("{0} baharu · {1} pendua dilangkau", review.count, review.preview.length - review.count)}</strong>
         <div className="import-preview" tabIndex={0}>{review.preview.map((row, i) => <div key={i} data-skipped={row.duplicate}>
-          <b>{i + 2}. {row.description}</b> <PrivateAmount>RM {row.amount}</PrivateAmount>
+          <b>{i + 2}. {row.description}</b> <PrivateAmount>{row.amount}</PrivateAmount>
           <p>{row.duplicate && t("Pendua")} {row.occurredOn} · {row.type === "EXPENSE" ? t("Perbelanjaan") : t("Pendapatan")} · {row.category} {row.wallet && " · " + row.wallet} {row.tags?.map(tag => " #" + tag)}</p>
         </div>)}</div>
       </>}

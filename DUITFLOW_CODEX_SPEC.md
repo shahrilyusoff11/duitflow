@@ -397,6 +397,9 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] Locally verified that protected planning forms wait for their handlers and use POST. Undated drafts, hidden salary wallet links, goal identity and selected report years survive the corresponding edits and navigation.
+- [x] Local web and Telegram checks agree on active bill names, the 30-day window, remaining budget at the warning boundary and duplicate matching with wallets on or off.
+- [x] Local Chromium checks cover wallet and tag details, masked MYR previews, year-specific CSV downloads, active mobile navigation and annual chart labels at 320px. English planning counts are checked for zero, one and two.
 - [x] Local planning flows cover debts and partial repayments, reviewed equal splits, savings goals, a monthly payday and allocations, annual summaries, project tags and reviewed CSV imports and exports.
 - [x] Multi-Wallet defaults to OFF. Existing records survive toggles. Local tests cover scoped balances, wallet selection, transfers, manual reconciliation and stale Telegram confirmations.
 - [x] Synthetic Telegram checks cover private loan proposals, explicit approval, partial and full repayment, duplicate callbacks and due-date reminders.

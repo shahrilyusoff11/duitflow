@@ -27,6 +27,7 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   await expect(toggle).toBeChecked();
   await capture("wallet-switch");
   await main.getByRole("link", { name: "Tambah dompet pertama" }).click();
+  if (device === "mobile") await expect(page.locator('.profile-panel a[href="/wallets"]')).toHaveAttribute("aria-current", "page");
   const form = main.locator("#new-wallet");
   const add = async (name: string, kind: string, amount: string) => {
     await form.getByLabel("Nama dompet").fill(name);
@@ -62,11 +63,30 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   await strip.getByRole("link", { name: /TNG/ }).click();
   await expect(main.getByLabel("Buang penapis TNG")).toBeVisible();
   await expect(main).toContainText("Makan");
+  await main.locator(".ledger-row").click();
+  await expect(dialog.locator(".record-summary")).toContainText("TNG");
+  await dialog.getByRole("link", { name: "Ubah transaksi" }).click();
+  await expect(main.locator("section.record-summary")).toContainText("TNG");
+  await page.goto("/planning?tab=salary");
+  await main.locator("input[name=salary]").fill("1200");
+  await main.locator("input[name=label]").fill("Food");
+  await main.locator("input[name=reserve]").fill("100");
+  await main.locator("select[name=allocationWallet]").selectOption({ label: "Maybank" });
+  await press("Simpan pelan");
+  await expect(main.locator(".plan-list")).toContainText("Maybank");
   await page.goto("/settings");
   await toggle.click();
   await expect(toggle).not.toBeChecked();
   await page.goto("/transactions");
   await expect(main.locator("select[name=walletId]")).toHaveCount(0);
+  await main.locator(".ledger-row").click();
+  await expect(dialog.locator(".record-summary")).toBeVisible();
+  await expect(dialog.locator(".record-summary")).not.toContainText("TNG");
+  await page.goto("/planning?tab=salary");
+  await expect(main.locator("select[name=allocationWallet]")).toHaveCount(0);
+  await main.locator("input[name=label]").fill("Lunch");
+  await press("Simpan pelan");
+  await expect(main.locator(".plan-list")).toContainText("Lunch");
   await page.goto("/wallets");
   await expect(toggle).not.toBeChecked();
   await toggle.click();
@@ -88,5 +108,8 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   await capture("wallet-dark");
   await page.getByRole("button", { name: "Show amounts" }).click();
   await expect(main).toContainText("RM 520.00");
+  await page.goto("/planning?tab=salary");
+  await expect(main.locator(".plan-list")).toContainText("Lunch");
+  await expect(main.locator("select[name=allocationWallet] option:checked")).toHaveText("Maybank");
   expect(errors).toEqual([]);
 });

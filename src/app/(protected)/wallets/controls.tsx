@@ -1,21 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
+import { useFormReady } from "@/components/finance/use-form-ready";
 import { useTranslations } from "@/components/language";
 import { useWallets } from "@/components/finance/wallet-select";
 import { PrivateAmount } from "@/components/finance/privacy";
 import { Icon } from "@/components/icon";
 import { walletAction } from "./actions";
 
-// Server-rendered controls must wait for React to attach their handlers.
-const subscribe = () => () => {};
-function useWalletControlsReady() {
-  return useSyncExternalStore(subscribe, () => true, () => false);
-}
-
 export function WalletSwitch() {
-  const ready = useWalletControlsReady();
+  const ready = useFormReady();
   const t = useTranslations();
   const { enabled, version, choices } = useWallets();
   const [busy, start] = useTransition();
@@ -53,14 +48,14 @@ export function WalletForm({ operation, id, label, children, danger = false }: {
   id?: string; label: string; children?: ReactNode; danger?: boolean;
 }) {
   const t = useTranslations();
-  const ready = useWalletControlsReady();
+  const ready = useFormReady();
   const { version } = useWallets();
   const [busy, start] = useTransition();
   const [state, setState] = useState<Result>();
   const [confirm, setConfirm] = useState(false);
-  return <form className="finance-form wallet-form" onChange={() => setState(undefined)} onSubmit={event => {
+  return <form method="post" className="finance-form wallet-form" onChange={() => setState(undefined)} onSubmit={event => {
     event.preventDefault();
-    if (busy) return;
+    if (!ready || busy) return;
     if (danger && !confirm) { setConfirm(true); return; }
     const form = event.currentTarget;
     const data = new FormData(form);

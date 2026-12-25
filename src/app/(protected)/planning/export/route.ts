@@ -8,7 +8,9 @@ export async function GET(request: Request) {
     const user = await requireUser();
     const params = new URL(request.url).searchParams;
     const year = params.get("year");
-    if (year !== null && !yearSchema.safeParse(year).success) return new Response(null, { status: 400, headers: { "Cache-Control": "no-store" } });
+    if (year !== null && (params.getAll("year").length !== 1 || !yearSchema.safeParse(year).success)) {
+      return new Response(null, { status: 400, headers: { "Cache-Control": "no-store" } });
+    }
     const template = params.has("template");
     const csv = template ? "\uFEFF" + header + ((await getWalletOptions(user.id)).enabled ? ",wallet" : "") + "\r\n" : await exportLedger(user.id, year);
     return new Response(csv, { headers: {

@@ -8,15 +8,16 @@ import { getDatabase } from "@/lib/db";
 import { dialogueLimits } from "@/lib/config/ai";
 import { getTelegramConfig } from "@/lib/config/telegram";
 import { matchedMonthRanges, monthRange, parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
-import { Decimal } from "@/lib/finance/money";
+import { literalMatch, transactionKey } from "@/lib/finance/duplicates";
+import { budgetPercent, Decimal } from "@/lib/finance/money";
 import { idSchema, monthSchema, transactionSchema } from "@/lib/finance/validation";
 import { botCategory, botLanguage } from "@/lib/i18n/bot";
 import { readLanguage } from "@/lib/i18n/language";
 import { pendingClarificationSchema, pendingProposalSchema, type Proposal } from "./schemas";
 import { financeQuerySchema, financeTopicSchema, type DetailOffer } from "@/lib/ai/schemas";
 import { matchCategory } from "@/lib/ai/interpret";
-import { billAfterPayment, billScheduleLabel } from "@/lib/finance/bill-schedule";
-import { saveBillPayment } from "@/lib/finance/bill-payments";
+import { billAfterPayment, billForecastWindow, billScheduleLabel } from "@/lib/finance/bill-schedule";
+import { activeBillNameTaken, saveBillPayment } from "@/lib/finance/bill-payments";
 import { authorizeTelegram, lockUser, telegramId, TelegramAccessError } from "./access";
 import { applyFinanceMutation } from "./records";
 import { editedSearch, latestFinanceTurn, superseded, turnFields } from "./turn";
@@ -365,7 +366,7 @@ export async function queryTelegramFinance(userId: string, sender: string, input
         const totals = await tx.transaction.groupBy({ by: ["categoryId"], where: { ...where, type: "EXPENSE", categoryId: { in: budgets.map((row) => row.categoryId) } }, _sum: { amount: true } });
         return { kind: "BUDGET" as const, month: month!, rows: budgets.map((row) => {
           const spent = totals.find((item) => item.categoryId === row.categoryId)?._sum.amount ?? new Decimal(0);
-          return { categoryName: botCategory(row.category.name, row.categoryId), limit: row.limitAmount.toFixed(2), spent: spent.toFixed(2), remaining: row.limitAmount.minus(spent).toFixed(2), percent: spent.dividedBy(row.limitAmount).times(100).toFixed(2) };
+          return { categoryName: botCategory(row.category.name, row.categoryId), limit: row.limitAmount.toFixed(2), spent: spent.toFixed(2), remaining: row.limitAmount.minus(spent).toFixed(2), percent: budgetPercent(spent.dividedBy(row.limitAmount).times(100), 2) };
         }) };
       }
       case "recent_transactions": {
@@ -386,12 +387,10 @@ export async function getPendingAction(userId: string, sender: string) {
 export async function getTelegramBills(userId: string, sender: string, filter?: { name: string; includeCompleted?: boolean } | { next: true; installmentsOnly?: boolean } | { ids: string[] } | { all: true }, now = new Date()) {
   const billName = filter && "name" in filter ? z.string().trim().min(1).max(80).parse(filter.name) : undefined;
   const next = filter && "next" in filter;
-  const start = parseDate(todayInMalaysia(now));
-  const end = new Date(start);
-  end.setUTCDate(end.getUTCDate() + 30);
+  const { start, end } = billForecastWindow(todayInMalaysia(now));
   const ids = filter && "ids" in filter ? filter.ids.map((id) => idSchema.parse(id)) : undefined;
   const selection: Prisma.RecurringBillWhereInput = ids ? { id: { in: ids } }
-    : billName ? { name: { equals: billName, mode: "insensitive" } }
+    : billName ? { name: literalMatch(billName) }
     : filter && "all" in filter ? {} : { nextDueOn: next ? { gte: start } : { lt: end } };
   const allowCompleted = ids || (filter && "name" in filter && filter.includeCompleted);
   return getDatabase().$transaction(async (tx) => {
@@ -441,20 +440,18 @@ export async function getActionForUpdate(userId: string, sender: string, updateI
 
 // Compare only this owner's transactions. A matching amount and date alone
 // are insufficient. Also catch repetitions inside a single proposed batch.
-async function duplicateItems(tx: Tx, userId: string, items: Proposal["transactions"]) {
+async function duplicateItems(tx: Tx, userId: string, items: Proposal["transactions"], walletId?: string) {
   const where = items.map(({ type, occurredOn, description, amount }) => ({
     type, occurredOn: parseDate(occurredOn), amount: new Decimal(amount),
-    description: { equals: description, mode: "insensitive" as const },
+    description: literalMatch(description),
   }));
   const matches = await tx.transaction.groupBy({
-    by: ["type", "occurredOn", "amount", "description"], where: { userId, OR: where },
+    by: ["type", "occurredOn", "amount", "description"], where: { userId, financialAccountId: walletId, OR: where },
   });
-  const key = (type: string, date: string, amount: string, name: string) =>
-    JSON.stringify([type, date, amount, name.trim().toLowerCase()]);
-  const seen = new Set(matches.map((row) => key(row.type, row.occurredOn.toISOString().slice(0, 10), row.amount.toFixed(2), row.description)));
+  const seen = new Set(matches.map(row => transactionKey(row.type, row.occurredOn.toISOString().slice(0, 10), row.amount.toFixed(2), row.description, walletId)));
   const duplicates: number[] = [];
   for (const [index, item] of items.entries()) {
-    const id = key(item.type, item.occurredOn, item.amount, item.description);
+    const id = transactionKey(item.type, item.occurredOn, item.amount, item.description, walletId);
     if (seen.has(id)) duplicates.push(index + 1);
     seen.add(id);
   }
@@ -561,7 +558,7 @@ export async function replacePendingAction(userId: string, sender: string, kind:
     if (kind === "PROPOSAL" && "transactions" in payload) {
       const draft = pendingProposalSchema.parse(payload);
       if ("transactions" in draft) {
-        const duplicates = await duplicateItems(tx, userId, draft.transactions);
+        const duplicates = await duplicateItems(tx, userId, draft.transactions, draft.wallet?.id);
         if ("duplicates" in payload) delete payload.duplicates;
         if (duplicates.length) Object.assign(payload, { duplicates });
       }
@@ -620,7 +617,7 @@ export async function approvePendingAction(userId: string, sender: string, turn:
       if (payload.transactions.some((item) => !categories.some((row) => row.id === item.categoryId && row.transactionType === item.type))) {
         throw new TelegramAccessError();
       }
-      const current = await duplicateItems(tx, userId, payload.transactions);
+      const current = await duplicateItems(tx, userId, payload.transactions, payload.wallet?.id);
       const flagged = [...new Set([...(payload.duplicates ?? []), ...current])];
       if (flagged.length > (payload.duplicates?.length ?? 0)) {
         const pending = await tx.pendingTelegramAction.update({
@@ -645,7 +642,7 @@ export async function approvePendingAction(userId: string, sender: string, turn:
       if (payload.operation === "create_bill") {
         const bill = payload.bill;
         if (!await tx.category.findFirst({ where: { id: bill.categoryId, userId, transactionType: "EXPENSE" }, select: { id: true } })) throw new TelegramAccessError();
-        if (await tx.recurringBill.findFirst({ where: { userId, active: true, name: { equals: bill.name, mode: "insensitive" } }, select: { id: true } })) return { kind: "BILL_CHANGED" as const };
+        if (await activeBillNameTaken(tx, userId, bill.name)) return { kind: "BILL_NAME_IN_USE" as const };
         const nextDueOn = parseDate(bill.nextDueOn);
         const created = await tx.recurringBill.create({
           data: { ...bill, userId, active: true, amount: new Decimal(bill.amount), nextDueOn,

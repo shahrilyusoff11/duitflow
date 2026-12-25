@@ -1,8 +1,11 @@
-import { categoryLabel, formatMessage, type Language } from "./language";
+import { categoryLabel, formatMessage, isSingular, type Language } from "./language";
 import { webMessages } from "./web-messages";
 
 type Message = keyof typeof webMessages;
 const singular: Partial<Record<Message, string>> = {
+  "Berjaya import {0} transaksi.": "Imported 1 transaction.",
+  "{0} bulan lagi": "1 month left",
+  "{0} hari hingga gaji seterusnya pada {1}": "1 day until your next payday on {1}",
   "{0} transaksi": "1 transaction",
   "{0} bil tertunggak": "1 overdue bill",
   "{0} bil akan datang": "1 upcoming bill",
@@ -21,7 +24,7 @@ const singular: Partial<Record<Message, string>> = {
 function translator(language: Language) {
   const locale = language === "en" ? "en-MY" : "ms-MY";
   const translate = (key: Message, ...values: unknown[]) => {
-    const english = values[0] === 1 ? singular[key] ?? webMessages[key] : webMessages[key];
+    const english = isSingular(values[0]) ? singular[key] ?? webMessages[key] : webMessages[key];
     return formatMessage(language === "en" ? english : key, values);
   };
   return Object.assign(translate, {

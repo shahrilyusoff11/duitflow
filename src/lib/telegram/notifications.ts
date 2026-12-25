@@ -6,7 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { getDatabase } from "@/lib/db";
 import { billsDueBetween } from "@/lib/finance/bill-schedule";
 import { monthRange, parseDate, todayInMalaysia } from "@/lib/finance/dates";
-import { Decimal, formatMyr } from "@/lib/finance/money";
+import { budgetPercent, Decimal, formatMyr } from "@/lib/finance/money";
 import { authorizeTelegram, TelegramAccessError } from "./access";
 import { notificationFields } from "./records";
 import type { NotificationSettings } from "./schemas";
@@ -143,7 +143,7 @@ async function collectEvents(tx: Tx, userId: string, settings: NotificationSetti
       const percent = budget.spent.times(100).div(budget.limitAmount);
       if (percent.lt(settings.budgetReminderPercent)) continue;
       events.push({ eventKey: `budget:${budget.id}:${month}`, expiresAt: plusDays(monthRange(month).end, 14),
-        text: botText("Peringatan bajet · {0}\n{1} · {2}% daripada had\n{3} / {4} · Baki {5}", month, botCategory(budget.category.name, budget.categoryId), percent.toFixed(1), money(budget.spent), money(budget.limitAmount), money(budget.limitAmount.minus(budget.spent))) });
+        text: botText("Peringatan bajet · {0}\n{1} · {2}% daripada had\n{3} / {4} · Baki {5}", month, botCategory(budget.category.name, budget.categoryId), budgetPercent(percent), money(budget.spent), money(budget.limitAmount), money(budget.limitAmount.minus(budget.spent))) });
     }
   }
   if (settings.spendingAlerts) {

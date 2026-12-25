@@ -23,6 +23,18 @@ describe("Malay and English presentation", () => {
     expect(translations.ms("{0} transaksi", 1)).toBe("1 transaksi");
   });
 
+  it.each([0, 1, 2])("uses the English planning forms for %i", count => {
+    const suffix = count === 1 ? "" : "s";
+    withBotLanguage("en", () => {
+      expect(botText("{0}/bulan · {1} bulan lagi", "RM 10.00", String(count))).toBe(`RM 10.00/month · ${count} month${suffix} left`);
+      expect(botText("Sebelum gaji {0} · {1} hari termasuk hari ini", "8 May", count)).toBe(`Until payday on 8 May · ${count} day${suffix} including today`);
+      expect(botText("Jumlah {0}: {1} · {2} rekod", "food", "RM 12.00", count)).toBe(`Total food: RM 12.00 · ${count} record${suffix}`);
+    });
+    expect(translations.en("Berjaya import {0} transaksi.", count)).toBe(`Imported ${count} transaction${suffix}.`);
+    expect(translations.en("{0} bulan lagi", String(count))).toBe(`${count} month${suffix} left`);
+    expect(translations.en("{0} hari hingga gaji seterusnya pada {1}", count, "8 May")).toBe(`${count} day${suffix} until your next payday on 8 May`);
+  });
+
   it("preserves every interpolation and treats the inserted text as data", () => {
     const slots = (text: string) => text.match(/\{\d+\}/g)?.sort() ?? [];
     for (const catalog of [webMessages, botMessages]) {

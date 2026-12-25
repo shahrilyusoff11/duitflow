@@ -67,7 +67,7 @@ export function QuickTransaction({ period, categories, initialDate }: { period?:
       </header>
       {loading ? <p role="status">{t("Memuatkan rekod anda…")}</p> : !choices?.length || !date ?
         error ? <p role="alert">{error}</p> : <Link className="inline-link" href="/categories" onClick={() => dialog.current?.close()}>{t("Tambah kategori dahulu")}</Link> :
-      <form className="finance-form" aria-busy={pending} onSubmit={(event) => {
+      <form method="post" className="finance-form" aria-busy={pending} onSubmit={(event) => {
         event.preventDefault();
         if (pending || event.currentTarget.querySelector('.phrase-entry[data-open="true"]')) return;
         const form = new FormData(event.currentTarget);

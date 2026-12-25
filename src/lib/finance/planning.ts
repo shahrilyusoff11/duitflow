@@ -114,7 +114,9 @@ async function editGoal(tx: Tx, userId: string, form: FormData, operation: strin
     ? parsedFund.parse({ name: current!.name, target: current!.target, monthly: current!.monthly,
       saved: new Decimal(current!.saved ?? 0).plus(moneySchema.parse(form.get("amount"))).toFixed(2) })
     : parsedFund.parse({ name: form.get("name"), target: form.get("target"), saved: optional("saved"), monthly: optional("monthly") });
-  if (next && goals.some(g => (operation === "addGoal" || g !== current) && g.name.toLowerCase() === next.name.toLowerCase())) throw new Error("DUPLICATE");
+  // Names identify goals within a source. A deposit only needs the reviewed ID and revision.
+  if (next && operation !== "deposit" && goals.some(g => g.telegram === telegram &&
+    (operation === "addGoal" || g !== current) && g.name.toLowerCase() === next.name.toLowerCase())) throw new Error("DUPLICATE");
   if (!telegram) {
     const financialAccountId = await selectWallet(tx, userId, formWallet(form));
     const where = { userId, id: current?.id, version: current?.version };
@@ -164,12 +166,24 @@ export async function savePlanning(userId: string, form: FormData) {
       if (amounts.length !== names.length || names.length > 20) throw new Error("INVALID");
       const wallets = form.getAll("allocationWallet");
       const existing = await tx.salaryAllocation.findMany({ where: { userId } });
+      // The original name is the owner's allocation key in this plan revision.
+      // Carry it with the row through renames and removals, never by position or new name.
+      const originals = form.getAll("originalLabel");
+      if ((originals.length || existing.length) && originals.length !== names.length) throw new Error("STALE");
+      const previous = new Map(existing.map(row => [row.name, row.financialAccountId]));
+      const retained = originals.map(value => {
+        if (value === "") return null;
+        const key = shortName.parse(value);
+        const id = previous.get(key);
+        if (!previous.delete(key)) throw new Error("STALE");
+        return id;
+      });
       if (wallets.length && wallets.length !== names.length) throw new WalletError();
       const selected = await Promise.all(wallets.map(walletId =>
         selectWallet(tx, userId, { walletId: z.string().parse(walletId), walletVersion: billVersionSchema.parse(field("walletVersion")) })));
       const rows = names.flatMap((name, i) => name || amounts[i] ? [{
         userId, name: shortName.parse(name), amount: moneySchema.parse(amounts[i]),
-        financialAccountId: selected.length ? selected[i] : existing.find(r => r.name === name)?.financialAccountId,
+        financialAccountId: selected.length ? selected[i] : retained[i],
       }] : []);
       if (revision === null) await tx.salaryPlan.create({ data: { userId, payday, salary } });
       else changed((await tx.salaryPlan.updateMany({ where: { userId, version: billVersionSchema.parse(revision) },

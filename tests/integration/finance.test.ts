@@ -71,6 +71,28 @@ describe("optional manual wallets", () => {
     expect(choices.map(a => a.isDefault)).toEqual([true, false]);
     return choices.map(a => ({ walletId: a.id, walletVersion: "3" }));
   }
+  it("keeps hidden salary wallets on rename, without inheriting links by position or by new name", async () => {
+    const [a, b] = await setup();
+    const fields = { salary: "1500", payday: "5", label: "Food", reserve: "100" };
+    const initial = plan("salary", { ...fields, originalLabel: "", allocationWallet: a.walletId, walletVersion: a.walletVersion });
+    for (const [key, value] of Object.entries({ label: "Rent", reserve: "400", originalLabel: "", allocationWallet: b.walletId })) {
+      initial.append(key, value);
+    }
+    await savePlanning(alice, initial);
+    await change("toggle", 3, { enabled: "off" });
+    const edit = plan("salary", { ...fields, version: "0", originalLabel: "Unknown" });
+    await expect(savePlanning(alice, edit)).rejects.toThrow("STALE");
+    edit.set("originalLabel", "Rent");
+    edit.append("label", "Rent");
+    edit.append("reserve", "50");
+    edit.append("originalLabel", "");
+    await savePlanning(alice, edit);
+    await change("toggle", 4, { enabled: "on" });
+    expect((await getSalary(alice)).allocations).toMatchObject([
+      { name: "Food", walletId: b.walletId }, { name: "Rent", walletId: null },
+    ]);
+  });
+
   it("preserves history when switched off and rejects foreign, stale or hidden choices", async () => {
     await finance.createTransaction(alice, transaction(expense, "8", "2024-01-01"));
     const [a, b] = await setup();
@@ -208,6 +230,10 @@ describe("planning through scoped web sessions", () => {
   it("shares linked goals only through their reviewed profile revision", async () => {
     const link = await db.prisma.telegramConnection.create({ data: { userId: alice, telegramUserId: "1234",
       planningMemory: { language: "en", goal: { name: "Trip", target: "500" }, payday: 20 } } });
+    await savePlanning(alice, plan("addGoal", { name: "Trip", target: "900" }));
+    await expect(savePlanning(alice, plan("addGoal", { name: "TRIP", target: "800" }))).rejects.toThrow("DUPLICATE");
+    const web = (await getGoals(alice)).rows.find(row => !row.telegram)!;
+    await savePlanning(alice, plan("deposit", { id: web.id, version: "0", source: "web", amount: "25" }));
     const form = plan("deposit", { id: "0", version: "0", source: "telegram", revision: "0", connection: link.id, amount: "60" });
     await savePlanning(alice, form);
     await expect(savePlanning(alice, form)).rejects.toThrow("STALE");
@@ -215,7 +241,7 @@ describe("planning through scoped web sessions", () => {
       planningVersion: 1, planningMemory: { language: "en", saved: "60.00", payday: 20 },
     });
     await db.prisma.telegramConnection.delete({ where: { userId: alice } });
-    expect((await getGoals(alice)).rows).toHaveLength(0);
+    expect((await getGoals(alice)).rows).toMatchObject([{ id: web.id, saved: "25.00" }]);
   });
 
   it("rolls up project tags across years, scopes tag changes and restores them on undo", async () => {
@@ -261,6 +287,9 @@ describe("finance CRUD through real sessions and Prisma", () => {
     const draft = await draftTransaction("Makan nasi ayam RM12 tadi");
     expect(draft.draft).toMatchObject({ type: "EXPENSE", amount: "12.00", categoryId: alice + ":default:food",
       occurredOn: todayInMalaysia(), description: "Makan nasi ayam" });
+    expect((await draftTransaction("Kopi RM7", "2024-02-29")).draft?.occurredOn).toBe("2024-02-29");
+    expect((await draftTransaction("Kopi RM7 hari ini", "2024-02-29")).draft?.occurredOn).toBe(todayInMalaysia());
+    expect((await draftTransaction("Kopi RM7", "2023-02-29")).error).toBeTruthy();
     expect((await draftTransaction("Coffee RM7 yesterday")).draft?.amount).toBe("7.00");
     expect((await draftTransaction("Kopi RM7 dan petrol RM50")).draft).toBeUndefined();
     expect((await draftTransaction("Kopi RM7 RM15")).draft).toBeUndefined();
@@ -350,10 +379,34 @@ describe("finance CRUD through real sessions and Prisma", () => {
     expect((await finance.getDashboard(alice, "2026-10", date)).change).toBeNull();
   });
 
+  it("guards active bill names on creation, rename and resume while allowing paused and literal names", async () => {
+    const base = bill(expense, "2026-02-01");
+    const conflict = { code: "BILL_NAME_IN_USE" };
+    const { id } = await finance.createBill(alice, base);
+    await expect(finance.createBill(alice, { ...base, name: base.name.toUpperCase() })).rejects.toMatchObject(conflict);
+    const other = await finance.createBill(alice, { ...base, name: "Synthetic b_ll" });
+    await expect(finance.updateBill(alice, other.id, "0", base)).rejects.toMatchObject(conflict);
+    const paused = await finance.createBill(alice, { ...base, active: "no" });
+    await expect(finance.updateBill(alice, paused.id, "0", base)).rejects.toMatchObject(conflict);
+    await finance.updateBill(alice, id, "0", { ...base, active: "no" });
+    await finance.updateBill(alice, paused.id, "0", base);
+  });
+
+  it("does not reopen a completed schedule over a newer active bill on payment deletion", async () => {
+    const base = bill(expense, "2026-02-01");
+    const { id } = await finance.createBill(alice, base);
+    await db.prisma.recurringBill.update({ where: { id }, data: { paymentLimit: 1 } });
+    await finance.recordBillPayment(alice, id, "0", { amount: base.amount, occurredOn: base.nextDueOn, description: "Final" });
+    const row = await db.prisma.transaction.findFirstOrThrow({ where: { billId: id } });
+    await finance.createBill(alice, base);
+    await expect(finance.deleteTransaction(alice, row.id, row.updatedAt.toISOString())).rejects.toMatchObject({ code: "BILL_NAME_IN_USE" });
+    expect(await db.prisma.transaction.count({ where: { billId: id } })).toBe(1);
+  });
+
   it("shows the exact 30-day bill total using Malaysian dates, including month-end occurrences", async () => {
     const recurring = await finance.createBill(alice, bill(expense, "2026-01-31"));
-    const overdue = await finance.createBill(alice, { ...bill(expense, "2025-02-01", "0.10"), cadence: "YEARLY" });
-    await finance.createBill(alice, bill(expense, "2026-03-02", "50"));
+    const overdue = await finance.createBill(alice, { ...bill(expense, "2025-02-01", "0.10"), name: "Overdue", cadence: "YEARLY" });
+    await finance.createBill(alice, { ...bill(expense, "2026-03-02", "50"), name: "Boundary" });
     await finance.createBill(alice, { ...bill(expense, "2026-02-01", "100"), active: "no" });
     await signIn(bob);
     await finance.createBill(bob, bill(foreignCategory, "2026-02-01", "400"));

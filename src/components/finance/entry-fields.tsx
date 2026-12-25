@@ -1,7 +1,7 @@
 "use client";
 
 import { WalletSelect } from "@/components/finance/wallet-select";
-import { Fragment, useState, useTransition } from "react";
+import { Fragment, useRef, useState, useTransition } from "react";
 import { draftTransaction } from "@/app/(protected)/actions";
 import { useTranslations } from "@/components/language";
 import { Icon } from "@/components/icon";
@@ -18,6 +18,7 @@ export function EntryFields({ categories, initialDate, quick = false }: {
   const hidden = useAmountsHidden();
   const [composing, setComposing] = useState(false);
   const [text, setText] = useState("");
+  const date = useRef<HTMLInputElement>(null);
   const [parsed, setParsed] = useState<{ revision: number; draft: Draft }>();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -28,7 +29,7 @@ export function EntryFields({ categories, initialDate, quick = false }: {
     setError("");
     start(async () => {
       try {
-        const result = await draftTransaction(text);
+        const result = await draftTransaction(text, date.current?.value || initialDate);
         if (!result.draft) return setError(result.error);
         const draft = result.draft;
         setParsed(current => ({ revision: (current?.revision ?? 0) + 1, draft }));
@@ -70,7 +71,7 @@ export function EntryFields({ categories, initialDate, quick = false }: {
         placeholder="RM12.50" maxLength={80} required title={t("Amaun positif, maksimum dua tempat perpuluhan. Contoh: RM12.50 atau 12 ringgit 50 sen.")} /></label>
       {quick && direction}
       <label>{t("Keterangan")}<input name="description" defaultValue={draft?.description} placeholder={t("Contoh: Makan tengah hari")} maxLength={500} required /></label>
-      <label>{t("Tarikh")}<input name="occurredOn" type="date" defaultValue={draft?.occurredOn ?? initialDate} min="2000-01-01" max="2100-12-31" required /></label>
+      <label>{t("Tarikh")}<input ref={date} name="occurredOn" type="date" defaultValue={draft?.occurredOn ?? initialDate} min="2000-01-01" max="2100-12-31" required /></label>
       <WalletSelect initial={draft?.walletId} />
       {!quick && <label>{t("Projek & tag")}<input name="tags" maxLength={350} placeholder={t("Percutian, Keluarga")} /></label>}
     </Fragment>

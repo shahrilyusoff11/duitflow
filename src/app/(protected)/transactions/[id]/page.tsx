@@ -10,6 +10,7 @@ import { formatMyr } from "@/lib/finance/money";
 import { ledgerHref, ledgerQuery, readLedgerFilters } from "@/lib/finance/ledger-links";
 import type { SearchParams } from "@/lib/finance/page-params";
 import { MutationForm } from "@/components/finance/mutation-form";
+import { RecordAssociations } from "@/components/finance/record-panel";
 import { TransactionFields } from "@/components/finance/views";
 
 export async function generateMetadata() {
@@ -41,6 +42,7 @@ export default async function TransactionPage({ params, searchParams }: { params
         <dl>
           <div><dt>{t("Tarikh")}</dt><dd>{displayDate(transaction.occurredOn, t.locale)}</dd></div>
           <div><dt>{t("Kategori")}</dt><dd>{t.category(transaction.categoryName, transaction.categoryId)}</dd></div>
+          <RecordAssociations financialAccountId={transaction.financialAccountId} tags={transaction.tags} />
           <div><dt>{t("Sumber")}</dt><dd>{transaction.source === "WEB" ? "Web" : "Telegram"}</dd></div>
           <div><dt>{t("Dicipta")}</dt><dd><time dateTime={transaction.createdAt}>{new Intl.DateTimeFormat(t.locale, { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" }).format(new Date(transaction.createdAt))}</time></dd></div>
         </dl>

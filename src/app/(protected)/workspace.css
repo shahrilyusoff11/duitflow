@@ -328,8 +328,8 @@ span.month-step { opacity: .3; }
 .record-summary > strong[data-flow="INCOME"] { color: var(--green); }
 .record-summary dl { margin-top: 20px; font-size: 14px; }
 .record-summary dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; border-top: 1px dashed var(--line); padding-block: 12px; }
-.record-summary dt { color: var(--muted); }
-.record-summary dd { text-align: end; font-weight: 700; }
+.record-summary dt { flex: none; color: var(--muted); }
+.record-summary dd { min-width: 0; overflow-wrap: anywhere; text-align: end; font-weight: 700; }
 .detail-layout .entry-form + form { border-top: 1px solid var(--line); padding-top: 18px; }
 @media (max-width: 840px) {
   .detail-layout { grid-template-columns: minmax(0,1fr); }

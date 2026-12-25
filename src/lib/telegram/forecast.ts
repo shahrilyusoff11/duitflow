@@ -2,6 +2,7 @@ import "server-only";
 import { botText } from "@/lib/i18n/bot";
 import { getDatabase } from "@/lib/db";
 import { parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
+import { literalMatch } from "@/lib/finance/duplicates";
 import { billsDueBetween } from "@/lib/finance/bill-schedule";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { authorizeTelegram, TelegramAccessError } from "./access";
@@ -92,7 +93,7 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
     const schedules = { userId, active: true, completed: false };
     if (request.kind === "subscription") {
       const rows = await tx.recurringBill.findMany({
-        where: { ...schedules, name: { equals: request.name, mode: "insensitive" } }, take: 2,
+        where: { ...schedules, name: literalMatch(request.name) }, take: 2,
       });
       if (rows.length !== 1) return botText("Saya perlukan satu bil aktif yang sepadan. Semak nama penuh di /bills.");
       const bill = rows[0];

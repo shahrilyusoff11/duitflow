@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetProgress, Decimal, formatMyr, parseMoney } from "../../src/lib/finance/money";
+import { budgetPercent, budgetProgress, Decimal, formatMyr, parseMoney } from "../../src/lib/finance/money";
 import { monthRange, parseDate, resolveRelativeDate, todayInMalaysia } from "../../src/lib/finance/dates";
 import { budgetCopyLimit, budgetCopySchema, budgetSchema, filterSchema, transactionSchema } from "../../src/lib/finance/validation";
 import { categoryHref, ledgerHref, monthDates, readLedgerFilters } from "../../src/lib/finance/ledger-links";
@@ -28,7 +28,9 @@ describe("money strings and exact arithmetic", () => {
     expect(formatMyr("-1234.50")).toBe("−RM 1,234.50");
   });
   it("warns exactly at configured and 100% thresholds, retaining negative remaining", () => {
-    expect(budgetProgress("79.99", "100", 80).status).toBe("OK");
+    expect(budgetProgress("79.99", "100", 80)).toMatchObject({ status: "OK", percent: "79.9" });
+    expect(budgetProgress("999.99", "1000", 80)).toMatchObject({ status: "WARNING", remaining: "0.01", percent: "99.9" });
+    expect(budgetPercent(new Decimal("99.999"), 2)).toBe("99.99");
     expect(budgetProgress("80", "100", 80).status).toBe("WARNING");
     expect(budgetProgress("60", "100", 60).status).toBe("WARNING");
     expect(budgetProgress("100", "100", 80).status).toBe("EXCEEDED");

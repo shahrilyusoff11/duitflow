@@ -64,7 +64,7 @@ export function ProfileMenu({ name }: { name: string }) {
     </summary>
     <div className="profile-panel">
       <strong>{name}</strong>
-      {enabled && <Link href="/wallets" onClick={close}><Icon name="wallet" />{t("Dompet")}</Link>}
+      {enabled && <Link href="/wallets" onClick={close} aria-current={pathname === "/wallets" ? "page" : undefined}><Icon name="wallet" />{t("Dompet")}</Link>}
       <Link href="/planning" onClick={close} aria-current={pathname === "/planning" ? "page" : undefined}>
         <Icon name="briefcase" />{t("Perancangan")}
       </Link>

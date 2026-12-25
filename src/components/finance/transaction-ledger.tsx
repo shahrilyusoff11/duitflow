@@ -28,6 +28,7 @@ export async function TransactionLedger({ rows, query, grouped = false }: {
         <RecordLink query={query} row={{
           id: row.id, type: row.type, description: row.description, categoryName: row.categoryName,
           categoryId: row.categoryId, source: row.source, updatedAt: row.updatedAt,
+          financialAccountId: row.financialAccountId, tags: row.tags,
           money, date, created: created.format(new Date(row.createdAt)),
         }}>
           <CategoryMark name={row.categoryName} income={income} />

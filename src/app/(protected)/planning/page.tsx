@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePageUser } from "@/lib/auth/session";
 import { getTranslations } from "@/lib/i18n/server";
 import { todayInMalaysia } from "@/lib/finance/dates";
-import type { SearchParams } from "@/lib/finance/page-params";
+import { invalidFiltersMessage, type SearchParams } from "@/lib/finance/page-params";
 import { yearSchema } from "@/lib/finance/reports";
 import { Icon } from "@/components/icon";
 import { DebtBook, SplitBill } from "./debts";
@@ -19,7 +19,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Sea
   const user = await requirePageUser();
   const t = await getTranslations();
   const query = await searchParams;
-  const year = yearSchema.safeParse(query.year).data ?? todayInMalaysia().slice(0, 4);
+  const year = yearSchema.safeParse(query.year ?? todayInMalaysia().slice(0, 4)).data;
   const tabs = [
     ["debts", t("Hutang & piutang"), "net"],
     ["split", t("Pecah bil"), "receipt"],
@@ -30,6 +30,8 @@ export default async function PlanningPage({ searchParams }: { searchParams: Sea
     ["files", t("Import & eksport"), "book"],
   ] as const;
   const [tab, title] = tabs.find(([id]) => id === query.tab) ?? tabs[0];
+  if (!year) return <p role="alert">{t(invalidFiltersMessage)} <Link className="text-link" href={`/planning?tab=${tab}`}>{t("Tetapkan semula")}</Link></p>;
+  const yearQuery = query.year === undefined ? "" : `&year=${year}`;
   const props = { userId: user.id, year };
   return <div className="planning">
     <header className="workspace-heading">
@@ -37,7 +39,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Sea
       <Link href="/transactions" className="inline-link">{t("Transaksi")} <Icon name="arrow" /></Link>
     </header>
     <nav className="planning-tabs" aria-label={t("Perancangan")}>
-      {tabs.map(([id, label, icon]) => <Link key={id} href={`/planning?tab=${id}`} prefetch={false} aria-current={tab === id ? "page" : undefined}>
+      {tabs.map(([id, label, icon]) => <Link key={id} href={`/planning?tab=${id}${yearQuery}`} prefetch={false} aria-current={tab === id ? "page" : undefined}>
         <Icon name={icon} size={17} />{label}
       </Link>)}
     </nav>

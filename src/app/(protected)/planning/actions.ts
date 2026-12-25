@@ -6,6 +6,7 @@ import { getTranslations } from "@/lib/i18n/server";
 import { WalletError } from "@/lib/finance/wallet-core";
 import { reviewLedger, CsvError } from "@/lib/finance/csv";
 import { splitShares } from "@/lib/finance/debts";
+import { formatMyr } from "@/lib/finance/money";
 import { savePlanning } from "@/lib/finance/planning";
 import { Prisma } from "@/generated/prisma/client";
 import { z } from "zod";
@@ -22,7 +23,9 @@ export async function planAction(form: FormData) {
     if (form.get("operation") === "previewSplit") {
       const names = z.string().max(1300).parse(form.get("guests")).split(",");
       const shares = splitShares(z.string().parse(form.get("amount")), names);
-      return { shares, splitId: crypto.randomUUID() };
+      return { shares: { own: formatMyr(shares.own), others: shares.others.map(item => ({
+        person: item.person, amount: formatMyr(item.amount),
+      })) }, splitId: crypto.randomUUID() };
     }
     await savePlanning(user.id, form);
     refresh();
@@ -56,7 +59,9 @@ export async function csvAction(form: FormData) {
     const content = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
     const result = await reviewLedger(user.id, content, digest === null ? undefined : z.string().parse(digest),
       form.get("walletId") ? z.string().max(100).parse(form.get("walletId")) : undefined);
-    if (digest === null) return { result };
+    if (digest === null) return { result: { ...result, preview: result.preview.map(row => ({
+      ...row, amount: formatMyr(row.amount),
+    })) } };
     refresh();
     return { message: t("Berjaya import {0} transaksi.", result.count) };
   } catch (error) {
