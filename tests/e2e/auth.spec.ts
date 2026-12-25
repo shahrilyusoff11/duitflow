@@ -23,13 +23,14 @@ test("a real database session opens only its owner's space and sign-out revokes 
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
   const nav = page.getByRole("navigation", { name: "Navigasi kewangan" });
   const profileButton = page.locator(".profile-menu summary");
-  const destinations = project === "mobile" ? page.locator(".profile-panel") : nav;
-  if (project === "mobile") await profileButton.press("Enter");
+  const destinations = project === "mobile" ? page.getByRole("dialog", { name: "Lagi" }) : nav;
+  const more = nav.getByRole("button", { name: "Lagi", exact: true });
+  if (project === "mobile") await more.press("Enter");
   await destinations.getByRole("link", { name: "Tetapan" }).press("Enter");
   await expect(page.getByRole("button", { name: "Mod terang" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Maklumat akaun" })).toContainText(`${project}@example.test`);
   await expect(page.getByRole("region", { name: "Privasi dan penghuraian AI" })).toContainText("Dimatikan");
-  if (project === "mobile") await profileButton.click();
+  if (project === "mobile") await more.click();
   await destinations.getByRole("link", { name: "Kategori" }).click();
   await expect(page.locator(".category-editor")).toHaveCount(10);
   const profile = await context.request.get("/api/profile?userId=someone-else");

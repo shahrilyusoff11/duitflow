@@ -11,10 +11,21 @@ test("dashboard shows a recurring bill and confirmation records its actual payme
 
   await page.goto("/dashboard");
   const nav = page.getByRole("navigation", { name: "Navigasi kewangan" });
-  const billsTab = nav.getByRole("link", { name: "Bil", exact: true });
+  const more = nav.getByRole("button", { name: "Lagi", exact: true });
+  const billsTab = nav.getByRole("link", { name: device === "mobile" ? "Bil berulang" : "Bil", exact: true });
+  const home = nav.getByRole("link", { name: device === "mobile" ? "Utama" : "Dashboard", exact: true });
+  const checkActive = async () => {
+    if (device === "mobile") {
+      await expect(more).toHaveAttribute("aria-current", "true");
+      await more.click();
+    }
+    await expect(billsTab).toHaveAttribute("aria-current", "page");
+    if (device === "mobile") await page.keyboard.press("Escape");
+  };
   const upcoming = page.getByRole("region", { name: "Bil akan datang", exact: true });
+  if (device === "mobile") await more.click();
   await billsTab.click();
-  await expect(billsTab).toHaveAttribute("aria-current", "page");
+  await checkActive();
   await expect(page.locator('.empty-card [data-mood="resting"]')).toBeVisible();
   await page.getByRole("link", { name: "Tambah bil", exact: true }).click();
   await expect(page).toHaveURL(/\/bills#tambah-bil$/);
@@ -32,14 +43,14 @@ test("dashboard shows a recurring bill and confirmation records its actual payme
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.screenshot({ path: testInfo.outputPath("bills.png"), fullPage: true });
 
-  await nav.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await home.click();
   await expect(upcoming.getByText("RM 129.00", { exact: true })).toHaveCount(2);
   await expect(upcoming.getByText("Synthetic internet", { exact: true })).toBeVisible();
   await expect(upcoming.getByText("Hari ini", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await upcoming.screenshot({ path: testInfo.outputPath("upcoming-bills.png") });
   await upcoming.getByRole("link", { name: "Rekod bayaran Synthetic internet" }).click();
-  await expect(billsTab).toHaveAttribute("aria-current", "page");
+  await checkActive();
   await expect(page.getByLabel("Keterangan")).toHaveValue("Synthetic internet");
   await expect(page.getByLabel("Amaun (MYR)")).toHaveValue("129.00");
   await expect(page.getByLabel("Tarikh", { exact: true })).toHaveValue(dueOn);
@@ -62,7 +73,7 @@ test("dashboard shows a recurring bill and confirmation records its actual payme
   await bill.getByLabel("Tarikh bil seterusnya").fill(yesterday);
   await bill.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(bill.locator("time")).toHaveAttribute("datetime", yesterday);
-  await nav.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await home.click();
   await upcoming.getByRole("link", { name: "1 bil tertunggak" }).click();
   await expect(page).toHaveURL(/\/bills#tertunggak$/);
   await expect(page.getByRole("heading", { name: "Tertunggak" })).toBeVisible();
@@ -79,10 +90,11 @@ test("dashboard shows a recurring bill and confirmation records its actual payme
 
   if (device === "mobile") {
     await page.setViewportSize({ width: 320, height: 720 });
+    await more.click();
     await billsTab.click();
-    await expect(billsTab).toHaveAttribute("aria-current", "page");
-    await expect(nav.getByRole("link")).toHaveCount(4);
-    await expect(page.getByRole("button", { name: "Catat pantas" })).toBeInViewport();
+    await checkActive();
+    await expect(nav.getByRole("link")).toHaveCount(3);
+    await expect(page.getByRole("button", { name: "Tambah transaksi" })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   }
 });

@@ -34,7 +34,13 @@ test("loans, goals, salary, annual review and CSV use the private ledger", async
   const press = (name: string) => main.getByRole("button", { name, exact: true }).click();
   const fill = (name: string, value: string) => main.getByLabel(name, { exact: true }).fill(value);
   const tab = async (name: string) => {
-    await main.getByRole("navigation").getByRole("link", { name, exact: true }).click();
+    if (device === "mobile") {
+      await page.getByRole("button", { name: /^(Lagi|More)$/ }).click();
+      const menu = page.getByRole("dialog");
+      const label = name === "Import & eksport" ? "Import & eksport CSV" : name;
+      await menu.getByRole("link", { name: label, exact: true }).click();
+      await expect(menu).toBeHidden();
+    } else await main.getByRole("navigation").getByRole("link", { name, exact: true }).click();
     await expect(main.getByRole("region", { name, exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth + 1)).toBe(true);
   };
@@ -43,7 +49,7 @@ test("loans, goals, salary, annual review and CSV use the private ledger", async
     await page.screenshot({ path: info.outputPath(name + ".png"), fullPage: true, animations: "disabled", scale: "css" });
   };
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Perancangan", exact: true }).filter({ visible: true }).first().click();
+  if (device === "desktop") await page.getByRole("link", { name: "Perancangan", exact: true }).click();
   await tab("Pecah bil");
   await fill("Jumlah bil (MYR)", "4000");
   await fill("Nama bil", "Lunch");

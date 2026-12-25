@@ -397,6 +397,7 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] Local Chromium checks cover one mobile transaction action on the dashboard, ledger and projects page, grouped **Lagi** navigation, keyboard dismissal and the desktop layout at 1025px. Quick entry saves optional project tags. See [local verification](docs/STATUS.md).
 - [x] Locally verified that protected planning forms wait for their handlers and use POST. Undated drafts, hidden salary wallet links, goal identity and selected report years survive the corresponding edits and navigation.
 - [x] Local web and Telegram checks agree on active bill names, the 30-day window, remaining budget at the warning boundary and duplicate matching with wallets on or off.
 - [x] Local Chromium checks cover wallet and tag details, masked MYR previews, year-specific CSV downloads, active mobile navigation and annual chart labels at 320px. English planning counts are checked for zero, one and two.

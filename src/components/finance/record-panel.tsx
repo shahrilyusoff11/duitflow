@@ -8,6 +8,7 @@ import { CategoryMark } from "./category-mark";
 import { PrivateAmount, PrivacyToggle } from "./privacy";
 import { MutationForm } from "./mutation-form";
 import { useWallets } from "./wallet-select";
+import { useFormReady } from "./use-form-ready";
 
 type RecordDetails = {
   id: string; categoryName: string; categoryId: string; type: "INCOME" | "EXPENSE";
@@ -28,13 +29,14 @@ export function RecordAssociations({ financialAccountId, tags }: Pick<RecordDeta
 
 export function RecordLink({ row, query, children }: { row: RecordDetails; query?: string; children: ReactNode }) {
   const t = useTranslations();
+  const ready = useFormReady();
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDialogElement>(null);
   const href = `/transactions/${row.id}${query ? "?" + query : ""}`;
   const income = row.type === "INCOME";
   useEffect(() => { if (open) panel.current?.showModal(); }, [open]);
   return <>
-    <Link href={href} prefetch={false} className="ledger-row" data-flow={row.type} aria-haspopup="dialog"
+    <Link href={href} prefetch={false} className="ledger-row" data-flow={row.type} aria-haspopup={ready ? "dialog" : undefined}
       aria-labelledby={`record-name-${row.id}`} aria-describedby={`record-category-${row.id} record-date-${row.id} record-amount-${row.id}`}
       onNavigate={event => { event.preventDefault(); setOpen(true); }}>
       {children}

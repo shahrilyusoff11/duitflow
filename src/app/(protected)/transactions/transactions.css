@@ -1,4 +1,3 @@
-.transactions-title > a, .transaction-entry .back-records { display: none; }
 @media (min-width: 1025px) and (min-height: 880px) {
   .transaction-entry { position: sticky; top: 24px; }
 }
@@ -57,13 +56,10 @@
 .records-pages a { min-height: 44px; align-content: center; text-decoration: underline; }
 .records-empty { color: var(--muted); padding-block: 32px; text-align: center; }
 .records-empty svg { margin: 0 auto 10px; }
-@media (max-width: 860px) {
-  .transactions-layout { grid-template-columns: 1fr; }
-  .transactions-title > a { display: inline-flex; }
-  .transaction-entry .back-records { display: flex; justify-content: center; margin-bottom: 12px; }
-  .back-records svg { rotate: 180deg; }
+@media (max-width: 1024px) {
+  .transactions-layout { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 380px), (min-width: 861px) and (max-width: 1320px) {
+@media (min-width: 1025px) and (max-width: 1320px) {
   .transaction-entry fieldset > label:has(select) { grid-column: 1 / -1; }
 }
 @media (max-width: 380px) {

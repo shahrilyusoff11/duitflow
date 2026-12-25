@@ -1,4 +1,5 @@
 const paths = {
+  menu: "M3 5h18M3 12h18M3 19h18",
   undo: "M9 5 3 11l6 6M4 11h10q7 0 7 8",
   eye: "M2 12q10-16 20 0-10 16-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
   eyeOff: "M3 3l18 18M6 6.9Q3.7 8.6 2 12q6 10 14 6M10 4.2Q17 3 22 12l-2.4 3.4M10 10a3 3 0 0 0 4 4",
@@ -40,5 +41,5 @@ const paths = {
 } as const;
 
 export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={paths[name]} /></svg>;
+  return <svg data-icon={name} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={paths[name]} /></svg>;
 }

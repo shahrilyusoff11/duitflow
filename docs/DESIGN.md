@@ -11,11 +11,15 @@ the exact numbers. The two flow cards open the corresponding ledger when
 signed in.
 
 On wider screens the sidebar has seven destinations. Enabling Multi-Wallet
-adds Wallet as the eighth. At 1024 CSS pixels and below the bottom bar keeps
-Dashboard, Transactions, Bills and Budgets around a central **+**. Planning,
-Categories, Settings and the optional Wallet move into the profile menu
-alongside sign-out. The current destination has an active highlight.
-Compact phones label Dashboard **Utama**. Transaction details open in a
+adds Wallet as the eighth. At 1024 CSS pixels and below the bottom bar
+shows Home, Transactions, **+**, Budgets and More. The central orange
+button opens transaction entry. The current destination uses a soft
+lavender highlight. More groups recurring bills and the optional wallet
+with debt and split tools, followed by planning, reports and settings.
+The profile menu contains sign-out. On mobile the dashboard starts with
+monthly totals, then optional wallet balances and bill and budget links.
+The ledger keeps its filters while the entry dialog is open. Optional
+project tags expand beneath the date and wallet fields. Transaction details open in a
 dialog that sits at the bottom on phones. Each row retains its direct URL.
 Both detail views show tags and respect the wallet visibility setting.
 The annual report uses the same yellow for net as the dashboard. The

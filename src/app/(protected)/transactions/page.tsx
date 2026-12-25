@@ -56,7 +56,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   ];
   const direction = type ?? category?.transactionType;
   return <>
-    <header className="workspace-heading transactions-title"><h1 className="account-title">{t("Transaksi")}</h1><a className="button" href="#tambah"><Icon name="plus" size={16} />{t("Tambah transaksi")}</a></header>
+    <header className="workspace-heading"><h1 className="account-title">{t("Transaksi")}</h1></header>
     <div className="transactions-layout">
       <section className="transaction-records" id="rekod" tabIndex={-1} aria-labelledby="records-heading">
         <UndoDelete undo={result.undo} />
@@ -90,7 +90,10 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         {result.rows.length ? <TransactionLedger grouped rows={result.rows} query={ledgerQuery(filters)} /> :
           <div className="records-empty">
             <WalletMascot mood={result.total || active.length ? "searching" : "welcome"} />
-            <p>{result.total ? t("Tiada rekod pada halaman ini.") : active.length ? t("Tiada transaksi sepadan dengan penapis anda.") : t("Belum ada transaksi. Mulakan dengan catatan pertama anda.")}</p>
+            <p>{result.total ? t("Tiada rekod pada halaman ini.") : active.length ? t("Tiada transaksi sepadan dengan penapis anda.") : <>
+              <span className="desktop-only">{t("Belum ada transaksi. Mulakan dengan catatan pertama anda.")}</span>
+              <span className="mobile-only">{t("Belum ada transaksi. Tekan + di bawah untuk catatan pertama anda.")}</span>
+            </>}</p>
             {result.total > 0 ? <Link className="text-link" href={ledgerHref({ ...filters, page: 1 })}>{t("Halaman pertama")}</Link> :
               active.length > 0 && <Link className="text-link" href="/transactions#rekod">{t("Papar semua transaksi")}</Link>}
           </div>}
@@ -100,11 +103,10 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           {result.page * result.pageSize < result.total && <Link href={ledgerHref({ ...filters, page: result.page + 1 })}>{t("Seterusnya")}</Link>}
         </nav>}
       </section>
-      <section className="transaction-entry" id="tambah" tabIndex={-1} aria-labelledby="entry-heading">
+      <section className="transaction-entry desktop-only" id="tambah" tabIndex={-1} aria-labelledby="entry-heading">
         <header><span className="entry-icon"><Icon name="plus" size={20} /></span><h2 id="entry-heading">{t("Tambah transaksi")}</h2></header>
         {categories.length ? <MutationForm operation="createTransaction" label={t("Tambah transaksi")}><TransactionFields categories={categories} /></MutationForm> :
           <p className="entry-no-categories"><Link className="text-link" href="/categories">{t("Tambah kategori dahulu")}</Link></p>}
-        <a className="inline-link back-records" href="#rekod">{t("Lihat rekod")} <Icon name="down" size={16} /></a>
       </section>
     </div>
   </>;

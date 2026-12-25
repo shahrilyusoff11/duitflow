@@ -72,7 +72,7 @@ export async function Projects({ userId }: { userId: string }) {
   return <div className="plan-stack">
     <div className="account-card plan-note">
       <div className="plan-row"><h2>{t("Projek & tag")}</h2>
-        <Link className="inline-link" href="/transactions#tambah">{t("Tambah transaksi")} <Icon name="arrow" /></Link></div>
+        <Link className="inline-link desktop-only" href="/transactions#tambah">{t("Tambah transaksi")} <Icon name="arrow" /></Link></div>
       <p>{t("Tambah hingga lapan tag pada transaksi baharu atau sedia ada. Pisahkan dengan koma. Setiap projek merangkumi semua tarikh dan satu transaksi boleh muncul dalam beberapa projek.")}</p>
       <Link className="text-link" href="/transactions">{t("Pilih transaksi sedia ada")}</Link>
     </div>

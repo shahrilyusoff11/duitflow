@@ -52,7 +52,10 @@ export async function RecentActivity({ hasCategories, rows, period, spendingDays
       <div className="dashboard-empty empty-ledger">
         <WalletMascot mood="welcome" />
         <h3>{t("Belum ada transaksi bulan ini")}</h3>
-        {hasCategories ? <p>{t("Gunakan")} <strong>{t("Tambah transaksi")}</strong> {t("untuk mencatat pendapatan atau belanja. Anda juga boleh mencatat melalui Telegram.")}</p> :
+        {hasCategories ? <>
+          <p className="mobile-only">{t("Tekan + di bawah untuk mencatat pendapatan atau belanja. Anda juga boleh mencatat melalui Telegram.")}</p>
+          <p className="desktop-only">{t("Gunakan")} <strong>{t("Tambah transaksi")}</strong> {t("untuk mencatat pendapatan atau belanja. Anda juga boleh mencatat melalui Telegram.")}</p>
+        </> :
           <p>{t("Pilih")} <strong>{t("Tambah kategori")}</strong> {t("dahulu untuk mula mencatat transaksi.")}</p>}
         <Link className="activity-link" href="/settings#telegram"><Icon name="chat" size={16} />{t("Tetapan Telegram")}</Link>
       </div>}

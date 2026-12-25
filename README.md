@@ -23,6 +23,9 @@ web transaction deletion.
 [Multi-Wallet](#multi-wallet) are available after sign-in. Wallets are
 optional and default to OFF. Turn them on under **Tetapan → Multi-Wallet**.
 
+The mobile navigation and entry changes described below are local to this
+checkout. The hosted release still uses the earlier navigation.
+
 - [Implementation evidence and acceptance status](docs/STATUS.md)
 - [Actual Vercel setup and release record](docs/VERCEL_SETUP.md)
 - [Deployment plan and approval checklist](docs/DEPLOYMENT.md)
@@ -92,10 +95,11 @@ chart includes an expandable table of exact MYR values.
 ## Review a month in the signed-in app
 
 The desktop sidebar has seven destinations, or eight with **Dompet** enabled.
-On smaller screens the bottom bar opens the dashboard, transactions, bills
-and budgets. Use the central **+** to record a transaction. The profile menu
-holds **Perancangan**, **Kategori**, **Tetapan**, **Log keluar** and, when
-Multi-Wallet is on, **Dompet**.
+At widths up to 1024px, the bottom bar shows **Utama**, **Transaksi**,
+**+**, **Bajet** and **Lagi**. Tap **+** from any signed-in page to add
+income or spending. **Lagi** opens recurring bills, planning tools,
+reports, categories, settings and, when enabled, **Dompet**.
+Open your profile to sign out.
 
 **Sembunyi amaun** masks currency figures across the signed-in interface.
 The browser remembers the choice. Percentages, chart shapes, descriptions
@@ -122,7 +126,7 @@ limits. Check individual warnings even when the total is positive. Choose
 a category to check its records or choose **Tetapkan had** to add a budget
 there. Saving a limit opens its month and highlights the category.
 
-Choose **Tambah transaksi** on the dashboard to record income or spending.
+Use **+** on mobile or **Tambah transaksi** on the desktop dashboard.
 The date starts at today in Malaysia for the current month, or the first day
 of the selected month. You can change it. If you save to another month,
 **Lihat bulan tersebut** opens that month's dashboard.
@@ -130,14 +134,17 @@ of the selected month. You can change it. If you save to another month,
 Choose a frequent category or use **Isi dengan ayat** for one transaction,
 for example `Makan nasi ayam RM12 tadi`. DuitFlow prepares an editable draft
 using its local parser. The draft keeps the date in the form unless the
-sentence supplies a date. Review the amount, category and date, then save.
+sentence supplies a date. Expand **Projek & tag** to include optional
+comma-separated tags. Review the amount, category and date, then save.
 
 When a category has spending in both months, the dashboard can highlight
 the largest change in MYR and show its percentage. The current month uses
 the same number of elapsed days in both months. A completed savings goal
 appears when a web or linked Telegram goal reaches its recorded target.
 
-The summary links to recent activity, bills, budgets and spending by category.
+On mobile the monthly summary comes first, followed by optional wallet
+balances, bill and budget shortcuts, then recent activity. Desktop also
+offers shortcuts to recent activity and spending by category or the trend.
 Budgets at or over their limit appear first, followed by warnings. Select a
 budget category to inspect its expenses. In **Trend enam bulan**, choose
 **Belanja sahaja** to rescale the chart around expenses. Expand **Lihat angka
@@ -151,9 +158,10 @@ had expenses. The calendar starts on the highest-spending day. Tap a highlighted
 date or use the arrow keys, then choose **Lihat rekod** to inspect that day's
 expenses.
 
-On **Transaksi**, review the records first. On phones, **Tambah transaksi**
-jumps to the form and **Lihat rekod** returns to the list. A validation
-error keeps the draft in place so you can correct it.
+On **Transaksi**, review the records and filters. The desktop form is next
+to the list. On mobile, **+** opens the same dialog as on the dashboard
+without leaving the filtered list. A validation error keeps the draft
+in place so you can correct it.
 Totals cover all matching pages. **Cari dan tapis** offers
 shortcuts for today, this month and last month in Malaysia. Remove a filter
 individually or use **Kosongkan penapis**. Records are grouped by Malaysian
@@ -173,6 +181,7 @@ it in batches. See [the design decisions](docs/DECISIONS.md).
 ![Dashboard on desktop](docs/screenshots/dashboard-desktop.png)
 
 [Mobile dashboard](docs/screenshots/dashboard-mobile.png) ·
+[More menu](docs/screenshots/more-mobile.png) ·
 [Adding a transaction on mobile](docs/screenshots/quick-entry-mobile.png)
 
 [Reviewing limits before copying on desktop](docs/screenshots/budget-copy-desktop.png) ·
@@ -242,7 +251,8 @@ change it under **Dompet → Urus dompet**.
 
 ## Planning
 
-Open **Perancangan** in the sidebar, dashboard or mobile profile menu.
+Open **Perancangan** in the desktop sidebar or select a tool under **Lagi**
+on mobile.
 The pages require a signed-in session. They use Malaysian dates and MYR.
 The public demo has no access to these tools.
 [Preview the debt tracker with synthetic records](docs/screenshots/planning-debts-desktop.png).
@@ -290,7 +300,8 @@ budgets, opening balances, transfers, corrections or settings.
 | Public demo | Immutable synthetic snapshot isolated from real accounts and provider calls |
 
 Recorded net means income minus recorded expenses for the selected period.
-Open the **Bil** tab to see overdue, scheduled, paused and completed bills.
+Open **Bil** on desktop or **Lagi → Bil berulang** on mobile to see
+overdue, scheduled, paused and completed bills.
 Use a distinct name for each active bill, ignoring letter case. If older bills
 share a name, use the web list to rename one or select a specific bill.
 The dashboard shows a 30-day forecast with a link to the bill list.

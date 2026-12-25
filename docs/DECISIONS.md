@@ -1,5 +1,19 @@
 # Decisions
 
+## 2026-12-25 — Mobile navigation and transaction entry
+
+Keep one transaction entry point in the signed-in bottom bar through
+1024 CSS pixels. Open the existing quick dialog from **+**, including
+optional project tags, the selected month on Dashboard and Budgets, and
+the wallet selector when enabled. Keep the desktop dashboard action and
+the form beside the desktop ledger. Actions for adding bills, categories,
+wallets and budgets still belong to their respective pages.
+
+Use **Lagi** for grouped links to tools and settings. Keep sign-out in
+the profile menu. The mobile links and desktop planning tabs share their
+destinations and carry a selected report year between planning pages.
+The mobile dashboard keeps bill and budget warnings above recent activity.
+
 ## 2026-12-25 — Consistency across web, CSV and Telegram
 
 - Compare transactions by owner, Malaysian date, direction, exact MYR,

@@ -73,7 +73,11 @@ export function EntryFields({ categories, initialDate, quick = false }: {
       <label>{t("Keterangan")}<input name="description" defaultValue={draft?.description} placeholder={t("Contoh: Makan tengah hari")} maxLength={500} required /></label>
       <label>{t("Tarikh")}<input ref={date} name="occurredOn" type="date" defaultValue={draft?.occurredOn ?? initialDate} min="2000-01-01" max="2100-12-31" required /></label>
       <WalletSelect initial={draft?.walletId} />
-      {!quick && <label>{t("Projek & tag")}<input name="tags" maxLength={350} placeholder={t("Percutian, Keluarga")} /></label>}
     </Fragment>
+    {quick ? <details className="entry-tags">
+      <summary><Icon name="tag" />{t("Projek & tag")}<Icon name="chevron" size={16} /></summary>
+      <input aria-label={t("Projek & tag")} name="tags" maxLength={350} placeholder={t("Percutian, Keluarga")} />
+      <p>{t("Pisahkan tag dengan koma.")}</p>
+    </details> : <label>{t("Projek & tag")}<input name="tags" maxLength={350} placeholder={t("Percutian, Keluarga")} /></label>}
   </>;
 }

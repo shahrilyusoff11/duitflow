@@ -51,17 +51,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           initialDate={today.startsWith(period) ? today : `${period}-01`} /> : <Link className="button" href="/categories">{t("Tambah kategori")}</Link>}
       </div>
     </header>
-    {wallets.enabled && <section className="wallet-strip" aria-label={t("Dompet")}>
-      <Link href="/wallets"><span><Icon name="wallet" />{t("Baki hari ini")}</span>
-        <strong>{wallets.rows.length ? <PrivateAmount>{formatMyr(wallets.total)}</PrivateAmount> : t("Tambah dompet pertama")}</strong>
-      </Link>
-      {wallets.rows.map(w => <Link key={w.id} href={`/transactions?walletId=${encodeURIComponent(w.id)}`}>
-        <span>{w.name}</span><strong><PrivateAmount>{formatMyr(w.balance)}</PrivateAmount></strong>
-      </Link>)}
-      <Link href="/wallets" className="inline-link">{t("Urus dompet")} <Icon name="arrow" /></Link>
-    </section>}
     <div className="month-overview month-change" key={period}>
       <Summary totals={dashboard} period={period} linkRecords />
+      {wallets.enabled && <section className="wallet-strip" aria-label={t("Dompet")}>
+        <Link href="/wallets"><span><Icon name="wallet" />{t("Baki hari ini")}</span>
+          <strong>{wallets.rows.length ? <PrivateAmount>{formatMyr(wallets.total)}</PrivateAmount> : t("Tambah dompet pertama")}</strong>
+        </Link>
+        {wallets.rows.map(w => <Link key={w.id} href={`/transactions?walletId=${encodeURIComponent(w.id)}`}>
+          <span>{w.name}</span><strong><PrivateAmount>{formatMyr(w.balance)}</PrivateAmount></strong>
+        </Link>)}
+        <Link href="/wallets" className="inline-link">{t("Urus dompet")} <Icon name="arrow" /></Link>
+      </section>}
       {change && compared && <div className="spending-insight">
         <Icon name="sparkle" />
         <p>{t(change.increased ? "Belanja {0} naik {1}% berbanding bulan lalu." : "Belanja {0} turun {1}% berbanding bulan lalu.",
@@ -80,7 +80,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           </a>)}
         </nav>}
     </div>
-    <Link className="inline-link planning-mobile" href="/planning"><Icon name="briefcase" />{t("Perancangan")} <Icon name="arrow" /></Link>
     <div className="dashboard-activity">
       <div className="dashboard-column">
         <RecentActivity hasCategories={categories.length > 0} rows={dashboard.recent} period={period} spendingDays={dashboard.spendingDays} />

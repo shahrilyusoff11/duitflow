@@ -92,24 +92,22 @@
 .import-preview > div { padding-block: 8px; border-bottom: 1px solid var(--line); }
 .import-preview [data-skipped="true"] { color: var(--muted); }
 .planning input[type="file"]::file-selector-button { text-decoration: underline; margin-right: 8px; cursor: pointer; }
-@media (min-width: 821px) and (max-width: 1200px) {
+@media (min-width: 1025px) and (max-width: 1200px) {
   .planning-tabs a { padding-inline: 8px; font-size: 13px; }
   .planning-tabs svg { display: none; }
 }
+@media (max-width: 1024px) {
+  .planning-tabs { display: none; }
+}
 @media (max-width: 820px) {
   .plan-columns { grid-template-columns: minmax(0, 1fr); }
-  .planning-tabs a { padding: 7px 9px; font-size: 13px; }
 }
 @media (max-width: 500px) {
-  .planning-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .planning-tabs a { line-height: 1.2; }
-  .planning-tabs a:last-child { grid-column: 1 / -1; justify-content: center; }
   .plan-figures { gap: 8px; grid-template-columns: repeat(2,minmax(0,1fr)); }
   .plan-figures div { padding: 15px 12px; border-radius: 16px; }
   .plan-figures div:nth-child(3) { grid-column: 1 / -1; }
   .plan-figures dd { font-size: clamp(17px,4.9vw,23px); }
   .plan-figures dt { font-size: 12px; }
-  .planning .workspace-heading .inline-link { display: none; }
   .planning .account-card { padding: 16px; }
   .planning .account-card h2 { font-size: 21px; }
   .planning .plan-year .button { padding-inline: 14px; }

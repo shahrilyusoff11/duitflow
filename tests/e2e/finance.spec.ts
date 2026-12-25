@@ -1,5 +1,21 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { fixtureSessionCookie } from "../helpers/session-cookie";
+
+async function ledgerEntry(page: Page, mobile: boolean) {
+  if (mobile) await page.getByRole("button", { name: "Tambah transaksi", exact: true }).click();
+  const add = mobile ? page.getByRole("dialog", { name: "Tambah transaksi" }) : page.locator("#tambah form");
+  const category = add.getByRole("combobox", { name: "Kategori", exact: true });
+  const type = add.getByRole("combobox", { name: "Jenis", exact: true });
+  const choose = async (direction: string) => {
+    if (mobile) await add.getByRole("radiogroup").getByText(direction === "INCOME" ? "Pendapatan" : "Perbelanjaan").click();
+    else await type.selectOption(direction);
+  };
+  const submit = add.getByRole("button", { name: mobile ? "Simpan transaksi" : "Tambah transaksi", exact: true });
+  if (mobile) await expect(add.getByRole("radio", { name: "Perbelanjaan" })).toBeChecked();
+  else await expect(type).toHaveValue("EXPENSE");
+  await expect(category).toHaveValue("");
+  return { add, category, choose, submit };
+}
 
 test("workspace loading respects motion preferences and disappears when records arrive", async ({ page, context }, testInfo) => {
   const mobile = testInfo.project.name.startsWith("mobile");
@@ -26,7 +42,7 @@ test("workspace loading respects motion preferences and disappears when records 
   await layout;
   const loading = page.getByRole("status").filter({ hasText: mobile ? "Loading your records…" : "Memuatkan rekod anda…" });
   try {
-    await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+    await page.getByRole("link", { name: mobile ? "Home" : "Dashboard", exact: true }).click();
     await expect(loading).toBeVisible();
     await expect(loading.locator(".wallet-coin")).toHaveCSS("animation-name", "coin-toss");
     await expect(loading.locator(".loading-stripe")).toBeInViewport({ ratio: 1 });
@@ -90,7 +106,7 @@ test("dashboard quick entry keeps errors editable and refreshes totals, alerts a
   await expect(page.getByRole("status").locator(".wallet-wink")).toHaveCSS("animation-name", "wallet-wink");
   await expect(page.getByRole("status").locator("time")).toHaveAttribute("datetime", "2026-11-12");
   await expect(page.locator(".net-panel .metric-amount")).toHaveText("RM 2,362.00");
-  await expect(page.getByRole("link", { name: "6 transaksi" })).toBeVisible();
+  if (device === "desktop") await expect(page.getByRole("link", { name: "6 transaksi" })).toBeVisible();
   await expect(page.getByRole("link", { name: "1 amaran bajet" })).toBeVisible();
   await expect(page.locator(".activity-ledger .ledger-row")).toHaveCount(5);
   await page.getByRole("button", { name: "Tutup pemberitahuan" }).click();
@@ -179,7 +195,7 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/categories");
-  if (device === "mobile") await page.locator(".profile-menu summary").click();
+  if (device === "mobile") await page.getByRole("button", { name: "Lagi", exact: true }).click();
   await expect(page.getByRole("link", { name: "Kategori", exact: true })).toHaveAttribute("aria-current", "page");
   if (device === "mobile") await page.keyboard.press("Escape");
   const createCategory = page.locator("form").filter({ has: page.getByRole("button", { name: "Tambah kategori", exact: true }) });
@@ -194,26 +210,22 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
 
   await page.goto("/transactions");
   if (device === "mobile") {
-    await page.getByRole("link", { name: "Tambah transaksi", exact: true }).click();
-    await expect(page.locator("#tambah")).toBeInViewport();
-    await page.getByRole("link", { name: "Lihat rekod" }).click();
+    await expect(page.locator("#tambah")).toBeHidden();
+    await expect(page.getByRole("link", { name: "Tambah transaksi" })).toHaveCount(0);
     await expect(page.locator("#rekod")).toBeInViewport();
   }
-  const add = page.locator("form").filter({ has: page.getByRole("button", { name: "Tambah transaksi", exact: true }) });
-  const entryCategory = add.getByRole("combobox", { name: "Kategori", exact: true });
-  const entryType = add.getByRole("combobox", { name: "Jenis", exact: true });
+  const { add, category: entryCategory, choose, submit } = await ledgerEntry(page, device === "mobile");
   await expect(entryCategory.getByRole("option", { name: "Gaji", exact: true })).toHaveCount(0);
   await entryCategory.selectOption({ label: "Synthetic meals" });
-  await entryType.selectOption("INCOME");
+  await choose("INCOME");
   await expect(entryCategory).toHaveValue("");
   await expect(entryCategory.getByRole("option", { name: "Synthetic meals" })).toHaveCount(0);
   await entryCategory.selectOption({ label: "Gaji" });
-  await entryType.selectOption("EXPENSE");
+  await choose("EXPENSE");
   await expect(entryCategory).toHaveValue("");
   await entryCategory.selectOption({ label: "Synthetic meals" });
   await add.getByLabel("Keterangan", { exact: true }).fill("Synthetic lunch");
   await add.getByLabel("Tarikh", { exact: true }).fill("2026-11-01");
-  const submit = add.getByRole("button", { name: "Tambah transaksi", exact: true });
   await add.getByLabel("Amaun (MYR)").fill("80.123");
   await submit.click();
   await expect(add.getByRole("alert")).toBeVisible();
@@ -222,8 +234,9 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await expect(entryCategory.locator("option:checked")).toHaveText("Synthetic meals");
   await add.getByLabel("Amaun (MYR)").fill("RM80");
   await submit.click();
-  await expect(add.getByLabel("Keterangan")).toHaveValue("");
-  await expect(add.getByRole("status").locator('[data-mood="saved"]')).toBeVisible();
+  if (device === "mobile") await expect(add).toBeHidden();
+  else await expect(add.getByLabel("Keterangan")).toHaveValue("");
+  await expect(page.getByRole("status").locator('[data-mood="saved"]')).toBeVisible();
   await expect(page.getByRole("link", { name: "Synthetic lunch", exact: true })).toBeVisible();
 
   await page.goto("/budgets?month=2026-11");
@@ -266,7 +279,10 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await expect(page.locator('.records-empty [data-mood="searching"]')).toBeVisible();
   await page.getByText("Cari dan tapis").click();
   await filter.getByRole("link", { name: "Tetapkan semula" }).click();
-  await page.getByRole("link", { name: "Synthetic lunch", exact: true }).click();
+  const lunch = page.getByRole("link", { name: "Synthetic lunch", exact: true });
+  // Before hydration the record is a direct link to its full details page.
+  await expect(lunch).toHaveAttribute("aria-haspopup", "dialog");
+  await lunch.click();
   await expect(page.getByRole("dialog", { name: "Butiran transaksi" })).toBeVisible();
   await page.getByRole("link", { name: "Ubah transaksi" }).click();
   await expect(page.getByRole("heading", { name: "Butiran transaksi", exact: true })).toBeVisible();
@@ -307,7 +323,8 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await budget.getByRole("button", { name: "Sahkan padam", exact: true }).click();
   await expect(budget).toHaveCount(0);
   await page.goto("/transactions");
-  await page.getByRole("link", { name: "Synthetic lunch", exact: true }).click();
+  await expect(lunch).toHaveAttribute("aria-haspopup", "dialog");
+  await lunch.click();
   await expect(page.getByRole("heading", { name: "Butiran transaksi", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Padam transaksi", exact: true }).click();
   await page.getByRole("button", { name: "Sahkan padam", exact: true }).click();
@@ -341,17 +358,22 @@ test("populated dashboard keeps activity, trend, bills and budgets usable", asyn
     ["Barang dapur contoh", "Keperluan Rumah", "EXPENSE", "48.50"],
   ];
   await page.goto("/transactions");
-  const add = page.locator("#tambah form");
   for (const [index, [description, category, type, amount]] of entries.entries()) {
-    await add.getByRole("combobox", { name: "Jenis", exact: true }).selectOption(type);
+    const { add, choose, submit } = await ledgerEntry(page, device === "mobile");
+    await choose(type);
     await add.getByRole("combobox", { name: "Kategori", exact: true }).selectOption({ label: category });
     await add.getByLabel("Amaun (MYR)").fill(amount);
     await add.getByLabel("Keterangan").fill(description);
     await add.getByLabel("Tarikh").fill(`2026-08-0${index + 1}`);
-    await add.getByRole("button", { name: "Tambah transaksi" }).click();
+    await submit.click();
     await expect(page.getByRole("link", { name: description, exact: true })).toBeVisible();
-    await expect(add.getByRole("combobox", { name: "Jenis", exact: true })).toHaveValue("EXPENSE");
-    await expect(add.getByRole("combobox", { name: "Kategori", exact: true })).toHaveValue("");
+    if (device === "mobile") {
+      await expect(add).toBeHidden();
+      await page.getByRole("button", { name: "Tutup pemberitahuan" }).click();
+    } else {
+      await expect(add.getByRole("combobox", { name: "Jenis", exact: true })).toHaveValue("EXPENSE");
+      await expect(add.getByRole("combobox", { name: "Kategori", exact: true })).toHaveValue("");
+    }
   }
   await page.screenshot({ path: testInfo.outputPath("transactions.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
@@ -369,7 +391,8 @@ test("populated dashboard keeps activity, trend, bills and budgets usable", asyn
   await expect(budgets.getByText(/sekurang-kurangnya 80%/)).toBeVisible();
   await expect(budgets.getByRole("heading", { level: 3 }).first()).toHaveText("Makanan & Minuman");
   const shortcuts = page.getByRole("navigation", { name: "Bahagian dashboard" });
-  await expect(shortcuts.getByRole("link", { name: "5 transaksi" })).toHaveAttribute("href", "#terkini");
+  if (device === "mobile") await expect(shortcuts.getByRole("link")).toHaveCount(2);
+  else await expect(shortcuts.getByRole("link", { name: "5 transaksi" })).toHaveAttribute("href", "#terkini");
   await expect(shortcuts.getByRole("link", { name: "4 bil akan datang" })).toHaveAttribute("href", "#bil");
   await expect(bills.getByText("2 hari lagi")).toBeVisible();
   await expect(bills.getByText("RM 2,034.50", { exact: true })).toBeVisible();

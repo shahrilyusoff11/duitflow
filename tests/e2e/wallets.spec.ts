@@ -27,7 +27,15 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   await expect(toggle).toBeChecked();
   await capture("wallet-switch");
   await main.getByRole("link", { name: "Tambah dompet pertama" }).click();
-  if (device === "mobile") await expect(page.locator('.profile-panel a[href="/wallets"]')).toHaveAttribute("aria-current", "page");
+  if (device === "mobile") {
+    const more = page.getByRole("button", { name: "Lagi", exact: true });
+    await expect(more).toHaveAttribute("aria-current", "true");
+    await more.click();
+    const menu = page.getByRole("dialog", { name: "Lagi" });
+    await expect(menu.getByRole("link", { name: "Dompet", exact: true })).toHaveAttribute("aria-current", "page");
+    await capture("more-wallet");
+    await menu.getByRole("button", { name: "Tutup" }).click();
+  }
   const form = main.locator("#new-wallet");
   const add = async (name: string, kind: string, amount: string) => {
     await form.getByLabel("Nama dompet").fill(name);
@@ -52,7 +60,11 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   await page.goto("/dashboard");
   const strip = main.getByRole("region", { name: "Dompet" });
   await expect(strip).toContainText("RM 530.50");
-  await press("Tambah transaksi");
+  if (device === "mobile") {
+    const summary = main.locator(".summary-grid");
+    expect((await strip.boundingBox())!.y).toBeGreaterThan((await summary.boundingBox())!.y);
+  }
+  await page.getByRole("button", { name: "Tambah transaksi", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator("select[name=walletId] option:checked")).toHaveText("TNG");
   await dialog.getByLabel("Amaun (MYR)").fill("12.50");

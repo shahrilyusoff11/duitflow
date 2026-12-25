@@ -2,10 +2,12 @@
 
 import { useTranslations } from "@/components/language";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { loadQuickEntry, mutateFinance } from "@/app/(protected)/actions";
 import { Icon } from "@/components/icon";
 import { EntryFields } from "./entry-fields";
+import { useFormReady } from "./use-form-ready";
 import { PrivacyToggle } from "./privacy";
 import type { Categories } from "./views";
 import { WalletMascot } from "./wallet-mascot";
@@ -14,6 +16,8 @@ import "./quick-transaction.css";
 
 export function QuickTransaction({ period, categories, initialDate }: { period?: string; categories?: Categories; initialDate?: string }) {
   const t = useTranslations();
+  const pathname = usePathname();
+  const ready = useFormReady();
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [loading, startLoading] = useTransition();
@@ -24,37 +28,45 @@ export function QuickTransaction({ period, categories, initialDate }: { period?:
   const [pending, startSaving] = useTransition();
   const [error, setError] = useState("");
   const [savedDate, setSavedDate] = useState("");
-  const otherMonth = savedDate && (!period || !savedDate.startsWith(period));
+  const dashboardMonth = period ?? (pathname === "/dashboard" ? date?.slice(0, 7) : undefined);
+  const otherMonth = savedDate && (!dashboardMonth || !savedDate.startsWith(dashboardMonth));
 
   useEffect(() => {
-    if (open) {
-      dialog.current?.showModal();
-      dialog.current?.querySelector<HTMLInputElement>('input[name="amount"]')?.focus();
-    }
-  }, [open, choices]);
+    if (open) dialog.current?.showModal();
+  }, [open]);
 
   useEffect(() => {
-    if (!savedDate || (period && otherMonth)) return;
+    if (open && !loading) dialog.current?.querySelector<HTMLInputElement>('input[name="amount"]')?.focus();
+  }, [open, loading]);
+
+  useEffect(() => {
+    if (!savedDate || (dashboardMonth && otherMonth)) return;
     const timeout = setTimeout(() => setSavedDate(""), otherMonth ? 9000 : 5000);
     return () => clearTimeout(timeout);
-  }, [savedDate, otherMonth, period]);
+  }, [savedDate, otherMonth, dashboardMonth]);
+
+  function openEntry() {
+    setError("");
+    setSavedDate("");
+    setOpen(true);
+    if (!floating) return;
+    setOptions(undefined);
+    startLoading(async () => {
+      const month = ["/dashboard", "/budgets"].includes(pathname)
+        ? new URLSearchParams(location.search).get("month") ?? undefined : undefined;
+      try { setOptions(await loadQuickEntry(month)); }
+      catch { setError(t("Sambungan terganggu. Sila cuba lagi.")); }
+    });
+  }
 
   return <>
-    <button className={floating ? "button nav-add" : "button"} type="button" aria-haspopup="dialog"
-      aria-label={floating ? t("Catat pantas") : t("Tambah transaksi")} onClick={() => {
-      setError("");
-      setSavedDate("");
-      setOpen(true);
-      if (floating) {
-        setOptions(undefined);
-        startLoading(async () => {
-          const month = ["/dashboard", "/budgets"].includes(location.pathname)
-            ? new URLSearchParams(location.search).get("month") ?? undefined : undefined;
-          try { setOptions(await loadQuickEntry(month)); }
-          catch { setError(t("Sambungan terganggu. Sila cuba lagi.")); }
-        });
-      }
-    }}><Icon name="plus" size={floating ? 26 : 18} /><span>{floating ? t("Catat pantas") : t("Tambah transaksi")}</span></button>
+    <button className={floating ? "button nav-add" : "button desktop-only"} type="button" aria-haspopup="dialog" disabled={!ready} onClick={openEntry}>
+      <Icon name="plus" size={floating ? 26 : 18} />
+      {floating ? <>
+        <span className="desktop-only">{t("Catat pantas")}</span>
+        <span className="mobile-only sr-only">{t("Tambah transaksi")}</span>
+      </> : t("Tambah transaksi")}
+    </button>
     {open && <dialog className="quick-entry" ref={dialog} aria-labelledby="quick-heading"
       onCancel={(event) => { if (pending) event.preventDefault(); }}
       onClose={() => setOpen(false)}>

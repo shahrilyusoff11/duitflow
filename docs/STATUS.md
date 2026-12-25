@@ -8,6 +8,37 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Mobile navigation and transaction entry — 25 December 2026
+
+These changes are local to the checkout. No deployment, database migration,
+provider change or live financial activity was part of this update.
+
+- **Bottom bar.** At widths up to 1024px, the signed-in workspace shows
+  **Utama**, **Transaksi**, **+**, **Bajet** and **Lagi**. The orange plus
+  opens one transaction dialog. **Lagi** groups bills, planning, reports,
+  categories, settings and the optional wallet. Sign-out stays in the
+  profile menu.
+- **Dashboard and ledger.** Mobile shows the monthly summary before
+  wallets and keeps the bill and budget links above recent transactions.
+  The ledger has no second visible entry form on mobile. The desktop
+  dashboard button and side-by-side ledger form remain available.
+  The quick dialog supports optional project tags on both layouts.
+
+Local checks passed on Node 26.11.1 with `npm run lint`, `npm run typecheck`,
+`npm test` (657 tests in 23 files), `npm run build`,
+`npm run test:e2e -- --workers=4` (62 desktop and mobile Chromium tests)
+and `git diff --check`. Synthetic sessions used disposable PostgreSQL.
+Browser checks cover navigation across pages, the 1024px breakpoint,
+the 320px English dark layout, keyboard focus, wallet visibility, tag
+storage and a selected report year across tools. The tests caught a
+duplicate action after navigation and an amount field that missed
+focus while categories loaded. Both are fixed. Record links advertise
+the dialog once its handler is ready and keep the full-page fallback.
+
+[Dashboard](screenshots/dashboard-mobile.png) ·
+[More menu](screenshots/more-mobile.png) ·
+[Transaction entry](screenshots/quick-entry-mobile.png)
+
 ## Local consistency fixes — 25 December 2026
 
 The following changes are in the working tree after the production release
