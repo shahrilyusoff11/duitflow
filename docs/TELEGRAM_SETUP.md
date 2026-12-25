@@ -10,7 +10,7 @@ setup and live verification steps. Phase 4's optional AI and Phase 5's local
 polish/demo are now implemented; provider/dashboard setup and publishing still
 require approval. Follow [the deployment runbook](DEPLOYMENT.md) before live setup.
 
-## Manual wallets in the local checkout
+## Manual wallets
 
 Enable **Tetapan → Multi-Wallet** and add named wallets in the web app.
 Type `/wallet` or `/dompet` in a linked private chat to see balances.
@@ -140,7 +140,7 @@ preferences persist on the connection after approval. A confirmed
 removes the entire planning profile. Unlink also deletes the profile.
 Only a confirmed style selection can be sent to DeepSeek in free chat.
 
-The planning update in the local checkout adds private debt tracking.
+The 25 December 2026 production update adds private debt tracking.
 Use `/hutang` or `/debts` for open balances. Try `Ali pinjam duit aku RM200
 semalam` followed after approval by `Ali dah bayar RM50`. For the opposite
 direction use `Aku hutang Mei RM30` and `Aku bayar hutang Mei RM10`. English

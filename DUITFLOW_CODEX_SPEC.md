@@ -400,7 +400,8 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 - [x] Local planning flows cover debts and partial repayments, reviewed equal splits, savings goals, a monthly payday and allocations, annual summaries, project tags and reviewed CSV imports and exports.
 - [x] Multi-Wallet defaults to OFF. Existing records survive toggles. Local tests cover scoped balances, wallet selection, transfers, manual reconciliation and stale Telegram confirmations.
 - [x] Synthetic Telegram checks cover private loan proposals, explicit approval, partial and full repayment, duplicate callbacks and due-date reminders.
-- [ ] Release both planning and wallet migrations and the web changes to production and verify signed-in web and private Telegram behavior on the hosted version.
+- [x] The planning and wallet migrations and application shipped to production on 25 December 2026. Hosted health, anonymous access controls and webhook configuration passed.
+- [ ] Verify the new modules through a real signed-in web session and private Telegram delivery on the hosted version.
 
 - [x] The 24 December workspace release is live on the canonical domain. Hosted readiness and anonymous access checks passed. See the [release record](docs/STATUS.md).
 - [x] Local checks cover a single editable sentence draft, keyboard-accessible category shortcuts, mobile quick entry, amount visibility, grouped records, transaction details, budget expressions and a recorded savings goal (24 December 2026).

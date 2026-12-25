@@ -19,10 +19,9 @@ The 24 December workspace release adds quick entry from a sentence, amount
 masking, a redesigned mobile menu and 60-second recovery for the latest
 web transaction deletion.
 
-**Local changes on 25 December 2026.** The planning tools and optional
-wallets require migrations `20261225000000_finance_planning` and
-`20261225000001_multi_wallet` in that order before publishing.
-The hosted release described above does not include these changes.
+**Live since 25 December 2026.** [Planning](#planning) and
+[Multi-Wallet](#multi-wallet) are available after sign-in. Wallets are
+optional and default to OFF. Turn them on under **Tetapan → Multi-Wallet**.
 
 - [Implementation evidence and acceptance status](docs/STATUS.md)
 - [Actual Vercel setup and release record](docs/VERCEL_SETUP.md)
@@ -216,7 +215,7 @@ configuration. Authentication is **Better Auth, GitHub OAuth only, and database
 sessions**: see [the auth decision](docs/AUTH_PROPOSAL.md) and
 [Neon evidence](docs/NEON_SETUP.md).
 
-## Multi-Wallet in the local checkout
+## Multi-Wallet
 
 Open **Tetapan → Multi-Wallet** and turn the switch ON. Each user starts
 with it OFF. Add a wallet such as Maybank, TNG or Cash and enter its
@@ -225,7 +224,7 @@ change it under **Dompet → Urus dompet**.
 
 - Choose a wallet for income, expenses, bills, loans and repayments. Try
   `Makan RM12 guna TNG` in quick entry or a linked Telegram chat. Review
-  the draft before saving. See [Telegram examples](docs/TELEGRAM_SETUP.md#manual-wallets-in-the-local-checkout).
+  the draft before saving. See [Telegram examples](docs/TELEGRAM_SETUP.md#manual-wallets).
 - Open **Dompet** to see balances through today. Only assigned entries
   count. Starting balances, transfers, adjustments, loans and repayments
   stay separate from income and expense reports.
@@ -237,7 +236,7 @@ change it under **Dompet → Urus dompet**.
   have no wallet. Re-enable to see the balances again. Assign older entries
   in the transaction editor only if the starting balance excludes them.
 
-## Planning in the local checkout
+## Planning
 
 Open **Perancangan** in the sidebar, dashboard or mobile profile menu.
 The pages require a signed-in session. They use Malaysian dates and MYR.

@@ -6,9 +6,11 @@ Updated on 15 November 2026. The approved Vercel Hobby web release is live at
 Hosted readiness and anonymous denial pass. The owner confirmed real production
 OAuth, synthetic web CRUD, Telegram linking/approval and no duplicate on re-tap.
 Phase 5 is complete. The 18 November update added metered DeepSeek Flash with
-user opt-in. Before publishing the local changes from 25 December 2026,
-apply the reviewed migrations in order, first `20261225000000_finance_planning`
-and then `20261225000001_multi_wallet`. Existing users start with wallets OFF. Verify existing migration checksums and backups first.
+user opt-in. The 25 December 2026 production release added planning and
+optional wallets. Prisma applied `20261225000000_finance_planning` and
+`20261225000001_multi_wallet` in that order before promotion. Existing
+users start with wallets OFF. For future releases, verify existing
+migration checksums and database recovery options before applying SQL.
 No new infrastructure or credentials are required. See
 [the setup record](VERCEL_SETUP.md) and [full verification evidence](STATUS.md).
 

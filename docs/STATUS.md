@@ -8,7 +8,40 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
-## Multi-Wallet — 25 December 2026, local checkout
+## Production release — 25 December 2026
+
+- [x] Published the seven planning tools and optional Multi-Wallet to
+  [DuitFlow](https://duitflow-lyart.vercel.app) from commit
+  `b12044b28e99c1f4bd1e408b1740292b30c4f066`. Vercel resolved the public
+  domain to [the READY production deployment](https://vercel.com/sy-74fc/duitflow/3RscKeyrWnK7UHd2SobVJH5Z2dhk)
+  (`dpl_3RscKeyrWnK7UHd2SobVJH5Z2dhk`). The preceding live deployment was
+  `dpl_AdyaNVS9KRdcZ36e2txXuGqaggJh` at `74bd0e4`. CLI staging and promotion
+  used the existing project and production environment. No Git push,
+  environment change or new service was needed.
+- [x] Verified the Neon project, production branch, pooled/direct target,
+  six-hour history setting and a matching historical schema at LSN
+  `0/38B18E0` before migration. No separate snapshot was taken. All 15
+  previously applied migration checksums matched. Applied
+  `20261225000000_finance_planning` followed by `20261225000001_multi_wallet`
+  through Prisma over the direct connection. All 17 checksums matched
+  afterward with no pending migrations. Verified seven new tables,
+  nine owner-scoped wallet references, both tag columns, the default
+  OFF setting, the signup trigger, movement check and both partial indexes.
+- [x] All 11 checks on the staged deployment and 15 on the public origin
+  passed. Verified health, robots exclusions, redirects on protected pages,
+  and anonymous denial for CSV export, profile, scheduled notifications
+  and webhook. The hosted browser rendered the landing page, reached
+  Neon and verified anonymous access controls with zero browser errors.
+  Vercel reported no runtime errors in the five-minute window checked.
+- [x] The Telegram webhook matched the canonical URL, accepted messages
+  and callbacks and reported zero pending updates and no last error.
+  An authenticated empty update returned 200. No real chat was sent.
+- [ ] A live signed-in test of the new modules and real private bot
+  delivery remain unverified. Automated tests used synthetic sessions
+  and mocked delivery. Production checks left users' financial records
+  untouched.
+
+## Multi-Wallet — 25 December 2026
 
 - [x] Added the per-user switch in Settings, disabled by default. The
   signed-in wallet page and dashboard use manually entered balances.
@@ -24,7 +57,7 @@ The hosted release offers DeepSeek Flash with per-user opt-in.
 - [x] The linked private bot handles `/wallet`, named spending and income,
   scheduled bill payments, loans and reviewed transfer or correction
   records with local parsing. No additional provider or permission is
-  required. See [the examples](TELEGRAM_SETUP.md#manual-wallets-in-the-local-checkout).
+  required. See [the examples](TELEGRAM_SETUP.md#manual-wallets).
 - [x] Prisma validation, lint, TypeScript checks and production build
   passed. All 646 tests across 23 Vitest files and all 58 Chromium tests
   passed locally. The initial full browser run caught a click before the
@@ -33,10 +66,8 @@ The hosted release offers DeepSeek Flash with per-user opt-in.
   desktop, mobile, English, dark mode and hidden amounts.
   [Settings preview](screenshots/multi-wallet-settings.png) ·
   [Mobile preview](screenshots/multi-wallet-mobile.png)
-- [ ] Production migration, deployment and live verification of Multi-Wallet
-  are pending. All tests use synthetic records and mocked bot delivery.
 
-## Planning tools — 25 December 2026, local checkout
+## Planning tools — 25 December 2026
 
 - [x] Added a signed-in bilingual `/planning` page for loans and repayments,
   equal bill splitting, savings goals, salary allocation, annual reports,
@@ -58,9 +89,8 @@ The hosted release offers DeepSeek Flash with per-user opt-in.
   Integration tests cover concurrent repayments, split retries, permissions,
   CSV conflicts and escaping, pay-cycle boundaries, tags and Telegram delivery
   deduplication with mocked transport. [Desktop preview](screenshots/planning-debts-desktop.png)
-- [ ] Production migration, publication, hosted checks and live private
-  Telegram delivery for the planning tools have not been performed. The
-  24 December release below remains the last documented deployment.
+- [x] Production migrations, publication and hosted checks are recorded
+  in the 25 December release above.
 
 ## Signed-in workspace — 24 December 2026
 
