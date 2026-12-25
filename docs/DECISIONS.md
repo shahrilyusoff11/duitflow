@@ -1,5 +1,67 @@
 # Decisions
 
+## 2026-12-25 — Optional manual wallets
+
+After the initial planning request, the owner approved Multi-Wallet with a
+per-user switch in Settings. It defaults to OFF for existing and new users.
+OFF hides the wallet UI and leaves new entries unassigned. Existing links
+survive toggling. Users can assign prior transactions explicitly. The first
+wallet is the default until changed. Bank access and actual transfers remain
+outside scope.
+
+Each account has an optional positive opening amount. A missing opening
+means zero. Derive balances through the current Malaysian date from linked
+income, expenses, loans and repayments plus movement endpoints. A single
+movement with two distinct endpoints records a transfer. A single endpoint
+records a balance correction. Neither changes reported income or expenses.
+A web savings goal or salary allocation can reference a wallet without
+moving money. The linked Telegram planning profile stays independent.
+
+Composite foreign keys enforce common ownership. A partial unique index
+limits defaults to one per owner. Serialize writes on the owner row and
+check the wallet settings revision. Recheck reviewed balances before
+posting a movement or approving a linked Telegram proposal. Resolve names
+and calculate balances locally. Keep the AI transaction schema unchanged.
+
+## 2026-12-25 — Seven planning tools
+
+The owner initially requested the seven modules separately from wallets.
+All new web data lives behind the existing scoped authorization checks.
+
+Debt principal and repayment history stay separate from income and expenses.
+The payment transaction validates dates and the outstanding amount and
+claims a revision shared by web and Telegram approvals. A composite key
+enforces payment ownership. A split assumes the user paid in full. Divide
+integer sen equally, giving one spare sen to the payer first and then to
+each guest in order. Commit the receivables and optional expense together.
+Derive the guest IDs from the preview UUID and row position. Repeating that
+preview while its guest records exist rolls back the duplicate batch.
+An optional reminder uses the existing daily job, is bound to the selected
+connection and goes only to the owner. Unlinking clears reminder choices.
+
+Web goals belong to the user. The separate Telegram choice uses the existing
+versioned profile and its unlink lifecycle. Editing goals leaves language,
+payday and consent settings intact. The dashboard checks both sets.
+The web pay cycle uses the saved payday, defaulting to the linked payday
+or day one. A short month clamps the day to month end. The selected salary
+replaces recorded income in the estimate. Deduct actual spending to date,
+all open occurrences before next payday including arrears, capped monthly
+savings and manual outstanding reserves. Floor a nonnegative daily figure
+to sen over the remaining days including today. Manual reserves repeat
+until changed. The existing chat forecast still uses the chat profile.
+
+Annual metrics cover the complete selected Malaysian calendar year. With
+zero recorded income the savings rate is undefined. Tags are exact labels
+on the transaction and its short-lived undo snapshot. Project totals can
+overlap. Removing a tag leaves the underlying ledger intact.
+
+CSV import accepts the documented UTF-8 layout and existing category names.
+The server validates all rows and previews duplicates. Confirmation locks
+the owner, rechecks the file, categories, wallet names and duplicates and compares a
+digest of the scoped review before a single batch insert. A changed review
+requires a fresh preview. Export quotes each cell and escapes leading
+spreadsheet formula markers. The ledger CSV is a partial data export.
+
 ## 2026-12-24 — Reviewing and restoring web transactions
 
 Run the deterministic parser on a single sentence with the signed-in user's

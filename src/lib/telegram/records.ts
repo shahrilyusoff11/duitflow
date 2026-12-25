@@ -1,4 +1,6 @@
 import "server-only";
+import { postMovement } from "@/lib/finance/wallet-core";
+import { createDebt, recordRepayment } from "@/lib/finance/debts";
 import { botText, botCategory } from "@/lib/i18n/bot";
 import { Prisma, type Transaction } from "@/generated/prisma/client";
 import { getDatabase } from "@/lib/db";
@@ -239,6 +241,20 @@ async function lockCategory(tx: Tx, userId: string, id: string, name: string, ty
 // and consumed the pending action in this transaction.
 export async function applyFinanceMutation(tx: Tx, userId: string, connectionId: string, payload: FinanceMutation) {
   const stale = { kind: "RECORD_CHANGED" as const };
+  if (payload.operation === "wallet_movement") {
+    if (!await postMovement(tx, userId, payload)) return stale;
+    return { kind: "MANAGED" as const, message: botText("Rekod dompet disimpan. Tiada wang sebenar dipindahkan.") };
+  }
+  if (payload.operation === "open_debt") {
+    const row = await createDebt(tx, userId, payload.debt, undefined, payload.wallet?.id);
+    return { kind: "MANAGED" as const, message: botText("Hutang direkod · {0} · {1}", row.person, formatMyr(row.amount.toFixed(2))) };
+  }
+  if (payload.operation === "repay_debt") {
+    const result = await recordRepayment(tx, userId, payload.id, payload.version, payload.amount, payload.paidOn, payload.wallet?.id);
+    if (!result) return stale;
+    return { kind: "MANAGED" as const, message: botText("Bayaran direkod · {0} · {1} · Baki {2}",
+      result.person, formatMyr(result.payment.amount.toFixed(2)), formatMyr(result.remaining)) };
+  }
   if (payload.operation === "planning_memory") {
     const changed = await tx.telegramConnection.updateMany({
       where: { id: connectionId, userId, planningVersion: payload.version },

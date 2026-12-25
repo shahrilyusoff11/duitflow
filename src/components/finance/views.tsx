@@ -1,3 +1,4 @@
+import { WalletSelect } from "@/components/finance/wallet-select";
 import { PrivateAmount, AmountInput } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import type { ReactNode } from "react";
@@ -23,11 +24,14 @@ export async function CategorySelect({ categories, value, expenseOnly = false }:
   </select></label>;
 }
 
-export function TransactionFields({ categories, value }: { categories: Categories; value?: { amount: string; type: Categories[number]["transactionType"]; categoryId: string; description: string; occurredOn: string; isBillPayment: boolean } }) {
+export async function TransactionFields({ categories, value }: { categories: Categories; value?: { amount: string; type: Categories[number]["transactionType"]; categoryId: string; description: string; occurredOn: string; isBillPayment: boolean; financialAccountId: string | null; tags: string[] } }) {
+  const t = await getTranslations();
   if (!value) return <EntryFields categories={categories} initialDate={todayInMalaysia()} />;
   return <>
     <TypeCategoryFields categories={categories} initialType={value.type} initialCategory={value.categoryId} />
     <TransactionDetailsFields value={value} payment={value.isBillPayment} />
+    <WalletSelect optional initial={value.financialAccountId} />
+    <label>{t("Projek & tag")}<input name="tags" maxLength={350} defaultValue={value.tags.join(", ")} placeholder={t("Percutian, Keluarga")} /></label>
   </>;
 }
 

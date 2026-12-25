@@ -1,7 +1,9 @@
+import { WalletSelect } from "@/components/finance/wallet-select";
 import { PrivateAmount } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import Link from "next/link";
 import { requirePageUser } from "@/lib/auth/session";
+import { getWalletOptions } from "@/lib/finance/wallets";
 import { listEntryCategories, listTransactions } from "@/lib/finance/dal";
 import { displayDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { ledgerHref, ledgerQuery, monthDates, readLedgerFilters } from "@/lib/finance/ledger-links";
@@ -27,6 +29,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const parsed = readLedgerFilters(await searchParams);
   if (!parsed.success) return <p role="alert">{t(invalidFiltersMessage)} <Link className="text-link" href="/transactions">{t("Tetapkan semula")}</Link></p>;
   const filters = parsed.data;
+  const wallet = filters.walletId ? (await getWalletOptions(user.id)).choices.find(w => w.id === filters.walletId) : null;
+  if (filters.walletId && !wallet) return <p role="alert">{t(invalidFiltersMessage)} <Link href="/transactions">{t("Tetapkan semula")}</Link></p>;
   const [categories, result] = await Promise.all([listEntryCategories(user.id), listTransactions(user.id, filters)]);
   const category = categories.find((row) => row.id === filters.categoryId);
   if (filters.categoryId && (!category || (filters.type && category.transactionType !== filters.type))) {
@@ -36,6 +40,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const dateLabel = from && to ? (from === to ? displayDate(from, t.locale) : `${displayDate(from, t.locale)} – ${displayDate(to, t.locale)}`)
     : from ? t("Dari {0}", displayDate(from, t.locale)) : to ? t("Hingga {0}", displayDate(to, t.locale)) : "";
   const active = [
+    { key: "wallet", label: wallet?.name, clear: { walletId: undefined } },
+    { key: "tag", label: filters.tag && `#${filters.tag}`, clear: { tag: undefined } },
     { key: "date", label: dateLabel, clear: { from: undefined, to: undefined } },
     { key: "type", label: type === "INCOME" ? t("Pendapatan") : type === "EXPENSE" ? t("Perbelanjaan") : "", clear: { type: undefined } },
     { key: "category", label: category && t.category(category.name, category.id), clear: { categoryId: undefined } },
@@ -69,6 +75,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           <form className="filter-form" method="get" action="/transactions#rekod">
             <label className="record-search">{t("Cari keterangan")}<input name="search" type="search" placeholder={t("Contoh: Petrol")} defaultValue={filters.search} maxLength={100} /></label>
             <TypeCategoryFields categories={categories} initialType={filters.type ?? ""} initialCategory={filters.categoryId} filter />
+            <WalletSelect filter initial={filters.walletId} />
+            <label>{t("Projek & tag")}<input name="tag" defaultValue={filters.tag} maxLength={40} /></label>
             <label>{t("Dari")}<input name="from" type="date" defaultValue={filters.from} /></label>
             <label>{t("Hingga")}<input name="to" type="date" defaultValue={filters.to} /></label>
             <div className="filter-actions"><button className="button">{t("Tapis")}</button><Link className="inline-link" href="/transactions#rekod">{t("Tetapkan semula")}</Link></div>

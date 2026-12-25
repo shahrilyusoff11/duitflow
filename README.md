@@ -19,6 +19,11 @@ The 24 December workspace release adds quick entry from a sentence, amount
 masking, a redesigned mobile menu and 60-second recovery for the latest
 web transaction deletion.
 
+**Local changes on 25 December 2026.** The planning tools and optional
+wallets require migrations `20261225000000_finance_planning` and
+`20261225000001_multi_wallet` in that order before publishing.
+The hosted release described above does not include these changes.
+
 - [Implementation evidence and acceptance status](docs/STATUS.md)
 - [Actual Vercel setup and release record](docs/VERCEL_SETUP.md)
 - [Deployment plan and approval checklist](docs/DEPLOYMENT.md)
@@ -129,7 +134,7 @@ using its local parser. Review the amount, category and date, then save.
 When a category has spending in both months, the dashboard can highlight
 the largest change in MYR and show its percentage. The current month uses
 the same number of elapsed days in both months. A completed savings goal
-appears when a linked Telegram fund reaches its recorded target.
+appears when a web or linked Telegram goal reaches its recorded target.
 
 The summary links to recent activity, bills, budgets and spending by category.
 Budgets at or over their limit appear first, followed by warnings. Select a
@@ -210,6 +215,61 @@ and verified in Phase 1; preserve them. A new environment needs its own approved
 configuration. Authentication is **Better Auth, GitHub OAuth only, and database
 sessions**: see [the auth decision](docs/AUTH_PROPOSAL.md) and
 [Neon evidence](docs/NEON_SETUP.md).
+
+## Multi-Wallet in the local checkout
+
+Open **Tetapan → Multi-Wallet** and turn the switch ON. Each user starts
+with it OFF. Add a wallet such as Maybank, TNG or Cash and enter its
+starting balance in MYR. The first wallet becomes the default. You can
+change it under **Dompet → Urus dompet**.
+
+- Choose a wallet for income, expenses, bills, loans and repayments. Try
+  `Makan RM12 guna TNG` in quick entry or a linked Telegram chat. Review
+  the draft before saving. See [Telegram examples](docs/TELEGRAM_SETUP.md#manual-wallets-in-the-local-checkout).
+- Open **Dompet** to see balances through today. Only assigned entries
+  count. Starting balances, transfers, adjustments, loans and repayments
+  stay separate from income and expense reports.
+- Use **Rekod pindahan** to record a transfer between wallets. Use **Semak
+  dan laraskan baki** to reconcile a wallet with your own records. Review
+  the before and after amounts first. DuitFlow never accesses a bank or
+  moves money. Web savings goals and salary allocations are references only.
+- Switch OFF to hide wallets. Existing links remain and new transactions
+  have no wallet. Re-enable to see the balances again. Assign older entries
+  in the transaction editor only if the starting balance excludes them.
+
+## Planning in the local checkout
+
+Open **Perancangan** in the sidebar, dashboard or mobile profile menu.
+The pages require a signed-in session. They use Malaysian dates and MYR.
+The public demo has no access to these tools.
+[Preview the debt tracker with synthetic records](docs/screenshots/planning-debts-desktop.png).
+
+| Tool | How to use it |
+| --- | --- |
+| Hutang & piutang | Choose who owes whom, enter the original amount, and optionally set a due date and request a Telegram reminder. Record partial payments and review the remaining amount and history. |
+| Pecah bil | Enter a bill you paid and up to 20 other people. Review equal shares before saving. Each friend gets a receivable. Pick a category to record just your own share as an expense. If you already entered the full bill, edit that entry instead. |
+| Tabung | Set a target, amount saved and optional monthly contribution. Add contributions or edit the total. Web goals survive unlinking. Choosing Telegram stores the goal in the linked profile, which is deleted on unlink. |
+| Pelan gaji | Set a monthly payday, take-home salary and extra amounts still to reserve. Review recorded expenses, outstanding bills, savings and daily allowance. Reduce manual reserves as you spend. |
+| Laporan tahunan | Select a year to see monthly income, expenses and net, category totals and net as a percentage of income. Open a month or category for its transactions. |
+| Projek & tag | Add up to eight comma-separated tags in the transaction form or editor. A tag groups records across dates. Rename or remove tags and open the filtered ledger. |
+| Import & eksport | Download a template or export transactions for one year or all years. Review a UTF-8 CSV of up to 500 records and 400 KB before confirming an import. |
+
+Use the columns `date,type,amount,category,description,tags` in that order.
+The tags column is optional. With wallets enabled, exports and the
+template append `wallet` after `tags`. Use an existing name or leave it
+blank and optionally choose a fallback during import. Dates use `YYYY-MM-DD`. Use `INCOME` or
+`EXPENSE`, a positive amount, and an existing category's original name
+for that direction. Quote cells containing commas or newlines and double
+embedded quotation marks. A repeated date, type, amount and case-insensitive
+description is skipped even when the category or tags differ. With
+wallets enabled the wallet must also match. Review the
+preview for legitimate repeats. Fix invalid rows and upload again.
+Large exports must be split to meet import limits.
+
+Exports include full amounts even with privacy mode on. Store them securely.
+The CSV covers transaction values, tags and optional wallet names. It
+cannot restore IDs, sources, payment links, bill schedules, goals, debts,
+budgets, opening balances, transfers, corrections or settings.
 
 ## Features
 
@@ -606,7 +666,7 @@ Hosting and database target RM0/month on Vercel Hobby and Neon Free for this
 personal, non-commercial portfolio. Optional DeepSeek Flash inference is metered
 separately. Neon autosuspend and hosting cold starts
 can delay requests. Free capacity/history/recovery are limited; there is no
-backup automation or CSV export. Do not keep the only copy of important records
+automatic backup. Do not keep the only copy of important records
 here. Telegram notifications use Vercel Cron and the existing
 PostgreSQL database.
 

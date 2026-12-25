@@ -47,6 +47,10 @@ model User {
   deepseekAssistantEnabled Boolean @default(false)
   deepseekFreeChatEnabled Boolean @default(false)
   isDemo           Boolean  @default(false)
+  walletsEnabled   Boolean  @default(false)
+  walletVersion    Int      @default(0)
+  financialAccounts FinancialAccount[]
+  walletMovements   WalletMovement[]
   createdAt        DateTime @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @db.Timestamptz(3)
 
@@ -54,6 +58,9 @@ model User {
   transactions       Transaction[]
   transactionUndo    TransactionUndo?
   budgets            Budget[]
+  debts              Debt[]
+  savingsGoals       SavingsGoal[]
+  salaryPlan         SalaryPlan?
   recurringBills     RecurringBill[]
   telegramConnection TelegramConnection?
   telegramLinkTokens TelegramLinkToken[]
@@ -125,7 +132,51 @@ model Category {
   @@unique([id, userId, transactionType])
 }
 
+model FinancialAccount {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String   @db.VarChar(40)
+  kind      String   @db.VarChar(12)
+  opening   Decimal? @db.Decimal(12, 2)
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  transactions   Transaction[]
+  undo           TransactionUndo[]
+  debts          Debt[]
+  payments       DebtPayment[]
+  goals          SavingsGoal[]
+  bills          RecurringBill[]
+  allocations    SalaryAllocation[]
+  incoming WalletMovement[] @relation("Incoming")
+  outgoing WalletMovement[] @relation("Outgoing")
+
+  @@unique([id, userId])
+  @@unique([userId, name])
+}
+
+// Two endpoints represent an internal transfer, one represents a balance correction.
+model WalletMovement {
+  id         String   @id @db.Uuid
+  userId     String
+  fromId     String?
+  toId       String?
+  amount     Decimal  @db.Decimal(12, 2)
+  note       String   @db.VarChar(120)
+  occurredOn DateTime @db.Date
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  from       FinancialAccount? @relation("Outgoing", fields: [fromId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  to         FinancialAccount? @relation("Incoming", fields: [toId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([userId, occurredOn])
+}
+
 model Transaction {
+  financialAccountId String?
+  financialAccount   FinancialAccount? @relation(fields: [financialAccountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  @@index([userId, financialAccountId, occurredOn])
   id          String            @id @default(cuid())
   userId      String
   categoryId  String
@@ -134,6 +185,7 @@ model Transaction {
   description String            @db.VarChar(500)
   occurredOn  DateTime          @db.Date
   source      TransactionSource @default(WEB)
+  tags        String[]          @default([]) @db.VarChar(40)
   createdAt   DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
   // Historical payment receipts survive deletion of the bill itself.
@@ -150,6 +202,8 @@ model Transaction {
 
 // One short-lived snapshot per user. It never contributes to finance queries.
 model TransactionUndo {
+  financialAccountId String?
+  financialAccount   FinancialAccount? @relation(fields: [financialAccountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
   userId               String            @id
   token                String            @unique @db.Uuid
   expiresAt            DateTime          @db.Timestamptz(3)
@@ -160,6 +214,7 @@ model TransactionUndo {
   description          String            @db.VarChar(500)
   occurredOn           DateTime          @db.Date
   source               TransactionSource
+  tags                 String[]          @default([]) @db.VarChar(40)
   createdAt            DateTime          @db.Timestamptz(3)
   updatedAt            DateTime          @db.Timestamptz(3)
   billId               String?
@@ -169,6 +224,76 @@ model TransactionUndo {
   user                 User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
+}
+
+model Debt {
+  financialAccountId String?
+  financialAccount   FinancialAccount? @relation(fields: [financialAccountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  id        String    @id @default(cuid())
+  userId    String
+  person    String    @db.VarChar(60)
+  note      String    @db.VarChar(120)
+  receivable Boolean
+  amount    Decimal   @db.Decimal(12, 2)
+  openedOn  DateTime  @db.Date
+  dueOn     DateTime? @db.Date
+  reminderConnectionId String?
+  version   Int       @default(0)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments  DebtPayment[]
+
+  @@unique([id, userId])
+  @@index([userId, dueOn])
+}
+
+model DebtPayment {
+  financialAccountId String?
+  financialAccount   FinancialAccount? @relation(fields: [financialAccountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  id        String   @id @default(cuid())
+  userId    String
+  debtId    String
+  paidOn    DateTime @db.Date
+  amount    Decimal  @db.Decimal(12, 2)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  debt      Debt     @relation(fields: [debtId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@index([userId, debtId])
+}
+
+model SavingsGoal {
+  financialAccountId String?
+  financialAccount   FinancialAccount? @relation(fields: [financialAccountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  id      String   @id @default(cuid())
+  userId  String
+  name    String   @db.VarChar(60)
+  target  Decimal  @db.Decimal(12, 2)
+  saved   Decimal? @db.Decimal(12, 2)
+  monthly Decimal? @db.Decimal(12, 2)
+  version Int      @default(0)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+}
+
+model SalaryPlan {
+  userId      String  @id
+  salary      Decimal @db.Decimal(12, 2)
+  payday      Int
+  version     Int     @default(0)
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  allocations SalaryAllocation[]
+}
+
+model SalaryAllocation {
+  financialAccountId String?
+  financialAccount   FinancialAccount? @relation(fields: [financialAccountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  userId String
+  name   String     @db.VarChar(60)
+  amount Decimal    @db.Decimal(12, 2)
+  plan   SalaryPlan @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, name])
 }
 
 model Budget {
@@ -190,6 +315,8 @@ model Budget {
 }
 
 model RecurringBill {
+  financialAccountId String?
+  financialAccount   FinancialAccount? @relation(fields: [financialAccountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
   id           String          @id @default(cuid())
   userId       String
   categoryId   String

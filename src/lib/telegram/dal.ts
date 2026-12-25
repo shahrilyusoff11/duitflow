@@ -1,4 +1,5 @@
 import "server-only";
+import { sameSnapshot, snapshot, walletBook } from "@/lib/finance/wallet-core";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
@@ -104,6 +105,8 @@ export async function unlinkTelegram(userId: string) {
     if (!await lockUser(tx, userId)) throw new AccessError("UNAUTHENTICATED");
     await tx.pendingTelegramAction.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: new Date(), payload: Prisma.JsonNull } });
     await tx.telegramLinkToken.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: new Date(), pendingTelegramUserId: null } });
+    await tx.debt.updateMany({ where: { userId, reminderConnectionId: { not: null } },
+      data: { reminderConnectionId: null, version: { increment: 1 } } });
     await tx.telegramConnection.deleteMany({ where: { userId } });
   });
 }
@@ -499,6 +502,11 @@ async function claimPendingTurn(tx: Tx, userId: string, turn: PendingTurn, now: 
   return result.count === 1;
 }
 
+async function walletForEdit(tx: Tx, userId: string, id: string) {
+  const row = await tx.transaction.findFirst({ where: { userId, id }, select: { financialAccountId: true } });
+  return row?.financialAccountId ? snapshot(await walletBook(tx, userId), row.financialAccountId) : undefined;
+}
+
 export async function replacePendingAction(userId: string, sender: string, kind: "PROPOSAL" | "CLARIFICATION", input: unknown, turn: PendingTurn, guard?: PendingGuard) {
   const payload = kind === "PROPOSAL" ? pendingProposalSchema.parse(input) : pendingClarificationSchema.parse(input);
   const id = pendingIdForUpdate(sender, turn.updateId);
@@ -512,10 +520,14 @@ export async function replacePendingAction(userId: string, sender: string, kind:
     if (guard) {
       const active = await tx.pendingTelegramAction.findFirst({
         where: { userId, telegramUserId: sender, consumedAt: null, expiresAt: { gt: now } },
-        select: { id: true, kind: true, expiresAt: true },
+        select: { id: true, kind: true, expiresAt: true, payload: true },
       });
       if ("clarificationId" in guard) {
         if (active?.kind !== "CLARIFICATION" || active.id !== guard.clarificationId) return null;
+        if ("transactions" in payload) {
+          const before = pendingClarificationSchema.parse(active.payload);
+          if ("transactions" in before && before.wallet) payload.wallet = before.wallet;
+        }
       } else {
         if ((active?.id ?? null) !== guard.pendingId) return null;
         if (guard.revision) {
@@ -525,6 +537,27 @@ export async function replacePendingAction(userId: string, sender: string, kind:
       }
     }
     if (!await claimPendingTurn(tx, userId, turn, now)) return null;
+    if ("operation" in payload && payload.operation === "change_transaction") {
+      const account = await walletForEdit(tx, userId, payload.record.id);
+      if (payload.wallet && !sameSnapshot(payload.wallet, account)) return null;
+      if (account) payload.wallet = account;
+    }
+    if ("transactions" in payload || ("operation" in payload && (payload.operation === "open_debt"
+      || payload.operation === "repay_debt" || (payload.operation === "pay_bill" && "billId" in payload)))) {
+      const book = await walletBook(tx, userId);
+      let preferred = payload.wallet?.id;
+      if (!preferred && book.enabled && "billId" in payload) {
+        preferred = (await tx.recurringBill.findFirst({ where: { userId, id: payload.billId },
+          select: { financialAccountId: true } }))?.financialAccountId ?? undefined;
+      }
+      if (!preferred && book.enabled && "operation" in payload && payload.operation === "repay_debt") {
+        preferred = (await tx.debt.findFirst({ where: { userId, id: payload.id },
+          select: { financialAccountId: true } }))?.financialAccountId ?? undefined;
+      }
+      const account = snapshot(book, preferred);
+      if (payload.wallet && !sameSnapshot(payload.wallet, account)) return null;
+      if (account) payload.wallet = account;
+    }
     if (kind === "PROPOSAL" && "transactions" in payload) {
       const draft = pendingProposalSchema.parse(payload);
       if ("transactions" in draft) {
@@ -552,10 +585,10 @@ export async function cancelPendingAction(userId: string, sender: string, turn: 
   });
 }
 
-async function insertTelegramTransaction(tx: Tx, userId: string, proposed: z.output<typeof transactionSchema>, createdAt: Date) {
+async function insertTelegramTransaction(tx: Tx, userId: string, proposed: z.output<typeof transactionSchema>, createdAt: Date, financialAccountId?: string) {
   if (!await tx.category.findFirst({ where: { id: proposed.categoryId, userId, transactionType: proposed.type }, select: { id: true } })) throw new TelegramAccessError();
   const record = await tx.transaction.create({
-    data: { ...proposed, amount: new Decimal(proposed.amount), occurredOn: parseDate(proposed.occurredOn), createdAt, userId, source: "TELEGRAM" },
+    data: { ...proposed, financialAccountId, amount: new Decimal(proposed.amount), occurredOn: parseDate(proposed.occurredOn), createdAt, userId, source: "TELEGRAM" },
     include: { category: { select: { name: true } } },
   });
   return { id: record.id, categoryName: botCategory(record.category.name, record.categoryId), amount: record.amount.toFixed(2), type: record.type, description: record.description, occurredOn: record.occurredOn.toISOString().slice(0, 10) };
@@ -602,6 +635,12 @@ export async function approvePendingAction(userId: string, sender: string, turn:
     }
     const claimed = await tx.pendingTelegramAction.updateMany({ where, data: { consumedAt: now, payload: Prisma.JsonNull } });
     if (claimed.count !== 1) return null;
+    if ("operation" in payload && payload.operation === "change_transaction"
+      && !sameSnapshot(payload.wallet, await walletForEdit(tx, userId, payload.record.id))) return { kind: "RECORD_CHANGED" as const };
+    if ("transactions" in payload || payload.operation === "pay_bill" || payload.operation === "open_debt" || payload.operation === "repay_debt") {
+      const book = await walletBook(tx, userId);
+      if (!sameSnapshot(payload.wallet, snapshot(book, payload.wallet?.id))) return { kind: "RECORD_CHANGED" as const };
+    }
     if ("operation" in payload) {
       if (payload.operation === "create_bill") {
         const bill = payload.bill;
@@ -616,7 +655,7 @@ export async function approvePendingAction(userId: string, sender: string, turn:
         return { kind: "BILL_CREATED" as const, id: created.id, name: created.name, amount: created.amount.toFixed(2), nextDueOn: created.nextDueOn.toISOString().slice(0, 10) };
       }
       if (payload.operation === "pay_bill") {
-        const result = await saveBillPayment(tx, userId, payload.billId, payload.version, payload.payment, "TELEGRAM", payload.nextDueOn);
+        const result = await saveBillPayment(tx, userId, payload.billId, payload.version, payload.payment, "TELEGRAM", payload.nextDueOn, payload.wallet?.id);
         if (!result) return { kind: "BILL_CHANGED" as const };
         return {
           kind: "BILL_PAID" as const, billId: payload.billId,
@@ -640,7 +679,7 @@ export async function approvePendingAction(userId: string, sender: string, turn:
     }
     const saved = [];
     for (const [index, proposed] of payload.transactions.entries()) {
-      saved.push(await insertTelegramTransaction(tx, userId, proposed, new Date(now.getTime() - payload.transactions.length + index + 1)));
+      saved.push(await insertTelegramTransaction(tx, userId, proposed, new Date(now.getTime() - payload.transactions.length + index + 1), payload.wallet?.id));
     }
     return saved;
   });

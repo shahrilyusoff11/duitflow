@@ -27,7 +27,13 @@ Read `DUITFLOW_CODEX_SPEC.md`, `docs/DECISIONS.md`, and `docs/STATUS.md` first.
   replay protection and sign-out/re-login. Do not request the same setup approval
   again. Phase 5 shipped with deterministic parsing.
   The owner approved the recurring bills feature after Phase 5. Keep the other
-  Stretch features gated. See docs/DEPLOYMENT.md for the release workflow.
+  Stretch features gated. On 25 December 2026 the owner requested debts,
+  split bills, web savings goals, salary planning, annual reports, projects
+  and tags, and CSV import/export. The owner subsequently approved manual
+  Multi-Wallet with a per-user ON/OFF switch in Settings. Default it to OFF,
+  preserve existing associations and keep bank access and actual transfers
+  out of scope.
+  See docs/DEPLOYMENT.md for the release workflow.
   The checkout is linked to Vercel Hobby `sy-74fc/duitflow`; the public origin is
   https://duitflow-lyart.vercel.app. See docs/VERCEL_SETUP.md and docs/STATUS.md for
   exact release evidence. Preserve Production-only secret scopes and `.vercelignore`.

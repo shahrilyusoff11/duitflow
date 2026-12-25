@@ -27,4 +27,11 @@ test("private endpoints remain uncached, unindexed and session or secret protect
   expect(signIn.headers()["x-robots-tag"]).toBe("noindex, nofollow");
   const robots = await request.get("/robots.txt");
   expect(await robots.text()).toContain("Disallow: /settings");
+  const exclusions = await robots.text();
+  expect(exclusions).toContain("Disallow: /planning");
+  expect(exclusions).toContain("Disallow: /wallets");
+  const csv = await request.get("/planning/export");
+  expect(csv.status()).toBe(401);
+  expect(csv.headers()["cache-control"]).toContain("no-store");
+  expect(csv.headers()["x-robots-tag"]).toBe("noindex, nofollow");
 });

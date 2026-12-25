@@ -12,6 +12,10 @@ vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
 vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));
 
 import * as finance from "../../src/lib/finance/dal";
+import { changeWallet, getWalletBook, getWalletOptions, getWalletPage } from "../../src/lib/finance/wallets";
+import { getGoals, getDebts, savePlanning, getSalary } from "../../src/lib/finance/planning";
+import { annualReport, projectReport } from "../../src/lib/finance/reports";
+import { reviewLedger, exportLedger, header, parseCsv } from "../../src/lib/finance/csv";
 import { todayInMalaysia } from "../../src/lib/finance/dates";
 import { runTelegramNotifications } from "../../src/lib/telegram/notifications";
 import { draftTransaction, mutateFinance } from "../../src/app/(protected)/actions";
@@ -47,6 +51,210 @@ beforeEach(async () => {
   await signIn(alice);
 });
 afterAll(async () => { vi.unstubAllEnvs(); await db?.close(); });
+
+function plan(operation: string, values: Record<string, string>) {
+  const data = new FormData();
+  data.set("operation", operation);
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+
+describe("optional manual wallets", () => {
+  const change = (operation: string, version: number, fields: Record<string, string>) =>
+    changeWallet(alice, plan(operation, { version: String(version), ...fields }));
+  async function setup() {
+    expect(await getWalletOptions(alice)).toEqual({ enabled: false, version: 0, choices: [] });
+    await change("toggle", 0, { enabled: "on" });
+    await change("create", 1, { name: "Bank A", kind: "BANK", opening: "100.01" });
+    await change("create", 2, { name: "TNG", kind: "EWALLET", opening: "0" });
+    const { choices } = await getWalletOptions(alice);
+    expect(choices.map(a => a.isDefault)).toEqual([true, false]);
+    return choices.map(a => ({ walletId: a.id, walletVersion: "3" }));
+  }
+  it("preserves history when switched off and rejects foreign, stale or hidden choices", async () => {
+    await finance.createTransaction(alice, transaction(expense, "8", "2024-01-01"));
+    const [a, b] = await setup();
+    expect(await draftTransaction("Makan RM12 guna TNG")).toMatchObject({ draft: { walletId: b.walletId, amount: "12.00" } });
+    expect((await draftTransaction("Makan RM12 guna Other")).draft).toBeUndefined();
+    const original = await finance.createTransaction(alice, { ...transaction(expense, "0.01", "2024-01-01"), ...a });
+    expect((await getWalletBook(alice)).total).toBe("100.00");
+    await expect(change("create", 3, { name: "tng", kind: "CASH" })).rejects.toThrow("DUPLICATE");
+    await expect(change("remove", 3, { id: a.walletId })).rejects.toThrow();
+    await expect(finance.createTransaction(alice, transaction(expense))).rejects.toThrow();
+    const foreign = await db.prisma.financialAccount.create({ data: { userId: bob, name: "Foreign", kind: "BANK" } });
+    await expect(finance.createTransaction(alice, { ...transaction(expense), ...a, walletId: foreign.id })).rejects.toThrow();
+    await expect(getWalletBook(bob)).rejects.toThrow();
+    await change("default", 3, { id: b.walletId });
+    await expect(finance.createTransaction(alice, { ...transaction(expense), ...a })).rejects.toThrow();
+    await change("toggle", 4, { enabled: "off" });
+    expect((await getWalletBook(alice)).rows).toEqual([]);
+    expect((await getWalletOptions(alice)).choices).toEqual([]);
+    await expect(change("create", 5, { name: "New", kind: "CASH" })).rejects.toThrow();
+    await expect(finance.listTransactions(alice, { walletId: a.walletId })).rejects.toThrow();
+    await finance.updateTransaction(alice, original.id, original.updatedAt, transaction(expense, "1.01", "2024-01-01"));
+    await finance.createTransaction(alice, transaction(expense, "20", "2024-01-01"));
+    expect(await exportLedger(alice, "2024")).not.toContain("Bank A");
+    await change("toggle", 5, { enabled: "on" });
+    expect(await getWalletBook(alice)).toMatchObject({ total: "99.00", rows: [{ name: "TNG" }, { name: "Bank A" }] });
+    expect((await finance.listTransactions(alice, { walletId: a.walletId })).total).toBe(1);
+  });
+
+  it("keeps future records out of today's balances and checks ownership even at the database boundary", async () => {
+    const [a, b] = await setup();
+    const row = await finance.createTransaction(alice, { ...transaction(expense, "9.27", "2100-01-01"), ...a });
+    expect((await getWalletBook(alice)).total).toBe("100.01");
+    await finance.updateTransaction(alice, row.id, row.updatedAt, { ...transaction(expense, "9.27", todayInMalaysia()), ...b });
+    expect(await getWalletBook(alice)).toMatchObject({ rows: [{ balance: "100.01" }, { balance: "-9.27" }] });
+    const foreign = await db.prisma.financialAccount.create({ data: { userId: bob, kind: "BANK", name: "B" } });
+    await expect(db.prisma.transaction.update({ where: { id: row.id, userId: alice }, data: { financialAccountId: foreign.id } })).rejects.toThrow();
+    await expect(db.prisma.walletMovement.create({ data: { userId: alice, fromId: a.walletId, toId: foreign.id, amount: "1",
+      id: crypto.randomUUID(), occurredOn: new Date(), note: "" } })).rejects.toThrow();
+    await change("remove", 3, { id: a.walletId });
+    expect((await getWalletOptions(alice)).choices).toEqual([{ name: "TNG", id: b.walletId, isDefault: true }]);
+  });
+
+  it("previews, checks both sides, posts once, reconciles to zero and reverses", async () => {
+    const [a, b] = await setup();
+    const transfer = { id: a.walletId, destination: b.walletId, amount: "20.01" };
+    const confirm = (m: unknown) => change("confirm", 3, { review: JSON.stringify(m) });
+    await expect(change("transfer", 3, { ...transfer, amount: "100.02" })).rejects.toThrow("FUNDS");
+    await expect(change("transfer", 3, { ...transfer, destination: a.walletId })).rejects.toThrow();
+    const preview = await change("transfer", 3, transfer);
+    expect((await getWalletPage(alice, 1)).history).toEqual([]);
+    const row = await finance.createTransaction(alice, { ...transaction(income, "1.00", "2024-01-02", "INCOME"), ...b });
+    await expect(confirm(preview)).rejects.toThrow();
+    const undo = await finance.deleteTransaction(alice, row.id, row.updatedAt);
+    await confirm(preview);
+    await expect(confirm(preview)).rejects.toThrow();
+    expect(await getWalletBook(alice)).toMatchObject({ total: "100.01", rows: [{ balance: "80.00" }, { balance: "20.01" }] });
+    await finance.undoTransactionDelete(alice, undo.token);
+    expect((await getWalletBook(alice)).rows[1].balance).toBe("21.01");
+    const adjust = await change("adjust", 3, { id: b.walletId, amount: "0" });
+    await confirm(adjust);
+    expect((await getWalletBook(alice)).total).toBe("80.00");
+    expect(await finance.listTransactions(alice)).toMatchObject({ total: 1, income: "1.00", expense: "0.00" });
+    await change("reverse", 3, { id: adjust!.id });
+    expect((await getWalletBook(alice)).total).toBe("101.01");
+  });
+
+  it("counts a split, repayment, bill and CSV once, keeps goals separate and groups the report", async () => {
+    const [a, b] = await setup();
+    const date = "2024-01-02";
+    await savePlanning(alice, plan("split", { ...a, splitId: crypto.randomUUID(), amount: "10", openedOn: date,
+      note: "Lunch", guests: "Guest", categoryId: expense }));
+    expect((await getWalletBook(alice)).total).toBe("90.01");
+    const [debt] = (await getDebts(alice)).debts;
+    await savePlanning(alice, plan("pay", { ...b, id: debt.id, version: "0", paidOn: date, amount: "5" }));
+    await savePlanning(alice, plan("addGoal", { ...a, name: "Trip", target: "500", saved: "50" }));
+    const schedule = await finance.createBill(alice, { ...bill(expense, date, "2.30"), ...b });
+    await finance.recordBillPayment(alice, schedule.id, "0", { ...b, amount: "2.30", description: "Bill", occurredOn: date });
+    expect(await getWalletBook(alice)).toMatchObject({ total: "92.71", rows: [{ balance: "90.01" }, { balance: "2.70" }] });
+    const csv = await exportLedger(alice, "2024");
+    expect((await reviewLedger(alice, csv)).count).toBe(0);
+    await expect(reviewLedger(alice, csv.replace("TNG", "Unknown"))).rejects.toThrow();
+    expect((await reviewLedger(alice, csv.replace("TNG", "Bank A"))).count).toBe(1);
+    const copy = csv.replace("Bill", "New bill");
+    const { digest } = await reviewLedger(alice, copy);
+    await reviewLedger(alice, copy, digest);
+    expect((await getWalletBook(alice)).total).toBe("90.41");
+    expect(await annualReport(alice, "2024")).toMatchObject({ expense: "9.60",
+      wallets: expect.arrayContaining([expect.objectContaining({ name: "TNG", expense: "4.60" })]) });
+  });
+});
+
+describe("planning through scoped web sessions", () => {
+  it("splits odd sen and never counts a repayment as income, even on replay", async () => {
+    const split = { splitId: crypto.randomUUID(), note: "Shared lunch", amount: "10.01", openedOn: "2024-02-29", guests: "Alice, Bo" };
+    await expect(savePlanning(alice, plan("split", { ...split, categoryId: foreignCategory }))).rejects.toThrow();
+    await expect(savePlanning(alice, plan("split", { ...split, guests: "Ali, ali" }))).rejects.toThrow();
+    expect((await getDebts(alice)).debts).toHaveLength(0);
+    const shares = await savePlanning(alice, plan("split", { ...split, categoryId: expense }));
+    expect(shares).toMatchObject({ own: "3.34", others: [{ amount: "3.34" }, { amount: "3.33" }] });
+    await expect(savePlanning(alice, plan("split", { ...split, categoryId: expense }))).rejects.toThrow();
+    const { debts, incoming } = await getDebts(alice);
+    expect(incoming).toBe("6.67");
+    const id = debts.find(row => row.person === "Alice")!.id;
+    const pay = plan("pay", { id, version: "0", paidOn: "2024-03-01", amount: "1.11" });
+    const attempts = await Promise.allSettled([savePlanning(alice, pay), savePlanning(alice, pay)]);
+    expect(attempts.filter(r => r.status === "fulfilled")).toHaveLength(1);
+    expect((await getDebts(alice)).incoming).toBe("5.56");
+    await expect(savePlanning(alice, plan("pay", { id, version: "1", paidOn: "2024-03-01", amount: "2.24" }))).rejects.toThrow();
+    expect(await finance.listTransactions(alice)).toMatchObject({ income: "0.00", expense: "3.34", total: 1 });
+    await signIn(bob);
+    await expect(getDebts(alice)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(savePlanning(bob, plan("deleteDebt", { id, version: "1" }))).rejects.toThrow();
+    expect((await getDebts(bob)).debts).toEqual([]);
+  });
+
+  it("keeps savings separate and projects a short pay cycle with bills, goals and reserves", async () => {
+    await savePlanning(alice, plan("addGoal", { name: "Trip", target: "500", saved: "400", monthly: "140" }));
+    const { id } = (await getGoals(alice)).rows[0];
+    const add = plan("deposit", { id, amount: "60", version: "0" });
+    await savePlanning(alice, add);
+    await expect(savePlanning(alice, add)).rejects.toThrow("STALE");
+    expect((await getGoals(alice)).rows[0]).toMatchObject({ saved: "460.00", percent: "92", months: "1" });
+    await finance.createBill(alice, bill(expense, "2024-03-01", "25.30"));
+    await finance.createTransaction(alice, transaction(expense, "10.20", "2024-02-29"));
+    await finance.createTransaction(alice, transaction(expense, "80", "2024-02-28"));
+    await savePlanning(alice, plan("salary", { salary: "1100", payday: "31", label: "Food", reserve: "100" }));
+    expect(await getSalary(alice, "2024-02-29")).toMatchObject({ start: "2024-02-29", end: "2024-03-31", days: 31,
+      due: "25.30", savings: "40.00", remaining: "924.50", daily: "29.82", spent: "10.20" });
+    await signIn(bob);
+    expect((await getGoals(bob)).rows).toEqual([]);
+    await expect(savePlanning(bob, plan("deleteGoal", { id, version: "1" }))).rejects.toThrow();
+    expect((await getSalary(bob)).remaining).toBe("0.00");
+  });
+
+  it("shares linked goals only through their reviewed profile revision", async () => {
+    const link = await db.prisma.telegramConnection.create({ data: { userId: alice, telegramUserId: "1234",
+      planningMemory: { language: "en", goal: { name: "Trip", target: "500" }, payday: 20 } } });
+    const form = plan("deposit", { id: "0", version: "0", source: "telegram", revision: "0", connection: link.id, amount: "60" });
+    await savePlanning(alice, form);
+    await expect(savePlanning(alice, form)).rejects.toThrow("STALE");
+    expect(await db.prisma.telegramConnection.findUnique({ where: { userId: alice } })).toMatchObject({
+      planningVersion: 1, planningMemory: { language: "en", saved: "60.00", payday: 20 },
+    });
+    await db.prisma.telegramConnection.delete({ where: { userId: alice } });
+    expect((await getGoals(alice)).rows).toHaveLength(0);
+  });
+
+  it("rolls up project tags across years, scopes tag changes and restores them on undo", async () => {
+    const a = await finance.createTransaction(alice, { ...transaction(expense, "30", "2024-12-31"), tags: "Trip, Food, Trip" });
+    await finance.createTransaction(alice, { ...transaction(income, "100", "2025-01-01", "INCOME"), tags: "Trip" });
+    expect((await finance.listTransactions(alice, { tag: "Trip" })).total).toBe(2);
+    expect((await annualReport(alice, "2024"))).toMatchObject({ expense: "30.00", income: "0.00", rate: null });
+    expect((await annualReport(alice, "2025"))).toMatchObject({ expense: "0.00", income: "100.00", rate: "100.0" });
+    const undo = await finance.deleteTransaction(alice, a.id, a.updatedAt);
+    await finance.undoTransactionDelete(alice, undo.token);
+    await savePlanning(alice, plan("renameTag", { tag: "Trip", name: "Food", count: "2" }));
+    expect(await projectReport(alice)).toEqual([{ tag: "Food", count: 2, income: "100.00", expense: "30.00", net: "70.00" }]);
+    await savePlanning(alice, plan("removeTag", { tag: "Food", count: "2" }));
+    expect(await projectReport(alice)).toEqual([]);
+    expect((await finance.listTransactions(alice)).total).toBe(2);
+  });
+
+  it("previews CSV safely, rejects invalid files, prevents stale imports and escapes spreadsheets", async () => {
+    const row = '2024-02-29,EXPENSE,12.33,Makanan & Minuman,"=Test, ""quote""\nnext","Trip, Family"';
+    const file = [header, row, row].join("\r\n");
+    expect(() => parseCsv(header + '\n"bad')).toThrow();
+    await expect(reviewLedger(alice, file.replace("2024-02-29", "2023-02-29"))).rejects.toThrow();
+    await expect(reviewLedger(alice, file.replace("Makanan & Minuman", "Gaji"))).rejects.toThrow();
+    const review = await reviewLedger(alice, file);
+    expect(review.count).toBe(1);
+    expect((await finance.listTransactions(alice)).total).toBe(0);
+    await expect(reviewLedger(alice, file.replace("12.33", "99"), review.digest)).rejects.toThrow("STALE");
+    await reviewLedger(alice, file, review.digest);
+    await expect(reviewLedger(alice, file, review.digest)).rejects.toThrow("STALE");
+    const exported = await exportLedger(alice, "2024");
+    expect(exported).toContain("\"'=Test");
+    expect((await reviewLedger(alice, exported)).count).toBe(0);
+    expect(parseCsv(exported)[0]).toMatchObject({ description: '=Test, "quote"\nnext', tags: "Trip, Family" });
+    await signIn(bob);
+    await expect(exportLedger(alice, null)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(reviewLedger(bob, file, review.digest)).rejects.toThrow("STALE");
+    expect((await finance.listTransactions(bob)).total).toBe(0);
+  });
+});
 
 describe("finance CRUD through real sessions and Prisma", () => {
   it("fills a single scoped draft without writing, guessing a category or accepting multiple prices", async () => {

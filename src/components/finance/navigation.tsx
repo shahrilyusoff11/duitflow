@@ -5,16 +5,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { SignOutButton } from "@/components/auth/auth-buttons";
+import { useWallets } from "./wallet-select";
 import { QuickTransaction } from "./quick-transaction";
 import { Icon } from "@/components/icon";
 
 export function FinanceNavigation() {
   const t = useTranslations();
+  const { enabled } = useWallets();
   const links = [
     ["/dashboard", "Dashboard", "overview"],
     ["/transactions", t("Transaksi"), "net"],
     ["/bills", t("Bil"), "receipt"],
     ["/budgets", t("Bajet"), "chart"],
+    ...(enabled ? [["/wallets", t("Dompet"), "wallet"]] as const : []),
+    ["/planning", t("Perancangan"), "briefcase"],
     ["/categories", t.language === "en" ? "Categories" : "Kategori", "tag"],
     ["/settings", t("Tetapan"), "settings"],
   ] as const;
@@ -32,6 +36,7 @@ export function FinanceNavigation() {
 export function ProfileMenu({ name }: { name: string }) {
   const t = useTranslations();
   const pathname = usePathname();
+  const { enabled } = useWallets();
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const node = menu.current!;
@@ -59,6 +64,10 @@ export function ProfileMenu({ name }: { name: string }) {
     </summary>
     <div className="profile-panel">
       <strong>{name}</strong>
+      {enabled && <Link href="/wallets" onClick={close}><Icon name="wallet" />{t("Dompet")}</Link>}
+      <Link href="/planning" onClick={close} aria-current={pathname === "/planning" ? "page" : undefined}>
+        <Icon name="briefcase" />{t("Perancangan")}
+      </Link>
       <Link href="/categories" onClick={close} aria-current={pathname === "/categories" ? "page" : undefined}>
         <Icon name="tag" />{t.language === "en" ? "Categories" : "Kategori"}
       </Link>

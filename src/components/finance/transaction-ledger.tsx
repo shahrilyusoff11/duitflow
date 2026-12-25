@@ -1,3 +1,4 @@
+import { WalletName } from "./wallet-select";
 import { getTranslations } from "@/lib/i18n/server";
 import { RecordLink } from "./record-panel";
 import { PrivateAmount } from "./privacy";
@@ -31,7 +32,7 @@ export async function TransactionLedger({ rows, query, grouped = false }: {
         }}>
           <CategoryMark name={row.categoryName} income={income} />
           <strong id={`record-name-${row.id}`} className="ledger-name">{row.description}</strong>
-          <span id={`record-category-${row.id}`} className="ledger-category">{t.category(row.categoryName, row.categoryId)}</span>
+          <span id={`record-category-${row.id}`} className="ledger-category">{t.category(row.categoryName, row.categoryId)}<WalletName id={row.financialAccountId} />{row.tags?.map(tag => " #" + tag)}</span>
           <time id={`record-date-${row.id}`} className={grouped ? "sr-only" : "ledger-date"} dateTime={row.occurredOn}>{date}</time>
           <strong id={`record-amount-${row.id}`} className="ledger-money"><span className="sr-only">{income ? t("Pendapatan") : t("Perbelanjaan")} </span><PrivateAmount>{money}</PrivateAmount></strong>
         </RecordLink>

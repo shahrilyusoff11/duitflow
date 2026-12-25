@@ -1,4 +1,6 @@
 import { getTranslations } from "@/lib/i18n/server";
+import { WalletProvider } from "@/components/finance/wallet-select";
+import { getWalletOptions } from "@/lib/finance/wallets";
 import { Brand } from "@/components/brand";
 import { LanguageToggle } from "@/components/language";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -13,7 +15,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
   const t = await getTranslations();
   const user = await requirePageUser();
   const hidden = (await cookies()).get("duitflow-private")?.value === "1";
-  return <PrivacyProvider initial={hidden}><div className="workspace">
+  return <PrivacyProvider initial={hidden}><WalletProvider value={await getWalletOptions(user.id)}><div className="workspace">
     <a className="skip-link" href="#kandungan">{t("Langkau ke kandungan")}</a>
     <header className="workspace-header">
       <div className="workspace-bar">
@@ -28,5 +30,5 @@ export default async function ProtectedLayout({ children }: { children: React.Re
       </div>
     </header>
     <main id="kandungan" tabIndex={-1} className="account-main workspace-main">{children}</main>
-  </div></PrivacyProvider>;
+  </div></WalletProvider></PrivacyProvider>;
 }

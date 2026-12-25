@@ -2,7 +2,7 @@ import type { z } from "zod";
 import { monthRange } from "./dates";
 import { filterSchema } from "./validation";
 
-const keys = ["from", "to", "type", "categoryId", "search", "page"] as const;
+const keys = ["from", "to", "type", "categoryId", "search", "tag", "walletId", "page"] as const;
 type Filters = Partial<Pick<z.output<typeof filterSchema>, typeof keys[number]>>;
 
 export function readLedgerFilters(params: Record<string, string | string[] | undefined>) {

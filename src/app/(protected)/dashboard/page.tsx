@@ -1,3 +1,4 @@
+import { getWalletBook } from "@/lib/finance/wallets";
 import { getTranslations } from "@/lib/i18n/server";
 import Link from "next/link";
 import { requirePageUser } from "@/lib/auth/session";
@@ -9,7 +10,8 @@ import { BudgetStatus, ExpenseBreakdown, MonthPicker, TrendChart } from "@/compo
 import { QuickTransaction } from "@/components/finance/quick-transaction";
 import { todayInMalaysia } from "@/lib/finance/dates";
 import { categoryHref } from "@/lib/finance/ledger-links";
-import { Decimal } from "@/lib/finance/money";
+import { PrivateAmount } from "@/components/finance/privacy";
+import { Decimal, formatMyr } from "@/lib/finance/money";
 import { RecentActivity } from "@/components/finance/recent-activity";
 import { UpcomingBills } from "@/components/finance/upcoming-bills";
 import { WalletMascot } from "@/components/finance/wallet-mascot";
@@ -25,7 +27,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   if (!period) return <p role="alert">{t(invalidFiltersMessage)} <Link href="/dashboard">{t("Tetapkan semula")}</Link></p>;
   const now = new Date();
   const today = todayInMalaysia(now);
-  const [dashboard, bills] = await Promise.all([getDashboard(user.id, period, now), getUpcomingBills(user.id, now)]);
+  const [dashboard, bills, wallets] = await Promise.all([getDashboard(user.id, period, now), getUpcomingBills(user.id, now), getWalletBook(user.id)]);
   const { categories, recordCount, budgets, change, reachedGoal } = dashboard;
   const compared = categories.find(category => category.id === change?.categoryId);
   const warnings = budgets.filter(({ status }) => status !== "OK").length;
@@ -49,6 +51,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           initialDate={today.startsWith(period) ? today : `${period}-01`} /> : <Link className="button" href="/categories">{t("Tambah kategori")}</Link>}
       </div>
     </header>
+    {wallets.enabled && <section className="wallet-strip" aria-label={t("Dompet")}>
+      <Link href="/wallets"><span><Icon name="wallet" />{t("Baki hari ini")}</span>
+        <strong>{wallets.rows.length ? <PrivateAmount>{formatMyr(wallets.total)}</PrivateAmount> : t("Tambah dompet pertama")}</strong>
+      </Link>
+      {wallets.rows.map(w => <Link key={w.id} href={`/transactions?walletId=${encodeURIComponent(w.id)}`}>
+        <span>{w.name}</span><strong><PrivateAmount>{formatMyr(w.balance)}</PrivateAmount></strong>
+      </Link>)}
+      <Link href="/wallets" className="inline-link">{t("Urus dompet")} <Icon name="arrow" /></Link>
+    </section>}
     <div className="month-overview month-change" key={period}>
       <Summary totals={dashboard} period={period} linkRecords />
       {change && compared && <div className="spending-insight">
@@ -60,7 +71,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       </div>}
       {reachedGoal && <div className="goal-reached">
         <WalletMascot mood="celebrating" />
-        <div><strong>{t("Sasaran simpanan tercapai!")}</strong><p>{t("Berdasarkan tabung yang anda kemas kini di Telegram.")}</p></div>
+        <div><strong>{t("Sasaran simpanan tercapai!")}</strong><p><Link href="/planning?tab=goals">{t("Perancangan")} →</Link></p></div>
       </div>}
       {(hasTrend || budgets.length > 0 || bills.overdue > 0 || bills.occurrences.length > 0) &&
         <nav className="dashboard-shortcuts" aria-label={t("Bahagian dashboard")}>
@@ -69,6 +80,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           </a>)}
         </nav>}
     </div>
+    <Link className="inline-link planning-mobile" href="/planning"><Icon name="briefcase" />{t("Perancangan")} <Icon name="arrow" /></Link>
     <div className="dashboard-activity">
       <div className="dashboard-column">
         <RecentActivity hasCategories={categories.length > 0} rows={dashboard.recent} period={period} spendingDays={dashboard.spendingDays} />

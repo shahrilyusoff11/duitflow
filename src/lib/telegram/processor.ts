@@ -1,4 +1,6 @@
 import "server-only";
+import { walletAnswer, walletPreview } from "./wallets";
+import { debtAnswer } from "./debts";
 import { englishHelp } from "./english-help";
 import { conversationalReply, conversationalTurn, localContinuation } from "./conversation";
 import { categoryFollowup, currentReviewPeriod, normalizeQuestion } from "./questions";
@@ -48,7 +50,7 @@ Sembang bebas (pilihan di Tetapan)
 • Bro, rasa macam pokai bulan ni. Tolong tengok?
 
 Memori dan ramalan
-• /memori · /ramal · /tabung
+• /memori · /ramal · /tabung · /hutang · /wallet
 • /konteks 8 atau /konteks 4 · sejarah Sembang bebas
 • Bro aku rasa nak beli PS5 lah
 • Tambah RM50 ke tabung kahwin
@@ -202,7 +204,7 @@ async function presentStored(chatId: string, pending: Pending, categories: Teleg
     ? botText("\n⚠️ Item {0} mungkin berganda. Jenis, tarikh, amaun dan keterangan sepadan dengan rekod atau item lain. Tekan Sahkan juga hanya jika transaksi ini berasingan.", duplicates.join(", "))
     : "";
   const minutes = Math.max(1, Math.ceil((pending.expiresAt.getTime() - Date.now()) / 60_000));
-  await reply(chatId, botText("Semak cadangan ini sebelum simpan:\n{0}{1}\nBelum disimpan. Luput dalam {2} minit.{3}", details, warning, minutes, hint ? botText(" Tekan Edit atau balas terus untuk ubah.") : ""),
+  await reply(chatId, botText("Semak cadangan ini sebelum simpan:\n{0}{1}\nBelum disimpan. Luput dalam {2} minit.{3}", details + walletPreview(payload.data), warning, minutes, hint ? botText(" Tekan Edit atau balas terus untuk ubah.") : ""),
     { inline_keyboard: [buttons] }, linked);
 }
 
@@ -215,6 +217,14 @@ async function present(user: LinkedUser, chatId: string, result: Proposed, categ
   // values and status, never a newly parsed interpretation of the same update.
   if (!pending) { await reply(chatId, botText("Soalan tadi sudah berubah atau tamat tempoh. Hantar butiran penuh semula.")); return; }
   await presentStored(chatId, pending, categories, user);
+}
+
+function paymentProposal(match: Awaited<ReturnType<typeof getTelegramBills>>[number], bill: Extract<BillIntent, { kind: "PAY" }>): BillProposal {
+  return {
+    operation: "pay_bill", billId: match.id, version: match.version, name: match.name, nextDueOn: match.nextDueOn,
+    scheduleAfter: match.scheduleAfter,
+    payment: { amount: bill.payment.amount ?? match.amount, occurredOn: bill.payment.occurredOn, description: match.name },
+  };
 }
 
 function billList(bills: Awaited<ReturnType<typeof getTelegramBills>>, today: string) {
@@ -391,6 +401,44 @@ async function processMessage(update: TelegramUpdate) {
   }
   if (!user) { await reply(chatId, botText("Akaun Telegram belum disambungkan. {0}", linkInstructions())); return; }
   const turn = { connectionId: user.connectionId, updateId: update.update_id };
+  const wallet = await walletAnswer(user.id, telegramUserId, user.connectionId, text);
+  if (wallet !== undefined) {
+    const previous = await getActionForUpdate(user.id, telegramUserId, update.update_id);
+    const categories = await getTelegramCategories(user.id, telegramUserId);
+    if (previous) await presentStored(chatId, previous, categories, user);
+    else if (typeof wallet === "string") await reply(chatId, wallet, undefined, user);
+    else if (wallet.movement) await present(user, chatId, { kind: "PROPOSAL", payload: wallet.movement }, categories, update.update_id);
+    else {
+      const bill = parseBillIntent(wallet.body, new Date());
+      if (bill) {
+        if (bill.kind === "MESSAGE") { await reply(chatId, bill.message, undefined, user); return; }
+        const matches = bill.kind === "PAY" && bill.name && !recordReference(bill.name)
+          ? await getTelegramBills(user.id, telegramUserId, { name: bill.name }) : [];
+        if (bill.kind === "PAY" && matches.length === 1) {
+          await present(user, chatId, { kind: "PROPOSAL", payload: {
+            ...paymentProposal(matches[0], bill), wallet: wallet.account,
+          } }, categories, update.update_id);
+        } else await reply(chatId, botText("Semak nama bil di /bills. Contoh bayaran, ‘Dah bayar bil Internet RM80 guna TNG’."), undefined, user);
+        return;
+      }
+      const loan = await debtAnswer(user.id, telegramUserId, user.connectionId, wallet.body, new Date());
+      if (typeof loan === "string") await reply(chatId, loan, undefined, user);
+      else {
+        const parsed = loan ? { kind: "PROPOSAL" as const, payload: loan } : parseTelegramText(wallet.body, categories);
+        if (parsed.kind === "UNSUPPORTED") await reply(chatId, parsed.message, undefined, user);
+        else await present(user, chatId, { kind: parsed.kind, payload: { ...parsed.payload, wallet: wallet.account } }, categories, update.update_id);
+      }
+    }
+    return;
+  }
+  const debt = await debtAnswer(user.id, telegramUserId, user.connectionId, text, new Date());
+  if (debt !== undefined) {
+    const previous = await getActionForUpdate(user.id, telegramUserId, update.update_id);
+    if (previous) await presentStored(chatId, previous, [], user);
+    else if (typeof debt === "string") await reply(chatId, debt, undefined, user);
+    else await present(user, chatId, { kind: "PROPOSAL", payload: debt }, [], update.update_id);
+    return;
+  }
   if (command) {
     const name = command[1].toLowerCase();
     const operation = name === "reminders" ? "peringatan" : name === "weekly" ? "mingguan" : name === "alerts" ? "amaran" : name;
@@ -975,12 +1023,7 @@ async function processMessage(update: TelegramUpdate) {
       const matches = (await getTelegramBills(user.id, telegramUserId, filter, now)).filter((match) => match.active);
       if (matches.length === 1 && (chosen || (!target && bill.name))) {
         const [match] = matches;
-        const payload: BillProposal = {
-          operation: "pay_bill", billId: match.id, version: match.version, name: match.name, nextDueOn: match.nextDueOn,
-          scheduleAfter: match.scheduleAfter,
-          payment: { amount: bill.payment.amount ?? match.amount, occurredOn: bill.payment.occurredOn, description: match.name },
-        };
-        await presentBill({ kind: "PROPOSAL", payload });
+        await presentBill({ kind: "PROPOSAL", payload: paymentProposal(match, bill) });
       } else if ((!target && bill.name) || chosen) {
         if (matches.length > 1) {
           await presentBill({ kind: "CLARIFICATION", payload: { operation: "pay_bill", payment: bill.payment, choices: matches.slice(0, 10).map((item) => item.id) } });

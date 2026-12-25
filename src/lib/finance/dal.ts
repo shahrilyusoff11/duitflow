@@ -4,7 +4,7 @@ import { getDatabase } from "@/lib/db";
 import type { Prisma, Transaction } from "@/generated/prisma/client";
 import {
   billPaymentSchema, billSchema, billVersionSchema, budgetCopySchema, budgetSchema, budgetVersionSchema,
-  categorySchema, filterSchema, idSchema, monthSchema, paymentDateSchema, transactionSchema,
+  categorySchema, filterSchema, idSchema, monthSchema, paymentDateSchema, webTransactionSchema,
 } from "./validation";
 import { matchedMonthRanges, monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
 import { planningSchema } from "@/lib/telegram/schemas";
@@ -13,12 +13,15 @@ import { budgetProgress, Decimal } from "./money";
 import { billAfterPayment, billDueDate, billsDueBetween } from "./bill-schedule";
 import { lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment, saveBillPayment } from "./bill-payments";
 import { z } from "zod";
+import { lockWalletOwner, selectWallet, walletFields } from "./wallet-core";
+
+const transactionSchema = webTransactionSchema.extend(walletFields);
 
 export class FinanceError extends Error {
   constructor(public readonly code: "NOT_FOUND" | "CATEGORY_MISMATCH" | "DEMO_READ_ONLY" | "BILL_CHANGED" | "TRANSACTION_CHANGED" | "BUDGET_CHANGED" | "UNDO_EXPIRED") { super(code); }
 }
 
-async function authorize(userId: string, write = false) {
+export async function authorize(userId: string, write = false) {
   await requireUser(userId);
   idSchema.parse(userId);
   if (write) {
@@ -76,7 +79,7 @@ export async function deleteCategory(userId: string, categoryId: string) {
 function serializeTransaction(row: Transaction & { category: { name: string } }) {
   return { id: row.id, categoryId: row.categoryId, categoryName: row.category.name, type: row.type,
     amount: row.amount.toFixed(2), description: row.description, occurredOn: row.occurredOn.toISOString().slice(0, 10),
-    source: row.source, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
+    financialAccountId: row.financialAccountId, tags: row.tags, source: row.source, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
 }
 
 export async function createTransaction(userId: string, input: unknown) {
@@ -85,9 +88,10 @@ export async function createTransaction(userId: string, input: unknown) {
   return getDatabase().$transaction((tx) => insertWebTransaction(tx, userId, data));
 }
 
-async function insertWebTransaction(tx: Prisma.TransactionClient, userId: string, data: z.output<typeof transactionSchema>) {
+async function insertWebTransaction(tx: Prisma.TransactionClient, userId: string, { walletId, walletVersion, ...data }: z.output<typeof transactionSchema>) {
+  const financialAccountId = await selectWallet(tx, userId, { walletId, walletVersion }, true);
   await checkCategory(tx, userId, data.categoryId, data.type);
-  const row = await tx.transaction.create({ data: { ...data, userId, amount: new Decimal(data.amount), occurredOn: parseDate(data.occurredOn), source: "WEB" }, include: { category: { select: { name: true } } } });
+  const row = await tx.transaction.create({ data: { ...data, userId, financialAccountId, amount: new Decimal(data.amount), occurredOn: parseDate(data.occurredOn), source: "WEB" }, include: { category: { select: { name: true } } } });
   return serializeTransaction(row);
 }
 
@@ -101,14 +105,15 @@ async function lockWebTransaction(tx: Prisma.TransactionClient, userId: string, 
 export async function updateTransaction(userId: string, transactionId: string, version: unknown, input: unknown) {
   await authorize(userId, true);
   const id = idSchema.parse(transactionId);
-  const data = transactionSchema.parse(input);
+  const { walletId, walletVersion, ...data } = transactionSchema.parse(input);
   await getDatabase().$transaction(async (tx) => {
+    const financialAccountId = await selectWallet(tx, userId, { walletId, walletVersion });
     const existing = await lockWebTransaction(tx, userId, id, version);
     if (existing.billId && data.type !== "EXPENSE") throw new FinanceError("BILL_CHANGED");
     if (existing.billId) paymentDateSchema.parse(data.occurredOn);
     await checkCategory(tx, userId, data.categoryId, data.type);
     found((await tx.transaction.updateMany({ where: { id, userId }, data: {
-      ...data, amount: new Decimal(data.amount), occurredOn: parseDate(data.occurredOn), updatedAt: nextLedgerTimestamp(existing.updatedAt),
+      ...data, financialAccountId, amount: new Decimal(data.amount), occurredOn: parseDate(data.occurredOn), updatedAt: nextLedgerTimestamp(existing.updatedAt),
     } })).count);
   });
 }
@@ -117,6 +122,7 @@ export async function deleteTransaction(userId: string, transactionId: string, v
   await authorize(userId, true);
   const id = idSchema.parse(transactionId);
   return getDatabase().$transaction(async (tx) => {
+    await lockWalletOwner(tx, userId);
     const record = await lockWebTransaction(tx, userId, id, version);
     const snapshot = { ...record, token: crypto.randomUUID(), expiresAt: new Date(Date.now() + 60_000) };
     const undo = await tx.transactionUndo.upsert({
@@ -132,6 +138,7 @@ export async function undoTransactionDelete(userId: string, token: unknown) {
   await authorize(userId, true);
   const key = { userId, token: z.uuid().parse(token) };
   return getDatabase().$transaction(async (tx) => {
+    await lockWalletOwner(tx, userId);
     // Claim once. On a category or schedule conflict the entire claim rolls back.
     const record = await tx.transactionUndo.findFirst({ where: key, omit: { token: true, expiresAt: true } });
     if (!record || !(await tx.transactionUndo.deleteMany({
@@ -167,8 +174,11 @@ export async function getTransaction(userId: string, transactionId: string) {
 export async function listTransactions(userId: string, input: unknown = {}) {
   await authorize(userId);
   const filters = filterSchema.parse(input);
+  if (filters.walletId && !await getDatabase().financialAccount.findFirst({
+    where: { userId, id: filters.walletId, user: { walletsEnabled: true } }, select: { id: true },
+  })) throw new FinanceError("NOT_FOUND");
   const where: Prisma.TransactionWhereInput = {
-    userId, categoryId: filters.categoryId, type: filters.type,
+    userId, financialAccountId: filters.walletId, categoryId: filters.categoryId, type: filters.type, tags: filters.tag ? { has: filters.tag } : undefined,
     occurredOn: { ...(filters.from ? { gte: parseDate(filters.from) } : {}), ...(filters.to ? { lte: parseDate(filters.to) } : {}) },
     // PostgreSQL LIKE treats these characters as patterns, even with contains.
     ...(filters.search ? { description: { contains: filters.search.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" } } : {}),
@@ -279,6 +289,7 @@ export async function deleteBudget(userId: string, budgetId: string, version: un
 }
 
 const billSelect = {
+  financialAccountId: true,
   id: true, name: true, amount: true, categoryId: true, cadence: true, nextDueOn: true,
   active: true, version: true, paymentLimit: true, endsOn: true, paymentsMade: true, completed: true,
   category: { select: { name: true } },
@@ -330,12 +341,13 @@ export async function getUpcomingBills(userId: string, now = new Date()) {
 
 export async function createBill(userId: string, input: unknown) {
   await authorize(userId, true);
-  const data = billSchema.parse(input);
+  const { walletId, walletVersion, ...data } = billSchema.extend(walletFields).parse(input);
   const nextDueOn = parseDate(data.nextDueOn);
   return getDatabase().$transaction(async (tx) => {
+    const financialAccountId = await selectWallet(tx, userId, { walletId, walletVersion });
     await checkCategory(tx, userId, data.categoryId, "EXPENSE");
     return tx.recurringBill.create({
-      data: { ...data, userId, amount: new Decimal(data.amount), nextDueOn, dayOfMonth: nextDueOn.getUTCDate() }, select: { id: true },
+      data: { ...data, financialAccountId, userId, amount: new Decimal(data.amount), nextDueOn, dayOfMonth: nextDueOn.getUTCDate() }, select: { id: true },
     });
   });
 }
@@ -343,9 +355,10 @@ export async function createBill(userId: string, input: unknown) {
 export async function updateBill(userId: string, billId: string, expectedVersion: unknown, input: unknown) {
   await authorize(userId, true);
   const where = { id: idSchema.parse(billId), userId, version: billVersionSchema.parse(expectedVersion) };
-  const data = billSchema.parse(input);
+  const { walletId, walletVersion, ...data } = billSchema.extend(walletFields).parse(input);
   const nextDueOn = parseDate(data.nextDueOn);
   await getDatabase().$transaction(async (tx) => {
+    const financialAccountId = await selectWallet(tx, userId, { walletId, walletVersion });
     const current = await tx.recurringBill.findFirst({ where, select: {
       nextDueOn: true, dayOfMonth: true, endsOn: true, paymentLimit: true, paymentsMade: true, cadence: true, completed: true,
     } });
@@ -356,7 +369,7 @@ export async function updateBill(userId: string, billId: string, expectedVersion
       throw new FinanceError("BILL_CHANGED");
     }
     await checkCategory(tx, userId, data.categoryId, "EXPENSE");
-    const { count } = await tx.recurringBill.updateMany({ where, data: { ...data, amount: new Decimal(data.amount), nextDueOn, dayOfMonth, version: { increment: 1 } } });
+    const { count } = await tx.recurringBill.updateMany({ where, data: { ...data, financialAccountId, amount: new Decimal(data.amount), nextDueOn, dayOfMonth, version: { increment: 1 } } });
     if (count !== 1) throw new FinanceError("BILL_CHANGED");
   });
 }
@@ -371,9 +384,10 @@ export async function recordBillPayment(userId: string, billId: string, expected
   await authorize(userId, true);
   const id = idSchema.parse(billId);
   const version = billVersionSchema.parse(expectedVersion);
-  const payment = billPaymentSchema.parse(input);
+  const { walletId, walletVersion, ...payment } = billPaymentSchema.extend(walletFields).parse(input);
   return getDatabase().$transaction(async (tx) => {
-    const result = await saveBillPayment(tx, userId, id, version, payment, "WEB");
+    const accountId = await selectWallet(tx, userId, { walletId, walletVersion }, true);
+    const result = await saveBillPayment(tx, userId, id, version, payment, "WEB", undefined, accountId);
     if (!result) throw new FinanceError("BILL_CHANGED");
     return serializeTransaction(result.record);
   });
@@ -466,7 +480,10 @@ export async function getDashboard(userId: string, month: string, now = new Date
     const linked = today.startsWith(period)
       ? await tx.telegramConnection.findUnique({ where: { userId }, select: { planningMemory: true } }) : null;
     const plan = planningSchema.safeParse(linked?.planningMemory).data;
-    const reachedGoal = !!plan && funds(plan).some(fund => fund.saved && new Decimal(fund.saved).gte(fund.target));
+    const reachedGoal = (!!plan && funds(plan).some(fund => fund.saved && new Decimal(fund.saved).gte(fund.target)))
+      || (today.startsWith(period) && !!await tx.savingsGoal.findFirst({
+        where: { userId, saved: { gte: tx.savingsGoal.fields.target } }, select: { id: true },
+      }));
     const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
     const daily = await tx.transaction.groupBy({ by: ["occurredOn", "type"], where: { userId, occurredOn: { gte: trendStart, lt: end } }, _sum: { amount: true }, _count: { _all: true } });
     const trend = months.map((month) => {

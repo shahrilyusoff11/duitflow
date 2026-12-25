@@ -2,7 +2,8 @@ import { botText, botCategory, botLanguage } from "@/lib/i18n/bot";
 import { describeMemory, memoryNotice } from "./planning";
 import { matchCategory } from "./categories";
 import { shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
-import { formatMyr } from "@/lib/finance/money";
+import { projectedBalance } from "@/lib/finance/wallet-core";
+import { Decimal, formatMyr } from "@/lib/finance/money";
 import { monthSchema } from "@/lib/finance/validation";
 import { resolveTransactionDate, type TelegramCategory } from "./parser";
 import type { FinanceMutation, NotificationSettings, TransactionChoice } from "./schemas";
@@ -165,6 +166,21 @@ export function notificationChange(command: string, input: string) {
 }
 
 export function describeFinanceMutation(proposal: FinanceMutation) {
+  if (proposal.operation === "wallet_movement") {
+    const target = proposal.destination;
+    return [botText(target ? "Rekod pindahan · {0}" : "Pelarasan baki · {0}", formatMyr(proposal.amount)),
+      proposal.account.name + " · " + formatMyr(proposal.account.balance) + " → " + formatMyr(projectedBalance(proposal)),
+      ...(target ? [target.name + " · " + formatMyr(target.balance) + " → " + formatMyr(new Decimal(target.balance).plus(proposal.amount).toFixed(2))] : []),
+      botText("Rekod sahaja. Tiada wang sebenar dipindahkan.")].join("\n");
+  }
+  if (proposal.operation === "open_debt") {
+    const d = proposal.debt;
+    return [botText("Hutang & piutang"), botText(d.receivable ? "Saya terima" : "Saya bayar"), d.person, formatMyr(d.amount), d.openedOn].join(" · ");
+  }
+  if (proposal.operation === "repay_debt") {
+    return [botText(proposal.receivable ? "Saya terima" : "Saya bayar"), proposal.person,
+      formatMyr(proposal.amount), proposal.paidOn, botText("Baki selepas bayaran {0}", formatMyr(new Decimal(proposal.remaining).minus(proposal.amount).toFixed(2)))].join(" · ");
+  }
   if (proposal.operation === "planning_memory") {
     if (proposal.field === "language") return proposal.next.language === "en"
       ? "Switch this Telegram chat to English? Use /bahasa ms to switch back. Unlinking or clearing all planning memory resets the language."

@@ -3,7 +3,7 @@ export const englishHelp = `I can check your DuitFlow records and prepare change
 Language · /language en for English · /bahasa ms untuk BM
 
 Check your records
-• /balance · /budget · /report · /bills · /categories
+• /balance · /budget · /report · /bills · /categories · /debts · /wallet
 • /chart 2026-11
 • How much did I spend this month?
 • How much on food last week?

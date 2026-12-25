@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { movementSchema, walletSnapshot } from "@/lib/finance/wallet-core";
+import { debtProposal, repaymentProposal } from "@/lib/finance/debts";
 import { billDetailsSchema, billPaymentSchema, billVersionValueSchema, categorySchema, dateSchema, idSchema, moneySchema, monthSchema, transactionSchema, typeSchema } from "@/lib/finance/validation";
 import { billDueDate } from "@/lib/finance/bill-schedule";
 import { parseDate } from "@/lib/finance/dates";
@@ -11,7 +13,9 @@ export const partialTransactionSchema = z.object({
   amount: moneySchema.optional(),
   categoryId: idSchema.optional(),
 }).strict();
+const accountChoice = { wallet: walletSnapshot.optional() };
 export const clarificationSchema = z.object({
+  ...accountChoice,
   transactions: z.array(partialTransactionSchema).min(1).max(10),
   field: z.enum(["amount", "category", "date"]),
   index: z.number().int().min(0).max(9),
@@ -45,7 +49,7 @@ export const billPaymentClarificationSchema = z.object({
 export const billProposalSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("create_bill"), bill: scheduledBillDetailsSchema.refine(validBillSchedule) }).strict(),
   z.object({
-    operation: z.literal("pay_bill"), billId: idSchema, version: billVersionValueSchema,
+    ...accountChoice, operation: z.literal("pay_bill"), billId: idSchema, version: billVersionValueSchema,
     name: billDetailsSchema.shape.name, nextDueOn: dateSchema, payment: billPaymentSchema,
     scheduleAfter: z.object({ nextDueOn: dateSchema.nullable(), progress: z.string().max(140) }).strict().optional(),
   }).strict(),
@@ -89,6 +93,7 @@ export const planningSchema = z.object({
 }).strict();
 export type PlanningMemory = z.output<typeof planningSchema>;
 export const financeMutationSchema = z.discriminatedUnion("operation", [
+  movementSchema, debtProposal.extend(accountChoice), repaymentProposal.extend(accountChoice),
   z.object({
     operation: z.literal("planning_memory"), version: billVersionValueSchema,
     fundChange: z.object({ name: goalSchema.shape.name, remove: z.boolean() }).strict().optional(),
@@ -114,7 +119,7 @@ export const financeMutationSchema = z.discriminatedUnion("operation", [
     ]),
   }).strict(),
   z.object({
-    operation: z.literal("change_transaction"), change: transactionChoice,
+    ...accountChoice, operation: z.literal("change_transaction"), change: transactionChoice,
     record: transactionSchema.extend({ id: idSchema, updatedAt: dateTime, categoryName: z.string().max(80) }),
     restore: z.object({ name: billDetailsSchema.shape.name, dueOn: dateSchema, version: billVersionValueSchema }).strict().optional(),
   }).strict(),
@@ -132,7 +137,7 @@ export const recordContextSchema = z.object({
   kind: z.enum(["bill", "transaction"]), ids: z.array(idSchema).min(1).max(10),
   relatedBillId: idSchema.optional(),
 }).strict();
-export const pendingProposalSchema = z.union([proposalSchema.extend({ duplicates: z.array(z.number().int().min(1).max(10)).max(10).optional() }), billProposalSchema, financeMutationSchema]);
+export const pendingProposalSchema = z.union([proposalSchema.extend({ ...accountChoice, duplicates: z.array(z.number().int().min(1).max(10)).max(10).optional() }), billProposalSchema, financeMutationSchema]);
 export const pendingClarificationSchema = z.union([purchaseSchema, clarificationSchema, billClarificationSchema, billPaymentClarificationSchema, transactionSelectionSchema]);
 export type BillDraft = z.infer<typeof billDraftSchema>;
 export type BillProposal = z.infer<typeof billProposalSchema>;

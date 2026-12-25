@@ -11,7 +11,14 @@ export const moneySchema = z.string().max(80).transform((value, ctx) => {
 export const dateSchema = z.string().refine((value) => { try { parseDate(value); return true; } catch { return false; } }, "Tarikh tidak sah (2000–2100).");
 export const monthSchema = z.string().refine((value) => { try { monthRange(value); return true; } catch { return false; } }, "Bulan tidak sah (2000–2100).");
 export const categorySchema = z.object({ name: z.string().trim().min(1).max(80), transactionType: typeSchema }).strict();
-export const transactionSchema = z.object({ amount: moneySchema, type: typeSchema, categoryId: idSchema, description: z.string().trim().min(1).max(500), occurredOn: dateSchema }).strict();
+export const tagSchema = z.string().trim().min(1).max(40).regex(/^[^,\p{Cc}]+$/u);
+export const tagListSchema = z.string().max(350).transform(text => text.trim() ? text.split(",").map(tag => tag.trim()) : [])
+  .pipe(z.array(tagSchema).max(8)).transform(tags => [...new Set(tags)]);
+export const transactionSchema = z.object({
+  amount: moneySchema, type: typeSchema, categoryId: idSchema, description: z.string().trim().min(1).max(500),
+  occurredOn: dateSchema,
+}).strict();
+export const webTransactionSchema = transactionSchema.extend({ tags: tagListSchema.optional() });
 export const budgetSchema = z.object({ categoryId: idSchema, period: monthSchema, limitAmount: moneySchema, warningAt: z.coerce.number().int().min(1).max(99) }).strict();
 export const budgetVersionSchema = z.iso.datetime({ precision: 3 }).transform((value) => new Date(value));
 export const budgetCopyLimit = 100;
@@ -33,6 +40,7 @@ export const billVersionSchema = z.string().regex(/^\d{1,10}$/).transform(Number
 export const paymentDateSchema = dateSchema.refine((date) => date <= todayInMalaysia(), "Tarikh bayaran tidak boleh selepas hari ini.");
 export const billPaymentSchema = transactionSchema.omit({ type: true, categoryId: true }).extend({ occurredOn: paymentDateSchema });
 export const filterSchema = z.object({
+  tag: tagSchema.optional(), walletId: idSchema.optional(),
   from: dateSchema.optional(), to: dateSchema.optional(), categoryId: idSchema.optional(), type: typeSchema.optional(),
   search: z.string().trim().max(100).optional(), page: z.coerce.number().int().min(1).max(10000).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),

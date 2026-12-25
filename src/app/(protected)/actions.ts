@@ -1,5 +1,8 @@
 "use server";
 
+import { walletEntry } from "@/lib/finance/wallet-entry";
+import { getWalletOptions } from "@/lib/finance/wallets";
+import { WalletError } from "@/lib/finance/wallet-core";
 import { getTranslations } from "@/lib/i18n/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -28,11 +31,15 @@ export async function draftTransaction(text: string) {
   if (typeof text !== "string" || !text.trim() || text.length > 500 || sensitiveInput.test(text)) {
     return { error: t("Tulis satu transaksi tanpa maklumat sulit.") };
   }
-  const result = parseTelegramText(text, await listCategories(user.id));
+  const named = walletEntry(text);
+  const choices = named ? (await getWalletOptions(user.id)).choices : [];
+  const wallet = choices.find(w => w.name.toLowerCase() === named?.name.toLowerCase());
+  if (named && choices.length && !wallet) return { error: t("Semak nama dompet dan cuba lagi.") };
+  const result = parseTelegramText(wallet && named ? named.body : text, await listCategories(user.id));
   if (result.kind === "UNSUPPORTED" || result.payload.transactions.length !== 1) {
     return { error: t("Tulis satu transaksi dengan amaun yang jelas, contohnya Kopi RM8.") };
   }
-  return { draft: result.payload.transactions[0] };
+  return { draft: { ...result.payload.transactions[0], walletId: wallet?.id } };
 }
 
 export async function mutateFinance(_previous: MutationState, form: FormData): Promise<MutationState> {
@@ -45,12 +52,13 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
     const operation = z.enum(["createCategory", "updateCategory", "deleteCategory", "createTransaction", "updateTransaction", "deleteTransaction", "undoTransaction", "createBudget", "copyBudgets", "updateBudget", "deleteBudget", "createBill", "updateBill", "deleteBill", "recordBillPayment"]).parse(form.get("operation"));
     const id = z.string().max(100).parse(form.get("id") ?? "");
     const fields = (names: string[]) => Object.fromEntries(names.map((name) => [name, form.get(name)]));
+    const wallet = { walletId: form.get("walletId") ?? undefined, walletVersion: form.get("walletVersion") ?? undefined };
     switch (operation) {
       case "createCategory": await createCategory(user.id, fields(["name", "transactionType"])); break;
       case "updateCategory": await updateCategory(user.id, id, fields(["name", "transactionType"])); break;
       case "deleteCategory": await deleteCategory(user.id, id); break;
-      case "createTransaction": await createTransaction(user.id, fields(["amount", "type", "categoryId", "description", "occurredOn"])); break;
-      case "updateTransaction": await updateTransaction(user.id, id, form.get("version"), fields(["amount", "type", "categoryId", "description", "occurredOn"])); break;
+      case "createTransaction": await createTransaction(user.id, { ...fields(["amount", "type", "categoryId", "description", "occurredOn"]), ...wallet, tags: form.get("tags") ?? undefined }); break;
+      case "updateTransaction": await updateTransaction(user.id, id, form.get("version"), { ...fields(["amount", "type", "categoryId", "description", "occurredOn"]), ...wallet, tags: form.get("tags") ?? undefined }); break;
       case "undoTransaction": {
         await undoTransactionDelete(user.id, form.get("token"));
         message = t("Transaksi dipulihkan.");
@@ -79,15 +87,17 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
         break;
       }
       case "deleteBudget": await deleteBudget(user.id, id, form.get("version")); break;
-      case "createBill": await createBill(user.id, fields(["name", "amount", "categoryId", "cadence", "nextDueOn", "active"])); break;
-      case "updateBill": await updateBill(user.id, id, form.get("version"), fields(["name", "amount", "categoryId", "cadence", "nextDueOn", "active"])); break;
+      case "createBill": await createBill(user.id, { ...wallet, ...fields(["name", "amount", "categoryId", "cadence", "nextDueOn", "active"]) }); break;
+      case "updateBill": await updateBill(user.id, id, form.get("version"), { ...wallet, ...fields(["name", "amount", "categoryId", "cadence", "nextDueOn", "active"]) }); break;
       case "deleteBill": await deleteBill(user.id, id, form.get("version")); break;
       case "recordBillPayment": {
-        const payment = await recordBillPayment(user.id, id, form.get("version"), fields(["amount", "description", "occurredOn"]));
+        const payment = await recordBillPayment(user.id, id, form.get("version"), { ...wallet, ...fields(["amount", "description", "occurredOn"]) });
         redirectTo = `/transactions/${payment.id}`;
         break;
       }
     }
+    revalidatePath("/wallets");
+    revalidatePath("/planning");
     revalidatePath("/dashboard");
     revalidatePath("/categories");
     revalidatePath("/transactions");
@@ -98,6 +108,7 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
   } catch (error) {
     if (error instanceof AccessError) return { ok: false, message: t("Sesi tidak sah. Sila log masuk semula.") };
     if (error instanceof z.ZodError) return { ok: false, message: t("Input tidak sah. Semak amaun, tarikh, kategori dan medan wajib.") };
+    if (error instanceof WalletError) return { ok: false, message: t("Dompet berubah. Muat semula dan semak pilihan anda.") };
     if (error instanceof FinanceError) {
       const messages = {
         CATEGORY_MISMATCH: t("Kategori tidak sepadan dengan jenis transaksi atau tidak tersedia."),

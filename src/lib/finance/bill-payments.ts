@@ -12,7 +12,7 @@ type Receipt = Pick<Transaction, "billId" | "billDueOn" | "billPaidVersion" | "p
 // Call inside the same transaction that claims the web form or Telegram action.
 export async function saveBillPayment(
   tx: Tx, userId: string, billId: string, version: number, payment: z.output<typeof billPaymentSchema>,
-  source: Transaction["source"], expectedDue?: string,
+  source: Transaction["source"], expectedDue?: string, financialAccountId?: string | null,
 ) {
   const where = { id: billId, userId, active: true, version, ...(expectedDue ? { nextDueOn: parseDate(expectedDue) } : {}) };
   const bill = await tx.recurringBill.findFirst({ where });
@@ -22,7 +22,7 @@ export async function saveBillPayment(
   if (!claimed.count) return null;
   const record = await tx.transaction.create({
     data: {
-      ...payment, userId, source, categoryId: bill.categoryId, type: "EXPENSE",
+      ...payment, userId, source, financialAccountId, categoryId: bill.categoryId, type: "EXPENSE",
       amount: new Decimal(payment.amount), occurredOn: parseDate(payment.occurredOn),
       billId, billDueOn: bill.nextDueOn, billPaidVersion: version + 1,
     },

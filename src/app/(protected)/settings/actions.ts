@@ -47,6 +47,8 @@ export async function mutateTelegram(_previous: TelegramSettingsState, form: For
     if (operation === "unlink") {
       z.literal("yes").parse(form.get("confirmUnlink"));
       await unlinkTelegram(user.id);
+      revalidatePath("/planning");
+      revalidatePath("/dashboard");
       revalidatePath("/settings");
       return { ok: true, message: t("Sambungan Telegram diputuskan. Semua cadangan dan pautan lama dibatalkan.") };
     }
@@ -56,6 +58,7 @@ export async function mutateTelegram(_previous: TelegramSettingsState, form: For
         return { ok: false, message: t("Kod tidak sah atau pautan sudah tamat. Jana pautan baharu jika perlu.") };
       }
       revalidatePath("/settings");
+      revalidatePath("/planning");
       return { ok: true, message: t("Telegram berjaya disambungkan.") };
     }
     const username = telegramBotUsername(process.env);

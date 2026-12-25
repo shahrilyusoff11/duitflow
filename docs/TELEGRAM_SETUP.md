@@ -10,6 +10,28 @@ setup and live verification steps. Phase 4's optional AI and Phase 5's local
 polish/demo are now implemented; provider/dashboard setup and publishing still
 require approval. Follow [the deployment runbook](DEPLOYMENT.md) before live setup.
 
+## Manual wallets in the local checkout
+
+Enable **Tetapan → Multi-Wallet** and add named wallets in the web app.
+Type `/wallet` or `/dompet` in a linked private chat to see balances.
+The star marks the default. Use the exact wallet name, ignoring case.
+
+| Message | Result |
+| --- | --- |
+| `Makan nasi ayam RM12 guna TNG` | Review an expense against TNG. |
+| `Gaji masuk Maybank RM3500` | Review an income entry. |
+| `Dah bayar bil Internet RM80 guna TNG` | Review a scheduled payment using TNG. |
+| `Ali pinjam duit aku RM50 guna Maybank` | Review a loan to Ali. |
+| `Topup TNG RM100 dari Maybank` | Review both sides of one transfer record. |
+| `Baki Maybank sekarang RM2300` | Review a correction to the recorded balance. |
+| `Baki Maybank berapa?` | Read the current recorded balance. |
+| `Berapa aku spend guna TNG bulan ni?` | Read recorded expenses this month through today. |
+| `Kalau aku beli kasut RM300 guna Maybank, tinggal berapa?` | Estimate the remaining balance without saving a purchase. |
+
+An ordinary entry uses the default wallet unless a bill or debt already
+specifies one. Review the wallet name and balance before confirming.
+These commands use the owner's records only. No bank access is involved.
+
 ## Owner setup
 
 1. In Telegram, open the official [BotFather](https://t.me/BotFather), use
@@ -117,6 +139,17 @@ preferences persist on the connection after approval. A confirmed
 `Lupakan gaji` removes the payday only. A confirmed `Padam semua memori`
 removes the entire planning profile. Unlink also deletes the profile.
 Only a confirmed style selection can be sent to DeepSeek in free chat.
+
+The planning update in the local checkout adds private debt tracking.
+Use `/hutang` or `/debts` for open balances. Try `Ali pinjam duit aku RM200
+semalam` followed after approval by `Ali dah bayar RM50`. For the opposite
+direction use `Aku hutang Mei RM30` and `Aku bayar hutang Mei RM10`. English
+examples include `Ali owes me RM200` and `Ali paid me back RM50`. Review and
+confirm each change. For multiple open matches with the same name, choose
+the record on the web. You can opt into a due-day reminder on each web debt.
+Reminders use the existing daily notification window and require the same
+active link. Unlinking clears reminders and Telegram goals. The web keeps
+its own savings goals, debts and repayments.
 
 The daily estimate uses recorded net since the last payday or the first
 of the month, less unpaid scheduled amounts due before the next cycle.

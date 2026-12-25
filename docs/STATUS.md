@@ -1,4 +1,4 @@
-# Implementation status — 24 December 2026
+# Implementation status — 25 December 2026
 
 **Phases 1–5 are complete.** The approved Vercel Hobby release and public demo
 are live. Local/CI tests, automated hosted readiness and official Telegram
@@ -7,6 +7,60 @@ requested real OAuth, synthetic web CRUD, Telegram link/approval and replay
 smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
+
+## Multi-Wallet — 25 December 2026, local checkout
+
+- [x] Added the per-user switch in Settings, disabled by default. The
+  signed-in wallet page and dashboard use manually entered balances.
+  Users can choose a default wallet, record a transfer, reconcile a
+  balance, filter transactions and review annual totals by wallet.
+  OFF hides the controls and keeps earlier links. New records have
+  no wallet until it is enabled again.
+- [x] Tested `20261225000001_multi_wallet` on disposable PostgreSQL after
+  the planning migration. The migration leaves historical entries
+  unassigned. Composite keys protect linked records across users.
+  Tests cover bill payments, splits, loan repayment, CSV, edits, undo,
+  transfers, corrections, stale reviews and replayed Telegram approvals.
+- [x] The linked private bot handles `/wallet`, named spending and income,
+  scheduled bill payments, loans and reviewed transfer or correction
+  records with local parsing. No additional provider or permission is
+  required. See [the examples](TELEGRAM_SETUP.md#manual-wallets-in-the-local-checkout).
+- [x] Prisma validation, lint, TypeScript checks and production build
+  passed. All 646 tests across 23 Vitest files and all 58 Chromium tests
+  passed locally. The initial full browser run caught a click before the
+  Settings handler was ready. The switch and forms now stay disabled
+  until hydration. The full rerun passed with four workers, covering
+  desktop, mobile, English, dark mode and hidden amounts.
+  [Settings preview](screenshots/multi-wallet-settings.png) ·
+  [Mobile preview](screenshots/multi-wallet-mobile.png)
+- [ ] Production migration, deployment and live verification of Multi-Wallet
+  are pending. All tests use synthetic records and mocked bot delivery.
+
+## Planning tools — 25 December 2026, local checkout
+
+- [x] Added a signed-in bilingual `/planning` page for loans and repayments,
+  equal bill splitting, savings goals, salary allocation, annual reports,
+  project tags and transaction CSV import/export. The public demo remains
+  read-only.
+- [x] Added local Telegram loan and repayment proposals, `/hutang` and
+  `/debts`, plus optional private due-day reminders. The web goal editor
+  supports independent web records and versioned linked Telegram goals.
+  No new API key, dependency, subscription, cron or bot permission is needed.
+- [x] Tested migration `20261225000000_finance_planning` with disposable
+  PostgreSQL. It adds owner-scoped records and empty tag arrays on existing
+  transactions and undo snapshots. Existing deployment credentials and live
+  records were not used for fixture migrations.
+- [x] Prisma schema validation, ESLint, type checking, production build,
+  640 unit and integration tests in 23 files and 56 Chromium tests passed
+  locally. Browser tests used four workers and disposable PostgreSQL with
+  synthetic sessions. Checked the desktop and mobile workflows, private
+  export responses, English labels, hidden amounts and a 320 px dark layout.
+  Integration tests cover concurrent repayments, split retries, permissions,
+  CSV conflicts and escaping, pay-cycle boundaries, tags and Telegram delivery
+  deduplication with mocked transport. [Desktop preview](screenshots/planning-debts-desktop.png)
+- [ ] Production migration, publication, hosted checks and live private
+  Telegram delivery for the planning tools have not been performed. The
+  24 December release below remains the last documented deployment.
 
 ## Signed-in workspace — 24 December 2026
 

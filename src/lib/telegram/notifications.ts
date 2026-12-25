@@ -1,4 +1,5 @@
 import "server-only";
+import { balance } from "@/lib/finance/debts";
 import { planningSchema } from "./schemas";
 import { botCategory, botText, withBotLanguage } from "@/lib/i18n/bot";
 import type { Prisma } from "@/generated/prisma/client";
@@ -13,7 +14,7 @@ import { sendMessage, TelegramTransportError, TELEGRAM_FETCH_TIMEOUT_MS } from "
 
 type Tx = Prisma.TransactionClient;
 type Connection = { id: string; userId: string; telegramUserId: string };
-type Event = { eventKey: string; text: string; expiresAt: Date };
+type Event = { eventKey: string; text: string; expiresAt: Date; debt?: { id: string; version: number } };
 
 const expenses = (userId: string, start: Date, end: Date) => ({
   userId, type: "EXPENSE" as const, occurredOn: { gte: start, lt: end },
@@ -109,8 +110,18 @@ async function spendingSpike(tx: Tx, userId: string, month: string, today: Date)
   };
 }
 
-async function collectEvents(tx: Tx, userId: string, settings: NotificationSettings, today: Date): Promise<Event[]> {
+async function collectEvents(tx: Tx, userId: string, settings: NotificationSettings, today: Date, connectionId: string): Promise<Event[]> {
   const events: Event[] = [];
+  const debts = await tx.debt.findMany({ where: { userId, reminderConnectionId: connectionId, dueOn: today },
+    include: { payments: { where: { userId } } } });
+  for (const d of debts) {
+    const remaining = balance(d);
+    if (remaining.gt(0)) events.push({
+      eventKey: `debt:${d.id}:${isoDate(today)}`, expiresAt: plusDays(today, 14),
+      debt: { id: d.id, version: d.version },
+      text: [botText("Hutang matang hari ini"), botText(d.receivable ? "Saya terima" : "Saya bayar"), d.person, money(remaining)].join(" · "),
+    });
+  }
   const month = isoDate(today).slice(0, 7);
   const day = today.getUTCDay() || 7;
   const wantsDigest = settings.weeklyDigestDay !== null && day >= settings.weeklyDigestDay;
@@ -173,6 +184,9 @@ async function scopedConnection(tx: Tx, connection: Connection) {
 async function claimDelivery(connection: Connection, version: number, event: Event, now: Date) {
   return getDatabase().$transaction(async (tx) => {
     if ((await scopedConnection(tx, connection)).notificationVersion !== version) return null;
+    if (event.debt && !await tx.debt.findFirst({ where: {
+      ...event.debt, userId: connection.userId, reminderConnectionId: connection.id,
+    } })) return null;
     const key = { connectionId: connection.id, eventKey: event.eventKey };
     const created = await tx.telegramDelivery.createMany({
       data: { ...key, expiresAt: event.expiresAt }, skipDuplicates: true,
@@ -228,6 +242,7 @@ export async function runTelegramNotifications(now = new Date()) {
     const connections = await db.telegramConnection.findMany({
       where: { id: { gt: cursor }, user: { isDemo: false }, OR: [
         { billReminderDays: { not: null } }, { budgetReminderPercent: { not: null } }, { weeklyDigestDay: { not: null } }, { spendingAlerts: true },
+        { user: { debts: { some: { dueOn: today, reminderConnectionId: { not: null } } } } },
       ] },
       select: { id: true, userId: true, telegramUserId: true }, orderBy: { id: "asc" }, take: 50,
     });
@@ -238,7 +253,7 @@ export async function runTelegramNotifications(now = new Date()) {
         const { version, events } = await db.$transaction(async (tx) => {
           const settings = await scopedConnection(tx, connection);
           const language = planningSchema.safeParse(settings.planningMemory).data?.language ?? "ms";
-          const events = await withBotLanguage(language, () => collectEvents(tx, connection.userId, settings, today));
+          const events = await withBotLanguage(language, () => collectEvents(tx, connection.userId, settings, today, connection.id));
           return { version: settings.notificationVersion, events };
         }, { isolationLevel: "RepeatableRead" });
         for (const event of events) {

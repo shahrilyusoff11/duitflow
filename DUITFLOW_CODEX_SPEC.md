@@ -259,7 +259,7 @@ Browser (Next.js React UI)        Telegram User
 - No external analytics/tracking of finance data.
 - Do not claim success until the DB commit.
 - **Lazy cleanup:** Vercel Hobby cron is very limited, so do not depend on it. Delete expired pending actions and old `TelegramUpdate` rows (e.g. >7 days) opportunistically during normal requests (bounded batch size) and document this. If cron is available within free limits, it may be used as a bonus, not a requirement.
-- Document backup/export limitations of Neon free tier. CSV export is Stretch.
+- Document backup/export limitations of Neon free tier. The approved CSV tool covers ledger entries and tags only.
 - No real banking credentials or bank-connection features.
 - Add a short privacy note in the README. If anyone other than the owner will use the app, mention Malaysia's PDPA (Personal Data Protection Act 2010) obligations and that the app is not reviewed for real-world financial data without a proper security and privacy review.
 
@@ -387,12 +387,20 @@ sessions. CI for the deployed source passes all steps (316 tests, 28 browsers).
 Phase 5 is complete; distinguish automated evidence from owner-confirmed live
 flows in docs/STATUS.md. Gemini setup/live calls remain separately unapproved.
 See docs/DEPLOYMENT.md and docs/VERCEL_SETUP.md for exact release/setup details.
-Recurring bills were approved after Phase 5. Other Stretch features remain gated.
+Recurring bills were approved after Phase 5. On 25 December 2026 the owner
+requested seven additional planning tools and subsequently approved
+optional manual wallets with a per-user switch in Settings.
+See the planning decisions and local acceptance evidence in docs/.
 
 ### Stretch (after Phase 5, each optional)
 Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV export, Telegram proposal editing, expanded Playwright suite.
 
 ## 12. Acceptance criteria
+
+- [x] Local planning flows cover debts and partial repayments, reviewed equal splits, savings goals, a monthly payday and allocations, annual summaries, project tags and reviewed CSV imports and exports.
+- [x] Multi-Wallet defaults to OFF. Existing records survive toggles. Local tests cover scoped balances, wallet selection, transfers, manual reconciliation and stale Telegram confirmations.
+- [x] Synthetic Telegram checks cover private loan proposals, explicit approval, partial and full repayment, duplicate callbacks and due-date reminders.
+- [ ] Release both planning and wallet migrations and the web changes to production and verify signed-in web and private Telegram behavior on the hosted version.
 
 - [x] The 24 December workspace release is live on the canonical domain. Hosted readiness and anonymous access checks passed. See the [release record](docs/STATUS.md).
 - [x] Local checks cover a single editable sentence draft, keyboard-accessible category shortcuts, mobile quick entry, amount visibility, grouped records, transaction details, budget expressions and a recorded savings goal (24 December 2026).

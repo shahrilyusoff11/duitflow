@@ -1,5 +1,6 @@
 "use client";
 
+import { WalletSelect } from "@/components/finance/wallet-select";
 import { Fragment, useState, useTransition } from "react";
 import { draftTransaction } from "@/app/(protected)/actions";
 import { useTranslations } from "@/components/language";
@@ -70,6 +71,8 @@ export function EntryFields({ categories, initialDate, quick = false }: {
       {quick && direction}
       <label>{t("Keterangan")}<input name="description" defaultValue={draft?.description} placeholder={t("Contoh: Makan tengah hari")} maxLength={500} required /></label>
       <label>{t("Tarikh")}<input name="occurredOn" type="date" defaultValue={draft?.occurredOn ?? initialDate} min="2000-01-01" max="2100-12-31" required /></label>
+      <WalletSelect initial={draft?.walletId} />
+      {!quick && <label>{t("Projek & tag")}<input name="tags" maxLength={350} placeholder={t("Percutian, Keluarga")} /></label>}
     </Fragment>
   </>;
 }

@@ -104,6 +104,90 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     await press((await pending()).id);
   };
 
+  it("uses the bill wallet, permits an explicit override and keeps the choice across clarifications", async () => {
+    await connect();
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: true } });
+    const primary = await db.prisma.financialAccount.create({ data: { userId: alice, name: "Cash", kind: "CASH", isDefault: true, opening: "200" } });
+    const tng = await db.prisma.financialAccount.create({ data: { userId: alice, name: "TNG", kind: "EWALLET", opening: "100" } });
+    const bill = await db.prisma.recurringBill.create({ data: { name: "Internet", amount: "80", userId: alice, categoryId: food,
+      nextDueOn: parseDate(todayInMalaysia()), cadence: "MONTHLY", dayOfMonth: 1, financialAccountId: tng.id } });
+    expect(await send("Dah bayar bil Internet")).toContain("TNG · RM 100.00 → RM 20.00");
+    expect(await send("Dah bayar bil Internet RM80 guna Cash")).toContain("Cash · RM 200.00 → RM 120.00");
+    await press((await pending()).id);
+    expect(await db.prisma.transaction.findFirst({ where: { userId: alice } })).toMatchObject({ billId: bill.id, financialAccountId: primary.id });
+    expect(await db.prisma.recurringBill.findFirst({ where: { userId: alice } })).toMatchObject({ paymentsMade: 1 });
+    await send("Makan guna TNG");
+    expect(await send("RM4")).toContain("TNG · RM 100.00 → RM 96.00");
+    await press((await pending()).id);
+    expect(await send("Gaji masuk TNG RM350")).toContain("TNG · RM 96.00 → RM 446.00");
+    await press((await pending()).id);
+    expect(await send("Berapa duit yang belum diperuntukkan selepas tolak bil dan tabung?")).toContain("RM 566.00");
+  });
+
+  it("keeps wallet queries read-only and binds approvals and edits to the reviewed balances", async () => {
+    await connect();
+    expect(await send("/wallet")).toContain("Tetapan");
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: true } });
+    await db.prisma.financialAccount.createMany({ data: [
+      { userId: alice, name: "Maybank", kind: "BANK", isDefault: true, opening: "300" },
+      { userId: alice, name: "TNG", kind: "EWALLET" },
+      { userId: bob, name: "Foreign", kind: "BANK", opening: "88" },
+    ] });
+    expect(await send("Makan RM12 guna Foreign")).toContain("/wallet");
+    expect(await send("Berapa duit aku semua sekali?")).toContain("RM 300.00");
+    expect(await send("Topup TNG RM100 dari Maybank")).toContain("RM 300.00 → RM 200.00");
+    expect(await db.prisma.walletMovement.count()).toBe(0);
+    const topup = await pending();
+    await press(topup.id);
+    await press(topup.id);
+    expect(await db.prisma.walletMovement.count()).toBe(1);
+    expect(await send("Makan nasi ayam RM12 guna TNG")).toContain("TNG · RM 100.00 → RM 88.00");
+    expect(await send("Edit RM15")).toContain("TNG · RM 100.00 → RM 85.00");
+    await press((await pending()).id);
+    expect(await send("Berapa aku spend guna TNG bulan ni?")).toContain("RM 15.00");
+    expect(await send("Baki Maybank sekarang RM230")).toContain("RM 200.00 → RM 230.00");
+    await press((await pending()).id);
+    expect(await send("Baki Maybank berapa?")).toContain("RM 230.00");
+    expect(await send("Kalau aku beli kasut RM30 guna Maybank, tinggal berapa?")).toContain("RM 200.00");
+    expect(await send("Ali pinjam duit aku RM10")).toContain("Maybank · RM 230.00 → RM 220.00");
+    await press((await pending()).id);
+    expect(await send("Makan RM5")).toContain("Maybank · RM 220.00 → RM 215.00");
+    const stale = await pending();
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: false } });
+    await press(stale.id);
+    expect(await db.prisma.transaction.count()).toBe(1);
+    expect(await db.prisma.walletMovement.count()).toBe(2);
+  });
+
+  it("confirms private loans and partial repayment once and deduplicates due reminders", async () => {
+    await connect();
+    expect(await send("Ali pinjam duit aku RM200 semalam")).toContain("Saya terima");
+    expect(await db.prisma.debt.count()).toBe(0);
+    const loan = await pending();
+    await press(loan.id);
+    await press(loan.id);
+    expect(await db.prisma.debt.count()).toBe(1);
+    expect(await send("Ali dah bayar RM50")).toContain("RM 150.00");
+    const payment = await pending();
+    expect(await db.prisma.debtPayment.count()).toBe(0);
+    await press(payment.id);
+    await press(payment.id);
+    expect(await db.prisma.debtPayment.count()).toBe(1);
+    expect(await send("/hutang")).toContain("RM 150.00");
+    expect(await db.prisma.transaction.count()).toBe(0);
+    const link = await db.prisma.telegramConnection.findUniqueOrThrow({ where: { userId: alice } });
+    await db.prisma.debt.updateMany({ where: { userId: alice },
+      data: { dueOn: parseDate(todayInMalaysia()), reminderConnectionId: link.id } });
+    expect(await runTelegramNotifications()).toMatchObject({ sent: 1 });
+    expect(await runTelegramNotifications()).toMatchObject({ sent: 0 });
+    expect(await send("Aku hutang Mei RM20")).toContain("Saya bayar");
+    await press((await pending()).id);
+    expect(await send("Aku bayar hutang Mei RM21")).toContain("Tiada satu padanan");
+    expect(await send("Aku bayar hutang Mei RM20")).toContain("RM 0.00");
+    await press((await pending()).id);
+    expect(await send("/debts")).not.toContain("Mei");
+  });
+
   it("explains filtered answers and recalculates them without an AI service", async () => {
     await connect();
     const occurredOn = parseDate("2024-02-29");

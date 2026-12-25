@@ -1,4 +1,5 @@
 import { getTranslations } from "@/lib/i18n/server";
+import { WalletSwitch } from "../wallets/controls";
 import { Icon } from "@/components/icon";
 import { requirePageUser } from "@/lib/auth/session";
 import { isTelegramConfigured } from "@/lib/config/telegram";
@@ -32,12 +33,14 @@ export default async function SettingsPage() {
           </dl>
         </section>
         <nav aria-label={t("Bahagian tetapan")}>
+          <a href="#multi-wallet"><Icon name="wallet" />Multi-Wallet</a>
           <a href="#telegram"><Icon name="chat" />{t("Sambungan Telegram")}</a>
           <a href="#tafsiran"><Icon name="lock" />{t("Tafsiran mesej")}</a>
           <a href="#perbualan"><Icon name="book" />{t("Mod perbualan")}</a>
           <a href="#sembang"><Icon name="chat" />{t("Sembang bebas")}</a>
         </nav>
       </div>
+      <WalletSwitch />
       <section id="telegram" className="account-card" aria-label={t("Sambungan Telegram")}>
         <header className="settings-heading">
           <h2><Icon name="chat" size={22} />Telegram</h2>

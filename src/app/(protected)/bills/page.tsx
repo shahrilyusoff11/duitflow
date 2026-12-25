@@ -1,3 +1,4 @@
+import { WalletSelect } from "@/components/finance/wallet-select";
 import { PrivateAmount, AmountInput } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import Link from "next/link";
@@ -27,6 +28,7 @@ async function BillFields({ categories, today, bill }: { categories: Categories;
     <label>{t("Nama bil")}<input name="name" defaultValue={bill?.name} maxLength={80} required /></label>
     <label>{t("Amaun (MYR)")}<AmountInput name="amount" inputMode="decimal" defaultValue={bill?.amount} placeholder="RM129.00" maxLength={80} required /></label>
     <CategorySelect categories={categories} value={bill?.categoryId} expenseOnly />
+    <WalletSelect initial={bill?.financialAccountId} optional label={t("Dompet pilihan")} />
     <label>{t("Tarikh bil seterusnya")}<input name="nextDueOn" type="date" defaultValue={bill?.nextDueOn ?? today} min="2000-01-01" max={bill?.endsOn ?? "2100-12-31"} required /></label>
     {bill && (bill.paymentLimit || bill.endsOn) ? <input type="hidden" name="cadence" value={bill.cadence} /> : <label className="bill-short-field">{t("Kekerapan")}<select name="cadence" defaultValue={bill?.cadence ?? "MONTHLY"}>
       <option value="MONTHLY">{cadenceLabels.MONTHLY}</option><option value="YEARLY">{cadenceLabels.YEARLY}</option>

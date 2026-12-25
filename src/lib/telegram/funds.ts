@@ -75,6 +75,12 @@ export function manageFund(p: PlanningMemory, req: FundRequest): string | Planni
     else if (req.action === "add") list[i] = { ...found, saved: new Decimal(found.saved ?? 0).plus(req.amount).toFixed(2) };
     else list[i] = { ...found, [req.action]: req.amount };
   }
+  const parsed = planningSchema.safeParse(withFunds(p, list));
+  return parsed.success ? parsed.data : botText("Semak semula amaun dan nama tabung.");
+}
+
+// Both editors must keep the first goal in the legacy primary slots.
+export function withFunds(p: PlanningMemory, list: Fund[]) {
   const next = { ...p };
   delete next.goal;
   delete next.saved;
@@ -87,6 +93,5 @@ export function manageFund(p: PlanningMemory, req: FundRequest): string | Planni
     if (primary.monthly) next.monthly = primary.monthly;
     if (others.length) next.funds = others;
   }
-  const parsed = planningSchema.safeParse(next);
-  return parsed.success ? parsed.data : botText("Semak semula amaun dan nama tabung.");
+  return next;
 }
