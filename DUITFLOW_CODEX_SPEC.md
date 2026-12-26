@@ -400,6 +400,7 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] The local landing page and read-only demo illustrate planning with synthetic amounts. Current-month dashboard checks cover a saved pay cycle, active goals, open debts and repayments, owner isolation, hiding amounts and compact mobile alerts. See [local evidence](docs/STATUS.md).
 - [x] The 26 December local Telegram assistant handles private wallet and category choices, tagged drafts, scope changes, read-only planning checks and explicit budget confirmation. Both the synthetic multi-turn live model check and the standalone DeepSeek checks passed. See [local evidence](docs/STATUS.md).
 - [x] The owner approved the assistant release. The canonical webhook and a real linked private chat passed the production smoke checks recorded in [STATUS.md](docs/STATUS.md).
 

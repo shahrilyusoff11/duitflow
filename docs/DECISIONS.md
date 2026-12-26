@@ -1,5 +1,24 @@
 # Decisions
 
+## 2026-12-26 — Current planning on the dashboard
+
+Only the current Malaysian month shows the saved salary plan, active goals
+and outstanding debts. The existing wallet and bill views keep their explicit
+today and 30-day horizons. Compare monthly spending beside the trend chart
+to keep recent records close to the top of small screens.
+
+Read the planning summary inside the authorized dashboard transaction.
+Reuse the salary planner and goal calculations and aggregate outstanding
+debt after repayments in PostgreSQL. Return up to two unfinished goals,
+ranked by progress, with the source shown for Telegram goals. Keep the
+completion message for reached goals. Never send the planning profile,
+payment history or contact names to these overview components.
+
+The landing page and demo share synthetic records and translated labels.
+Demo sections use non-editable renderings of the planning components.
+The sample conversation is static. No session or service connection is
+required for either public page.
+
 ## 2026-12-26 — Period totals and interactive draft edits
 
 The previous fallback conflated unrecognised requests with provider

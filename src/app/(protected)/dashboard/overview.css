@@ -1,33 +1,39 @@
 .month-overview { display: grid; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 1025px) {
-  .month-overview .wallet-strip { order: -1; }
-}
+.month-overview .wallet-strip { margin: 16px 0 0; padding-bottom: 2px; }
 @media (max-width: 1024px) {
-  .month-overview .wallet-strip { margin: 12px 0 0; padding: 1px 1px 4px; }
-  .month-overview .wallet-strip a { padding: 8px 14px; border-radius: 12px; }
-  .month-overview .wallet-strip strong { font-size: 17px; }
+  .overview-wallets { margin-top: 8px; border-radius: 12px; background: var(--sand); }
+  .overview-wallets :is(summary, a) {
+    display: flex; align-items: center; min-height: 44px; gap: 8px;
+    padding: 6px 12px; font-size: 13px; font-weight: 650; overflow-wrap: anywhere;
+  }
+  .overview-wallets :is(summary, a.mobile-only) { background: var(--mint); border-radius: 12px; list-style: none; }
+  .overview-wallets summary::-webkit-details-marker { display: none; }
+  .overview-wallets [open] summary > svg { transform: rotate(180deg); }
+  .overview-wallets a + a { border-top: 1px solid var(--line); }
+  .overview-wallets span { display: flex; align-items: center; gap: 6px; }
+  .overview-wallets strong { margin-left: auto; font-size: 15px; text-align: right; }
 }
 .dashboard-shortcuts {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0 12px;
+  gap: 6px 8px;
   margin-top: 20px;
 }
 .spending-insight, .goal-reached {
   display: flex;
   gap: 10px;
   align-items: center;
-  margin-top: 20px;
   font-size: 14px;
   font-weight: 550;
   overflow-wrap: anywhere;
 }
+.spending-insight { margin-bottom: 10px; }
 .spending-insight svg { fill: #ffda66; }
-.goal-reached { border: var(--outline); border-radius: 16px; background: var(--mint); padding: 10px 16px; }
+.goal-reached { margin-top: 0; border: var(--outline); border-radius: 16px; background: var(--mint); padding: 10px 16px; }
 .goal-reached strong { font: 800 20px/1.2 var(--display); }
 .goal-reached .wallet-mascot { width: clamp(70px, 10vw, 106px); }
-:is(.spending-insight,.goal-reached) + .dashboard-shortcuts { margin-top: 10px; }
+.attention-title { font-size: 14px; margin-right: 4px; }
 .dashboard-shortcuts a {
   display: flex;
   align-items: center;
@@ -43,8 +49,14 @@
 .dashboard-shortcuts a:hover { background: var(--sand); }
 .dashboard-shortcuts a[data-alert="true"] { background: light-dark(#ffe1c9, var(--peach)); color: var(--warning); }
 .dashboard-shortcuts a[data-alert="true"]:hover { background: light-dark(#ffd0ab, #6a422d); }
+@media (min-width: 1025px) and (max-width: 1390px) {
+  .dashboard-shortcuts a { padding-inline: 8px; gap: 5px; }
+}
 @media (max-width: 1024px) {
   .dashboard-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+  .attention-title { grid-column: 1 / -1; font-size: 13px; }
+  .dashboard-shortcuts:has(a[href*="debts"]) .attention-title { grid-column: auto; }
+  .dashboard-column { gap: 16px; }
   .dashboard-shortcuts a { justify-content: start; padding: 6px 10px; background: var(--sand); border-radius: 12px; }
   .dashboard-shortcuts a svg:last-child { margin-left: auto; }
 }
@@ -82,11 +94,18 @@
   .dashboard-page .summary-grid p span { display: inline; white-space: normal; }
   .dashboard-page .summary-grid .metric-link svg { top: 13px; }
   .dashboard-page .metric-link:focus-visible { outline-offset: -4px; }
-  .dashboard-page .spending-insight { margin-top: 14px; font-size: 13px; }
+  .dashboard-page .spending-insight { font-size: 13px; }
   .dashboard-page .spending-insight p { text-wrap: pretty; }
   .dashboard-page .activity-heading { min-height: 54px; padding-block: 4px; }
 }
 @media (max-width: 540px) {
+  .dashboard-shortcuts { margin-top: 10px; gap: 6px; }
+  .dashboard-shortcuts:has(a[href*="debts"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dashboard-shortcuts:has(a[href*="debts"]) :is(.attention-title, svg) { display: none; }
+  .dashboard-shortcuts:has(a[href*="debts"]) a {
+    justify-content: center; text-align: center; text-wrap: balance; line-height: 1.25;
+    padding: 6px 3px; height: 100%;
+  }
   .dashboard-heading .month-picker summary { min-width: 88px; gap: 5px; font-size: 13px; }
   .dashboard-heading .month-picker :is(.month-full, [data-icon="calendar"]) { display: none; }
   .dashboard-heading .month-picker .month-short { display: inline; }
@@ -101,6 +120,9 @@
 }
 @media (max-width: 355px) {
   .dashboard-page .summary-grid p span { display: block; }
+  .dashboard-page .activity-heading { gap: 4px; padding-inline: 10px; }
+  .dashboard-page .activity-link svg { display: none; }
+  .dashboard-page .ledger-money { font-size: 13px; }
 }
 @media (max-width: 440px) {
   .dashboard-shortcuts a { font-size: 12px; gap: 6px; padding: 4px 7px; border-radius: 14px; }
@@ -113,6 +135,6 @@
   .dashboard-page .summary-grid .net-panel p { display: none; }
   .dashboard-page .summary-grid .metric-amount { margin-top: 4px; }
   .dashboard-page .summary-grid .metric-link svg { top: 9px; }
-  .dashboard-page :is(.dashboard-shortcuts, .dashboard-activity, .spending-insight) { margin-top: 10px; }
+  .dashboard-page :is(.dashboard-shortcuts, .dashboard-activity) { margin-top: 10px; }
   .dashboard-page .activity-heading { min-height: 48px; padding-block: 2px; }
 }

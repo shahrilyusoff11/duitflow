@@ -56,8 +56,8 @@ test("Malay landing page supports keyboard navigation and working section links"
   await waitForArtwork(page);
   await page.screenshot({ path: testInfo.outputPath("landing.png"), fullPage: true, scale: "css", animations: "disabled" });
   await expect(page.locator("html")).toHaveAttribute("lang", "ms-MY");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Kewangan harian,");
-  await expect(page.getByText("Demo portfolio", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Kewangan anda,");
+  await expect(page.getByText("Data rekaan", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Teroka demo", exact: false }).first()).toHaveAttribute("href", "/demo");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Langkau ke kandungan" })).toBeFocused();
@@ -80,7 +80,10 @@ test("Malay landing page supports keyboard navigation and working section links"
   }
   await page.getByRole("link", { name: "Lihat cara ia berfungsi" }).click();
   await expect(page).toHaveURL(/#cara$/);
-  await expect(page.getByRole("heading", { name: "Tabiat kecil. Gambaran lebih jelas." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dari hari gaji hingga hujung bulan." })).toBeVisible();
+  await expect(page.locator(".sample-thread")).toContainText("Anda menekan Sahkan");
+  await expect(page.locator(".step-grid a")).toHaveCount(3);
+  await expect(page.locator(".step-grid a").nth(1)).toHaveAttribute("href", "/demo#perancangan");
   const question = page.getByText("Boleh cuba tanpa akaun?", { exact: true });
   await question.press("Enter");
   await expect(page.getByText(/Demo memaparkan rekod rekaan/)).toBeVisible();
@@ -93,7 +96,7 @@ test("missing pages offer a Malay recovery path", async ({ page }) => {
   await page.goto("/halaman-tidak-wujud");
   await expect(page.getByRole("heading", { name: "Tiada di sini." })).toBeVisible();
   await page.getByRole("link", { name: "Kembali ke halaman utama", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Kewangan harian,");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Kewangan anda,");
 });
 
 test("anonymous visitors cannot access the dashboard or profile", async ({ page, request }) => {

@@ -1,0 +1,87 @@
+.daily-allowance {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 20px;
+  border: var(--outline);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 14px 20px;
+  overflow-wrap: anywhere;
+}
+a.daily-allowance:hover { background: var(--sand); }
+.allowance-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--sun);
+  flex: none;
+}
+.allowance-copy { display: grid; gap: 2px; line-height: 1.35; font-size: 16px; }
+.allowance-copy small, .overview-goal small { color: var(--muted); font-size: 13px; font-weight: 500; }
+.allowance-copy time { white-space: nowrap; }
+.daily-allowance strong {
+  flex: none;
+  max-width: 46%;
+  margin-left: auto;
+  text-align: right;
+  font: 800 26px/1.1 var(--display);
+  letter-spacing: -.035em;
+  color: var(--green);
+}
+.planning-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr));
+  gap: 16px;
+}
+.planning-overview section {
+  min-width: 0;
+  padding: 14px 18px 18px;
+  border: var(--outline);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.planning-overview :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 750 20px/1.2 var(--display);
+  letter-spacing: -.03em;
+  min-height: 40px;
+  margin-bottom: 8px;
+}
+.overview-goals [data-icon="sparkle"] { fill: #ffda66; }
+.overview-debts [data-icon="net"] { color: var(--warning); }
+.planning-overview a, .overview-goal > div:first-child, .overview-debts dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+.planning-overview a { flex: 1; min-height: 44px; }
+.planning-overview a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.overview-goal, .overview-debts dl { font-size: 14px; }
+.overview-goal + .overview-goal { margin-top: 12px; }
+.overview-goal .budget-status { margin: 0; }
+.overview-goal .budget-status progress { margin: 6px 0; height: 9px; }
+.overview-debts dl div { flex-wrap: wrap; gap: 4px 8px; }
+.overview-debts dl div + div { margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--line); }
+.overview-debts dt { color: var(--muted); }
+.overview-debts dd { font-weight: 750; font-size: 16px; font-variant-numeric: tabular-nums; }
+.overview-debts div + div dd { color: var(--green); }
+@media (max-width: 640px) {
+  .daily-allowance { gap: 8px; margin-top: 12px; border-radius: 14px; padding: 10px 12px; }
+  .allowance-icon { display: none; }
+  .allowance-copy { font-size: 13px; }
+  .allowance-copy small { font-size: 12px; }
+  .daily-allowance strong { font-size: 20px; }
+  .planning-overview section { padding: 8px 14px 14px; }
+  .planning-overview :is(h2, h3) { font-size: 18px; margin-bottom: 4px; }
+}
+@media (max-width: 380px) {
+  .daily-allowance strong { font-size: 18px; }
+  .daily-allowance > svg { display: none; }
+}

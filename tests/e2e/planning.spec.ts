@@ -2,6 +2,41 @@ import { changeAppearance } from "../helpers/appearance";
 import { expect, test } from "@playwright/test";
 import { fixtureSessionCookie } from "../helpers/session-cookie";
 
+test("current overview groups alerts, wallets and plans without crowding phone screens", async ({ page, context }, info) => {
+  const [name, value] = fixtureSessionCookie("browser-token-overview", "synthetic-browser-test-secret-at-least-32-characters").split("=");
+  await context.addCookies([{ name, value, url: "http://127.0.0.1:3100", httpOnly: true, sameSite: "Lax" }]);
+  await page.goto("/dashboard");
+  const shortcuts = page.locator(".dashboard-shortcuts");
+  await expect(shortcuts).toContainText("Perlu perhatian");
+  await expect(shortcuts.getByRole("link", { name: "1 hutang tertunggak" })).toHaveAttribute("href", "/planning?tab=debts");
+  await expect(shortcuts.locator('[data-alert="true"]:visible')).toHaveCount(3);
+  await expect(page.locator(".overview-wallets")).toContainText("Tunai");
+  await expect(page.locator(".overview-goals progress")).toHaveCount(2);
+  await expect(page.locator(".overview-debts")).toContainText("RM 150.00");
+  await expect(page.locator(".daily-allowance")).toContainText("RM ");
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: info.outputPath("current.png"), fullPage: true, animations: "disabled", scale: "css" });
+  if (info.project.name.startsWith("mobile")) {
+    const wallets = page.locator(".overview-wallets");
+    await wallets.locator("summary").click();
+    await expect(wallets.getByRole("link", { name: /Tunai/ })).toHaveAttribute("href", /walletId=wallet-cash/);
+    await wallets.locator("summary").click();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    for (const [width, height] of [[390, 844], [375, 740], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      await page.screenshot({ path: info.outputPath(`current-${width}.png`), scale: "css", animations: "disabled" });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  }
+  await changeAppearance(page, "English");
+  await changeAppearance(page, "Dark mode");
+  await expect(shortcuts).toContainText("1 overdue debt");
+  await page.screenshot({ path: info.outputPath("current-dark.png"), fullPage: true, animations: "disabled", scale: "css" });
+  await page.goto("/dashboard?month=2020-01");
+  await expect(page.locator(".planning-overview, .daily-allowance")).toHaveCount(0);
+  await expect(shortcuts).not.toContainText("overdue debt");
+});
+
 test("private planning forms wait for JavaScript and never submit a native GET", async ({ page, context }, info) => {
   const device = info.project.name.startsWith("mobile") ? "mobile" : "desktop";
   const [name, value] = fixtureSessionCookie(`browser-token-planning-${device}`, "synthetic-browser-test-secret-at-least-32-characters").split("=");
@@ -86,6 +121,18 @@ test("loans, goals, salary, annual review and CSV use the private ledger", async
   await press("Simpan pelan");
   await expect(main).toContainText("RM 2,216.66");
   await capture("salary");
+  await page.goto("/dashboard");
+  await expect(main.locator(".daily-allowance")).toHaveAttribute("href", "/planning?tab=salary");
+  await expect(main.locator(".overview-debts")).toContainText("RM 56.36");
+  await expect(main.getByRole("progressbar", { name: "Trip" })).toHaveAttribute("value", "20");
+  await expect(main.locator(".overview-goals")).toContainText("RM 100.00 / RM 500.00");
+  await capture("planning-dashboard");
+  await page.getByRole("button", { name: "Sembunyi amaun" }).click();
+  await expect(main.locator(".planning-overview")).not.toContainText("RM ");
+  await expect(main.locator(".daily-allowance .amount-mask")).toBeVisible();
+  await page.getByRole("button", { name: "Tunjuk amaun" }).click();
+  await main.locator(".overview-goals a").click();
+  await expect(page).toHaveURL(/planning\?tab=goals$/);
   await tab("Import & eksport");
   const csv = "date,type,amount,category,description,tags\n2024-12-31,INCOME,4400,Gaji,Test,Trip\n2024-12-31,INCOME,4400,Gaji,Test,Trip";
   await main.getByLabel("Fail CSV").setInputFiles({ name: "records.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });

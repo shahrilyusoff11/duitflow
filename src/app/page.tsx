@@ -6,8 +6,9 @@ import { LanguageToggle } from "@/components/language";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Icon } from "@/components/icon";
 import { Summary } from "@/components/finance/summary";
+import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { MonthPreview } from "@/components/finance/month-preview";
-import { Decimal } from "@/lib/finance/money";
+import { Decimal, formatMyr } from "@/lib/finance/money";
 import { getDemoSnapshot } from "@/lib/demo/snapshot";
 import "./landing.css";
 
@@ -17,14 +18,20 @@ export default async function Home() {
     [t("Boleh cuba tanpa akaun?"), t("Boleh. Demo memaparkan rekod rekaan yang boleh anda terokai tanpa log masuk. Gunakan akaun GitHub untuk menyimpan rekod sendiri.")],
     [t("Perlu sambungkan akaun bank?"), t("Tidak. Anda sendiri yang merekodkan pendapatan dan perbelanjaan. DuitFlow tidak mengakses akaun bank anda atau membuat bayaran.")],
     [t("Adakah Telegram wajib?"), t("Tidak. Anda boleh mengurus semua transaksi, bajet dan bil di web. Jika anda lebih suka mencatat melalui chat, pautkan bot di Tetapan.")],
+    [t("Bila AI digunakan?"), t("AI hanya digunakan jika anda mengaktifkannya di Tetapan. Anda boleh terus mencatat belanja dan menyemak bajet tanpa AI.")],
+    [t("Bagaimana anggaran harian dikira?"), t("DuitFlow menolak belanja, bil belum dibayar, simpanan dan peruntukan daripada gaji yang dirancang. Bakinya dibahagi dengan bilangan hari sebelum gaji seterusnya.")],
     [t("Bagaimana bil berulang dikira?"), t("Bil yang dijadualkan muncul dalam senarai bil akan datang. Amaun hanya dikira sebagai perbelanjaan selepas anda mengesahkan rekod bayaran.")],
   ];
+  const demo = getDemoSnapshot(t.language);
+  const goal = demo.goals[0];
   const features = [
-    { icon: "book", title: t("Catat transaksi"), text: t("Masukkan amaun, tarikh dan kategori setiap kali gaji masuk atau anda berbelanja.") },
-    { icon: "chat", title: t("Cuba di Telegram"), text: t("Pautkan Telegram di Tetapan dan taip “Makan RM12” dalam chat peribadi. Semak butiran sebelum tekan Sahkan.") },
-    { icon: "chart", title: t("Pantau bajet"), text: t("Tetapkan had untuk setiap kategori. Semak baki dan lihat kategori yang hampir mencapai had.") },
+    { icon: "wallet", title: t("Urus belanja harian"), text: t("Catat transaksi mengikut dompet. Semak bil akan datang dan lihat berapa banyak bajet yang masih ada."),
+      label: demo.budgets[0].categoryName, value: formatMyr(demo.budgets[0].remaining), detail: t("Baki bajet"), href: "/demo#bajet" },
+    { icon: "sparkle", title: t("Rancang gaji"), text: t("Asingkan simpanan dan semak anggaran belanja sehari. Pecah bil bersama rakan dan pantau baki hutang."),
+      label: goal.name, value: goal.percent + "%", detail: t("Tabung simpanan"), href: "/demo#perancangan" },
+    { icon: "chart", title: t("Semak aliran duit"), text: t("Kumpulkan transaksi dengan tag projek, bandingkan belanja dalam laporan tahunan dan import atau eksport fail CSV."),
+      label: t("Pendapatan bersih"), value: formatMyr(demo.annual.net), detail: t("Laporan tahunan") + " · 2026", href: "/demo#analisis" },
   ] as const;
-  const demo = getDemoSnapshot();
   return <>
     <a className="skip-link" href="#kandungan">{t("Langkau ke kandungan")}</a>
     <header className="masthead">
@@ -45,12 +52,12 @@ export default async function Home() {
     <main id="kandungan" tabIndex={-1} className="home">
       <section className="hero wrap" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <h1 id="hero-title">{t("Kewangan harian,")}<br /><em>{t("lebih")} <span>{t("teratur.")}
+          <h1 id="hero-title">{t("Kewangan anda,")}<br /><em>{t("di satu")} <span>{t("tempat.")}
             <svg viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true">
               <path d="M2 19C42 5 183-5 280 7Q301 11 293 14C192 7 103 14 20 22Q-3 25 2 19Z" fill="currentColor"/>
             </svg>
           </span></em></h1>
-          <p>{t("Catat belanja di web atau Telegram. Pantau bajet, bil dan aliran duit anda di satu tempat.")}</p>
+          <p>{t("Catat belanja di web atau Telegram. Rancang gaji, urus hutang dan pantau simpanan anda hingga ke sasaran.")}</p>
           <div className="hero-actions">
             <Link className="button" href="/demo">{t("Teroka demo")} <Icon name="arrow" size={22} /></Link>
             <a className="hero-secondary" href="#cara"><Icon name="down" size={19} />{t("Lihat cara ia berfungsi")}</a>
@@ -63,7 +70,7 @@ export default async function Home() {
         <div className="wrap preview-layout">
           <div className="preview-title">
             <h2 id="snapshot-heading">{t("Ringkasan bulanan")}</h2>
-            <span className="demo-label">{t("Demo portfolio")}</span>
+            <span className="demo-label">{t("Data rekaan")}</span>
           </div>
           <MonthPreview months={demo.trend.map(({ month, income, expense }, index) => ({
             period: month,
@@ -73,23 +80,50 @@ export default async function Home() {
             }} />,
           }))} />
           <div className="preview-footer">
-            <span>{t("Data rekaan · Jun – Nov 2026")}</span>
+            <span>{t("Jun – Nov 2026")}</span>
             <Link className="inline-link" href="/demo">{t("Lihat demo penuh")} <Icon name="outward" /></Link>
           </div>
         </div>
       </section>
       <section id="cara" className="how wrap" aria-labelledby="how-title">
-        <h2 id="how-title">{t("Tabiat kecil.")} <em>{t("Gambaran lebih jelas.")}</em></h2>
-        <div className="step-grid">{features.map(({ icon, title, text }) => <article key={icon}>
-          <span><Icon name={icon} size={30} /></span><h3>{title}</h3><p>{text}</p>
+        <h2 id="how-title">{t("Dari hari gaji")} <em>{t("hingga hujung bulan.")}</em></h2>
+        <div className="step-grid">{features.map(({ icon, title, text, label, value, detail, href }) => <article key={icon}>
+          <span><Icon name={icon} size={28} /></span>
+          <h3>{title}</h3><p>{text}</p>
+          <Link href={href}>
+            <small>{detail}<Icon name="outward" size={16} /></small>
+            <span>{label}<b>{value}</b></span>
+          </Link>
         </article>)}</div>
-        <Link className="button" href="/sign-in">{t("Mulakan dengan GitHub")} <Icon name="arrow" /></Link>
+      </section>
+      <section className="chat-example wrap" aria-labelledby="chat-title">
+        <div className="chat-copy">
+          <span><Icon name="chat" size={21} /> Telegram</span>
+          <h2 id="chat-title">{t("Baru lepas makan?")} {t("Terus catat.")}</h2>
+          <p>{t("Taip dalam chat peribadi dan semak butiran sebelum tekan Sahkan. Anda juga boleh tanya berapa banyak yang sudah dibelanjakan.")}</p>
+          <p>{t("Aktifkan AI jika anda mahu pembantu memahami soalan yang lebih bebas.")}</p>
+        </div>
+        <figure className="sample-thread">
+          <figcaption>{t("Contoh perbualan")}</figcaption>
+          <p>{t("Tadi makan nasi ayam RM12.50")}</p>
+          <p><b>DuitFlow</b>{t("Nasi ayam · Makanan · RM 12.50")}<small>{t("Semak dan tekan Sahkan untuk simpan.")}</small></p>
+          <span><Icon name="check" size={14} />{t("Anda menekan Sahkan")}</span>
+          <p>{t("Bulan ni dah belanja berapa?")}</p>
+          <p><b>DuitFlow</b>{t("Anda dah belanja {0} bulan ini.", formatMyr(demo.expense))}</p>
+        </figure>
       </section>
       <section id="soalan" className="faq wrap" aria-labelledby="faq-title">
         <h2 id="faq-title">{t("Soalan lazim")}</h2>
         <div>{questions.map(([question, answer]) =>
           <details key={question}><summary>{question}<Icon name="plus" size={22} /></summary><p>{answer}</p></details>
         )}</div>
+      </section>
+      <section className="home-start wrap" aria-labelledby="start-title">
+        <WalletMascot mood="welcome" />
+        <div><h2 id="start-title">{t("Mula dengan satu catatan.")}</h2>
+          <Link className="inline-link" href="/demo">{t("Teroka demo baca sahaja")} <Icon name="outward" /></Link>
+        </div>
+        <Link className="button button-dark" href="/sign-in">{t("Mulakan dengan GitHub")} <Icon name="arrow" /></Link>
       </section>
     </main>
     <footer className="site-footer wrap"><Brand /><span>MYR · Malaysia</span></footer>

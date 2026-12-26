@@ -28,6 +28,8 @@ const sampleLabels = new Map([
   ["Barang dapur contoh", "Groceries"], ["Kerja sambilan contoh", "Part-time work"],
   ["Bil utiliti contoh", "Utility bill"], ["Bekalan makanan contoh", "Food supplies"], ["Gaji contoh", "Salary"],
   ["Makanan", "Food"], ["Bil", "Bills"], ["Pengangkutan", "Transport"], ["Gaji", "Salary"], ["Pendapatan lain", "Other income"],
+  ["Dana kecemasan", "Emergency fund"], ["Percutian", "Holiday"], ["Tunai", "Cash"], ["E-dompet", "E-wallet"],
+  ["Internet rumah", "Home internet"],
 ]);
 
 export function getDemoSnapshot(language: "ms" | "en" = "ms") {
@@ -37,18 +39,45 @@ export function getDemoSnapshot(language: "ms" | "en" = "ms") {
     .reduce((total, record) => total.plus(record.amount), new Decimal(0));
   const income = sum("INCOME");
   const expense = sum("EXPENSE");
+  const trend = [...priorMonths, { month: period, income: income.toFixed(2), expense: expense.toFixed(2) }];
+  const annual = (key: "income" | "expense") => trend.reduce((sum, m) => sum.plus(m[key]), new Decimal(0));
+  // The sample pay cycle starts on 1 November. Include 15 November in the remaining days.
+  const today = "2026-11-15";
+  const end = "2026-12-01";
+  const days = (Date.parse(end) - Date.parse(today)) / 86_400_000;
+  const goals = [
+    { name: "Dana kecemasan", saved: "2250.00", target: "3000.00", monthly: "300.00" },
+    { name: "Percutian", saved: "400.00", target: "1000.00", monthly: "150.00" },
+  ].map(g => ({ ...g, name: label(g.name), telegram: false,
+    percent: new Decimal(g.saved).mul(100).div(g.target).floor().toFixed(0) }));
+  const savings = goals.reduce((sum, goal) => sum.plus(goal.monthly), new Decimal(0));
+  const bill = { name: label("Internet rumah"), date: "2026-11-20", amount: "89.90" };
+  const reserved = "1250.00";
+  const salary = records.find(row => row.categoryName === "Gaji")!.amount;
+  const remaining = new Decimal(salary).minus(expense).minus(bill.amount).minus(savings).minus(reserved);
   const categorySpend = (name: string) => records
     .filter((record) => record.type === "EXPENSE" && record.categoryName === name)
     .reduce((total, record) => total.plus(record.amount), new Decimal(0)).toFixed(2);
 
   return {
     period,
+    today, bill, goals,
+    salary: { salary, days, end, reserved, savings: savings.toFixed(2), remaining: remaining.toFixed(2),
+      daily: remaining.div(days).toFixed(2, Decimal.ROUND_DOWN) },
+    debts: { outgoing: "150.00", incoming: "25.00", overdue: 0 },
+    wallets: [
+      { name: "Bank", balance: "3810.00" }, { name: label("E-dompet"), balance: "164.50" },
+      { name: label("Tunai"), balance: "100.00" },
+    ],
+    annual: { income: annual("income").toFixed(2), expense: annual("expense").toFixed(2),
+      net: annual("income").minus(annual("expense")).toFixed(2) },
     income: income.toFixed(2),
     expense: expense.toFixed(2),
     net: income.minus(expense).toFixed(2),
-    records: records.map((row) => ({ ...row, categoryName: label(row.categoryName), description: label(row.description) })),
+    records: records.map((row) => ({ ...row, categoryName: label(row.categoryName), description: label(row.description),
+      tag: row.description === "Petrol contoh" || row.description === "Kopi contoh" ? "#Melaka" : null })),
     breakdown: ["Makanan", "Bil", "Pengangkutan"].map((name) => ({ name: label(name), amount: categorySpend(name) })),
-    trend: [...priorMonths, { month: period, income: income.toFixed(2), expense: expense.toFixed(2) }],
+    trend,
     budgets: [
       { categoryName: "Makanan", limitAmount: "500.00" },
       { categoryName: "Pengangkutan", limitAmount: "200.00" },

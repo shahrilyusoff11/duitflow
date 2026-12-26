@@ -1,6 +1,7 @@
 import { getWalletBook } from "@/lib/finance/wallets";
 import { getTranslations } from "@/lib/i18n/server";
 import Link from "next/link";
+import { Fragment } from "react";
 import { requirePageUser } from "@/lib/auth/session";
 import { getDashboard, getUpcomingBills } from "@/lib/finance/dal";
 import { Summary } from "@/components/finance/summary";
@@ -15,6 +16,8 @@ import { Decimal, formatMyr } from "@/lib/finance/money";
 import { RecentActivity } from "@/components/finance/recent-activity";
 import { UpcomingBills } from "@/components/finance/upcoming-bills";
 import { WalletMascot } from "@/components/finance/wallet-mascot";
+import { DailyAllowance, PlanningOverview } from "@/components/finance/planning-overview";
+import { planningHref } from "@/components/finance/planning-links";
 import "./activity.css";
 import "./overview.css";
 
@@ -28,19 +31,34 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const now = new Date();
   const today = todayInMalaysia(now);
   const [dashboard, bills, wallets] = await Promise.all([getDashboard(user.id, period, now), getUpcomingBills(user.id, now), getWalletBook(user.id)]);
-  const { categories, recordCount, budgets, change, reachedGoal } = dashboard;
+  const { categories, recordCount, budgets, change, reachedGoal, planning } = dashboard;
+  const overdueDebts = planning?.debts?.overdue ?? 0;
   const compared = categories.find(category => category.id === change?.categoryId);
   const warnings = budgets.filter(({ status }) => status !== "OK").length;
   const hasTrend = dashboard.trend.some((row) => !new Decimal(row.income).isZero() || !new Decimal(row.expense).isZero());
   const hasSpending = dashboard.breakdown.length > 0;
-  const hasOverview = hasTrend || budgets.length > 0 || bills.overdue > 0 || bills.occurrences.length > 0;
+  const nextBill = bills.occurrences[0];
+  const billDueSoon = nextBill && Date.parse(nextBill.dueOn) - Date.parse(today) <= 2 * 86_400_000;
+  const hasAlerts = warnings > 0 || bills.overdue > 0 || billDueSoon || overdueDebts > 0;
+  const hasOverview = hasTrend || budgets.length > 0 || hasAlerts || bills.occurrences.length > 0;
   const billLabel = bills.overdue ? t("{0} bil tertunggak", bills.overdue) :
+    bills.occurrences.length === 1 && nextBill.dueOn === today ? t("1 bil hari ini") :
     bills.occurrences.length ? t("{0} bil akan datang", bills.occurrences.length) : t("Bil berulang");
+  const walletLinks = <>
+    {wallets.rows.map(w => <Link key={w.id} href={`/transactions?walletId=${encodeURIComponent(w.id)}`} prefetch={false}>
+      <span>{w.name}</span><strong><PrivateAmount>{formatMyr(w.balance)}</PrivateAmount></strong>
+    </Link>)}
+    <Link href="/wallets" className="inline-link">{t("Urus dompet")} <Icon name="arrow" /></Link>
+  </>;
+  const walletTotal = <>
+    <span><Icon name="wallet" />{t("Baki hari ini")}</span>
+    <strong>{wallets.rows.length ? <PrivateAmount>{formatMyr(wallets.total)}</PrivateAmount> : t("Tambah dompet pertama")}</strong>
+  </>;
   const shortcuts = [
-    { id: "terkini", icon: "net", label: t("{0} transaksi", recordCount) },
-    { id: "bil", icon: "receipt", label: billLabel, alert: bills.overdue > 0 },
+    { id: "bil", icon: "receipt", label: billLabel, alert: bills.overdue > 0 || billDueSoon },
     { id: "bajet", icon: warnings ? "alert" : "wallet", label: warnings ? t("{0} amaran bajet", warnings) : budgets.length ? t("{0} bajet", budgets.length) : t("Belum ada bajet"), alert: warnings > 0 },
-    { id: hasSpending ? "kategori" : "trend", icon: hasSpending ? "pie" : "chart", label: hasSpending ? t("Pecahan belanja") : t("Trend enam bulan") },
+    { id: "terkini", icon: "net", label: t("{0} transaksi", recordCount), alert: false },
+    { id: hasSpending ? "kategori" : "trend", icon: hasSpending ? "pie" : "chart", label: hasSpending ? t("Pecahan belanja") : t("Trend enam bulan"), alert: false },
   ] as const;
   return <div className="dashboard-page">
     <header className="workspace-heading dashboard-heading">
@@ -56,42 +74,51 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     </header>
     <div className="month-overview month-change" key={period}>
       <Summary totals={dashboard} period={period} linkRecords />
-      {wallets.enabled && <section className="wallet-strip" aria-label={t("Dompet")}>
-        <Link href="/wallets"><span><Icon name="wallet" />{t("Baki hari ini")}</span>
-          <strong>{wallets.rows.length ? <PrivateAmount>{formatMyr(wallets.total)}</PrivateAmount> : t("Tambah dompet pertama")}</strong>
-        </Link>
-        {wallets.rows.map(w => <Link key={w.id} href={`/transactions?walletId=${encodeURIComponent(w.id)}`}>
-          <span>{w.name}</span><strong><PrivateAmount>{formatMyr(w.balance)}</PrivateAmount></strong>
-        </Link>)}
-        <Link href="/wallets" className="inline-link">{t("Urus dompet")} <Icon name="arrow" /></Link>
+      {planning?.salary && <DailyAllowance salary={planning.salary} />}
+      {wallets.enabled && <section className="overview-wallets" aria-label={t("Dompet")}>
+        <div className="wallet-strip desktop-only">
+          <Link href="/wallets">{walletTotal}</Link>{walletLinks}
+        </div>
+        {wallets.rows.length ? <details className="mobile-only">
+          <summary>{walletTotal}<Icon name="chevron" size={16} /></summary>
+          {walletLinks}
+        </details> : <Link className="mobile-only" href="/wallets">{walletTotal}</Link>}
       </section>}
-      {change && compared && <div className="spending-insight">
-        <Icon name="sparkle" />
-        <p>{t(change.increased ? "Belanja {0} naik {1}% berbanding bulan lalu." : "Belanja {0} turun {1}% berbanding bulan lalu.",
-          t.category(compared.name, compared.id), change.percent.replace(/\.0$/, ""))}
-          {change.days && <> {t("Perbandingan hingga hari ke-{0} bagi kedua-dua bulan.", change.days)}</>}
-        </p>
-      </div>}
-      {reachedGoal && <div className="goal-reached">
-        <WalletMascot mood="celebrating" />
-        <div><strong>{t("Sasaran simpanan tercapai!")}</strong><p><Link href="/planning?tab=goals">{t("Perancangan")} →</Link></p></div>
-      </div>}
       <nav className={hasOverview ? "dashboard-shortcuts" : "dashboard-shortcuts mobile-only"} aria-label={t("Bahagian dashboard")}>
-        <Link className="mobile-only" href={bills.overdue ? "/bills#tertunggak" : "/bills"} data-alert={bills.overdue > 0}>
-          <Icon name="receipt" />{billLabel}<Icon name="arrow" size={15} />
-        </Link>
-        {shortcuts.map((item) => <a key={item.id} href={`#${item.id}`} className={item.id === "bajet" ? undefined : "desktop-only"}
-          data-alert={"alert" in item && item.alert}>
-          <Icon name={item.icon} />{item.label}<Icon name="chevron" size={15} />
-        </a>)}
+        {hasAlerts && <strong className="attention-title">{t("Perlu perhatian")}</strong>}
+        {overdueDebts > 0 && <Link href={planningHref("debts")} data-alert="true">
+          <Icon name="net" />{t("{0} hutang tertunggak", overdueDebts)}<Icon name="arrow" size={15} />
+        </Link>}
+        {shortcuts.toSorted((a, b) => Number(b.alert) - Number(a.alert)).map(item => <Fragment key={item.id}>
+          {item.id === "bil" && <Link className="mobile-only" href={bills.overdue ? "/bills#tertunggak" : "/bills"} data-alert={item.alert}>
+            <Icon name="receipt" />{billLabel}<Icon name="arrow" size={15} />
+          </Link>}
+          <a href={`#${item.id}`} className={item.id === "bajet" ? undefined : "desktop-only"} data-alert={item.alert}>
+            <Icon name={item.icon} />{item.label}<Icon name="chevron" size={15} />
+          </a>
+        </Fragment>)}
       </nav>
     </div>
     <div className="dashboard-activity">
       <div className="dashboard-column">
         <RecentActivity hasCategories={categories.length > 0} rows={dashboard.recent} period={period} spendingDays={dashboard.spendingDays} />
+        {reachedGoal && <div className="goal-reached">
+          <WalletMascot mood="celebrating" />
+          <div><strong>{t("Sasaran simpanan tercapai!")}</strong><p><Link href={planningHref("goals")}>{t("Tabung")} →</Link></p></div>
+        </div>}
+        {planning && <PlanningOverview data={planning} />}
         <section id="trend" tabIndex={-1} className="dashboard-card" aria-labelledby="trend-title">
           <header className="activity-heading"><h2 id="trend-title">{t("Trend enam bulan")}</h2></header>
-          <div className="dashboard-card-body"><TrendChart key={period} rows={dashboard.trend} interactive /></div>
+          <div className="dashboard-card-body">
+            {change && compared && <div className="spending-insight">
+              <Icon name="sparkle" />
+              <p>{t(change.increased ? "Belanja {0} naik {1}% berbanding bulan lalu." : "Belanja {0} turun {1}% berbanding bulan lalu.",
+                t.category(compared.name, compared.id), change.percent.replace(/\.0$/, ""))}
+                {change.days && <> {t("Perbandingan hingga hari ke-{0} bagi kedua-dua bulan.", change.days)}</>}
+              </p>
+            </div>}
+            <TrendChart key={period} rows={dashboard.trend} interactive />
+          </div>
         </section>
       </div>
       <div className="dashboard-column">

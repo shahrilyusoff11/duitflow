@@ -55,12 +55,37 @@ try {
   });
   if (migrationCode !== 0) throw new Error("Browser test migration failed");
 
-  for (const project of ["wallets-desktop", "wallets-mobile", "planning-desktop", "planning-mobile", "desktop", "mobile", "language-desktop", "language-mobile", "finance-desktop", "finance-mobile", "activity-desktop", "activity-mobile", "quick-desktop", "quick-mobile", "entry-desktop", "entry-mobile", "workspace-desktop", "workspace-mobile", "budget-desktop", "budget-mobile", "bills-desktop", "bills-mobile", "finite-bills-desktop", "finite-bills-mobile", "telegram-desktop", "telegram-mobile", "telegram-linked-desktop", "telegram-linked-mobile", "telegram-confirm-desktop", "telegram-confirm-mobile", "ai-desktop", "ai-mobile"]) {
+  for (const project of ["overview", "wallets-desktop", "wallets-mobile", "planning-desktop", "planning-mobile", "desktop", "mobile", "language-desktop", "language-mobile", "finance-desktop", "finance-mobile", "activity-desktop", "activity-mobile", "quick-desktop", "quick-mobile", "entry-desktop", "entry-mobile", "workspace-desktop", "workspace-mobile", "budget-desktop", "budget-mobile", "bills-desktop", "bills-mobile", "finite-bills-desktop", "finite-bills-mobile", "telegram-desktop", "telegram-mobile", "telegram-linked-desktop", "telegram-linked-mobile", "telegram-confirm-desktop", "telegram-confirm-mobile", "ai-desktop", "ai-mobile"]) {
     await embedded.query(`INSERT INTO "User" ("id", "name", "email", "updatedAt") VALUES ($1, $2, $3, now())`,
       [`browser-${project}`, project.startsWith("quick-") || project.startsWith("wallets-") ? "Aina" : `${project === "desktop" ? "Desktop" : "Mobile"} Test`, `${project}@example.test`]);
     await embedded.query(`INSERT INTO "Session" ("id", "token", "userId", "expiresAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '1 hour', now())`,
       [`browser-session-${project}`, `browser-token-${project}`, `browser-${project}`]);
   }
+  // Dedicated read-only browser fixture with all the optional dashboard sections.
+  await embedded.exec(`
+    UPDATE "User" SET "name" = 'Aina', "walletsEnabled" = true WHERE "id" = 'browser-overview';
+    INSERT INTO "FinancialAccount" ("id","userId","name","kind","opening","isDefault") VALUES
+      ('wallet-bank','browser-overview','Bank','BANK',400,true),
+      ('wallet-cash','browser-overview','Tunai','CASH',130,false);
+    INSERT INTO "SalaryPlan" ("userId",salary,payday) VALUES ('browser-overview',3500,1);
+    INSERT INTO "SavingsGoal" (id,"userId",name,target,saved,monthly) VALUES
+      ('fund-1','browser-overview','Dana kecemasan',3000,2250,300),
+      ('fund-2','browser-overview','Percutian',1000,400,150);
+    INSERT INTO "Debt" (id,"userId",person,note,receivable,amount,"openedOn","dueOn") VALUES
+      ('debt-1','browser-overview','Ali','',false,150,'2020-01-01','2020-01-02'),
+      ('debt-2','browser-overview','Mei','',true,25,'2020-01-01',null);
+    INSERT INTO "Transaction" (id,"userId","categoryId",type,amount,description,"occurredOn","financialAccountId","updatedAt")
+      SELECT id, 'browser-overview', 'browser-overview:default:' || category, direction::"TransactionType",
+        amount, label, (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date, 'wallet-bank', now()
+      FROM (VALUES ('a','salary','INCOME',3500,'Gaji'),('b','food','EXPENSE',85,'Barang dapur'),
+        ('c','transport','EXPENSE',50,'Petrol'),('d','food','EXPENSE',12.50,'Nasi ayam')) AS entries(id,category,direction,amount,label);
+    INSERT INTO "Budget" (id,"userId","categoryId",year,month,"limitAmount","updatedAt")
+      SELECT 'food-budget','browser-overview','browser-overview:default:food',extract(year from day),extract(month from day),100,now()
+      FROM (SELECT now() AT TIME ZONE 'Asia/Kuala_Lumpur' AS day) local_date;
+    INSERT INTO "RecurringBill" (id,"userId","categoryId",name,amount,cadence,"nextDueOn","dayOfMonth","updatedAt")
+      SELECT 'bill-1','browser-overview','browser-overview:default:bills','Internet rumah',89.9,'MONTHLY',
+        day,extract(day from day),now() FROM (SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS day) local_date;
+  `);
   for (const device of ["desktop", "mobile"]) {
     await embedded.query(`INSERT INTO "TelegramConnection" ("id", "userId", "telegramUserId", "planningMemory")
       VALUES ($1, $2, $3, $4::jsonb)`, [`browser-goal-${device}`, `browser-workspace-${device}`,

@@ -360,6 +360,39 @@ describe("finance CRUD through real sessions and Prisma", () => {
     expect(await finance.getBill(alice, id)).toMatchObject({ paymentsMade: 0, nextDueOn: "2026-02-12" });
   });
 
+  it("scopes the current dashboard to open balances and shares the salary and savings calculations", async () => {
+    const date = new Date("2026-11-09T16:15:00Z");
+    const dashboard = async () => (await finance.getDashboard(alice, "2026-11", date)).planning;
+    expect(await dashboard()).toMatchObject({ debts: null, goals: [], salary: null });
+    const debt = { person: "Synthetic", openedOn: new Date("2026-11-01"), note: "", userId: alice,
+      amount: "39.00", receivable: false, dueOn: new Date("2026-11-09") };
+    const open = await db.prisma.debt.create({ data: debt });
+    const settled = await db.prisma.debt.create({ data: debt });
+    await db.prisma.debt.createMany({ data: [
+      { ...debt, receivable: true, dueOn: new Date("2026-11-10") }, { ...debt, userId: bob },
+    ] });
+    await db.prisma.debtPayment.createMany({ data: [
+      { userId: alice, debtId: open.id, amount: "12.47", paidOn: debt.openedOn },
+      { userId: alice, debtId: settled.id, amount: debt.amount, paidOn: debt.openedOn },
+    ] });
+    await savePlanning(alice, plan("addGoal", { name: "Trip", target: "200", saved: "36.50", monthly: "25" }));
+    await db.prisma.telegramConnection.create({ data: { userId: alice, telegramUserId: "991111111", planningMemory: {
+      goal: { name: "Trip", target: "100.00" }, saved: "51.00",
+    } } });
+    await savePlanning(alice, plan("salary", { salary: "2000", payday: "25" }));
+    const { daily, days, end } = await getSalary(alice, "2026-11-10");
+    expect(await dashboard()).toMatchObject({
+      debts: { incoming: "39.00", outgoing: "26.53", overdue: 1 },
+      goals: [{ name: "Trip", telegram: true, percent: "51" }, { name: "Trip", telegram: false, percent: "18" }],
+      salary: { daily, days, end },
+    });
+    expect((await finance.getDashboard(alice, "2026-10", date)).planning).toBeNull();
+    await signIn(bob);
+    expect((await finance.getDashboard(bob, "2026-11", date)).planning).toMatchObject({
+      debts: { incoming: "0.00", outgoing: "39.00", overdue: 1 }, goals: [], salary: null,
+    });
+  });
+
   it("compares matched local days only and reports completed savings without exposing planning memory", async () => {
     const date = new Date("2026-11-09T16:15:00Z");
     await finance.createTransaction(alice, transaction(expense, "10.00", "2026-10-10"));

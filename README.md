@@ -1,9 +1,10 @@
 # DuitFlow
 
-**Catat belanja melalui chat, pantau bajet melalui dashboard.**
+**Kewangan anda, di satu tempat.**
 
-A personal finance portfolio app for Malaysia: income/expense tracking, monthly
-budgets, a Telegram bot with explicit approval, and an optional AI parser.
+DuitFlow helps people in Malaysia track spending, plan their salary, set
+savings goals, manage debts and split bills. Users can log transactions
+on the web or confirm them in a private Telegram chat. AI is optional.
 DuitFlow supports Bahasa Melayu and English, with MYR and Malaysian
 calendar dates in both languages.
 
@@ -26,6 +27,12 @@ optional and default to OFF. Turn them on under **Tetapan → Multi-Wallet**.
 **Live since 26 December 2026.** The [mobile dashboard](https://duitflow-lyart.vercel.app/dashboard)
 has one central **+** for transactions. The form opens with the amount
 field focused and categories ready to use.
+
+**Local changes, 26 December 2026.** The landing page links to matching
+examples in the read-only demo. The sample pay cycle, wallets, savings
+goals, split bill, debts, annual totals and project use invented data
+through 15 November 2026. The Telegram conversation on the landing page is
+an illustration. It makes no requests to the bot or an AI service.
 
 - [Implementation evidence and acceptance status](docs/STATUS.md)
 - [Actual Vercel setup and release record](docs/VERCEL_SETUP.md)
@@ -153,8 +160,17 @@ the largest change in MYR and show its percentage. The current month uses
 the same number of elapsed days in both months. A completed savings goal
 appears when a web or linked Telegram goal reaches its recorded target.
 
-On mobile the monthly summary comes first, followed by optional wallet
-balances, bill and budget shortcuts, then recent activity. Desktop also
+In the local dashboard, select the current month to see an estimated
+daily allowance from your saved salary plan. Tap it to check the calculation.
+Below recent activity, the two active savings goals with the highest
+progress and the outstanding amounts in each debt direction link to Planning.
+These sections only appear when there is data. Debt balances include split
+bills and deduct recorded repayments. They stay separate from monthly net.
+
+On mobile the monthly summary comes first, followed by the optional allowance
+and wallet balances, alerts and recent activity. Tap **Baki hari ini** to
+reveal the individual wallets. Overdue debts, budget warnings
+and bills due within two days or overdue appear together. Desktop also
 offers shortcuts to recent activity and spending by category or the trend.
 Budgets at or over their limit appear first, followed by warnings. Select a
 budget category to inspect its expenses. In **Trend enam bulan**, choose

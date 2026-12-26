@@ -10,8 +10,8 @@ const display = localFont({ src: "./fonts/bricolage.woff2", weight: "600 800", v
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
   return {
-    title: t("DuitFlow — Kewangan harian, lebih teratur"),
-    description: t("Catat belanja melalui chat, pantau bajet melalui dashboard. Teroka demo baca sahaja DuitFlow dengan data rekaan, MYR dan tarikh Malaysia."),
+    title: t("DuitFlow — Kewangan anda, di satu tempat"),
+    description: t("Catat belanja di web atau Telegram. Rancang gaji, urus hutang dan pantau simpanan anda hingga ke sasaran."),
   };
 }
 

@@ -29,7 +29,11 @@ export async function readGoals(tx: Tx, userId: string) {
 }
 
 export async function readGoalProgress(tx: Tx, userId: string) {
-  const { goals, link } = await readGoals(tx, userId);
+  return goalProgress(await readGoals(tx, userId));
+}
+
+type Goals = Awaited<ReturnType<typeof readGoals>>;
+function goalProgress({ goals, link }: Goals) {
   const rows = goals.map(g => {
     const remaining = Decimal.max(0, new Decimal(g.target).minus(g.saved ?? 0));
     return { ...g, remaining: remaining.toFixed(2),
@@ -41,10 +45,17 @@ export async function readGoalProgress(tx: Tx, userId: string) {
     connection: link?.id, revision: link?.planningVersion };
 }
 
-export async function readSalary(tx: Tx, userId: string, today: string) {
-  const plan = await tx.salaryPlan.findUnique({ where: { userId },
+function salaryPlan(tx: Tx, userId: string) {
+  return tx.salaryPlan.findUnique({ where: { userId },
     include: { allocations: { where: { userId }, orderBy: { name: "asc" } } } });
-  const { memory, goals } = await readGoals(tx, userId);
+}
+
+export async function readSalary(tx: Tx, userId: string, today: string) {
+  return salaryEstimate(tx, userId, today, await salaryPlan(tx, userId), await readGoals(tx, userId));
+}
+
+async function salaryEstimate(tx: Tx, userId: string, today: string,
+  plan: Awaited<ReturnType<typeof salaryPlan>>, { memory, goals }: Goals) {
   const payday = plan?.payday ?? memory.payday ?? 1;
   const { start, end, days } = payWindow(today, payday);
   const expenses = await tx.transaction.groupBy({ by: ["type"], where: { userId,
@@ -61,6 +72,34 @@ export async function readSalary(tx: Tx, userId: string, today: string) {
     income: actual("INCOME").toFixed(2), spent: actual("EXPENSE").toFixed(2), due: due.toFixed(2), savings: savings.toFixed(2),
     allocations: plan?.allocations.map(a => ({ name: a.name, walletId: a.financialAccountId, amount: a.amount.toFixed(2) })) ?? [],
     reserved: reserved.toFixed(2), remaining: remaining.toFixed(2), daily: Decimal.max(0, remaining).div(days).toFixed(2, Decimal.ROUND_DOWN) };
+}
+
+// Current state only. Keep payment histories, contacts and the Telegram profile
+// out of the dashboard result. Share goal reads with the salary calculation.
+export async function readDashboardPlanning(tx: Tx, userId: string, today: string) {
+  const goals = await readGoals(tx, userId);
+  const { rows } = goalProgress(goals);
+  const plan = await salaryPlan(tx, userId);
+  const estimate = plan ? await salaryEstimate(tx, userId, today, plan, goals) : null;
+  const [debts] = await tx.$queryRaw<{ incoming: string; outgoing: string; overdue: number }[]>`
+    SELECT coalesce(sum(balance) FILTER (WHERE receivable), 0)::text AS incoming,
+           coalesce(sum(balance) FILTER (WHERE NOT receivable), 0)::text AS outgoing,
+           count(*) FILTER (WHERE "dueOn" < ${parseDate(today)}::date)::int AS overdue
+    FROM (
+      SELECT d.receivable, d."dueOn", d.amount - coalesce(sum(p.amount), 0) AS balance
+      FROM "Debt" d LEFT JOIN "DebtPayment" p ON p."debtId" = d.id AND p."userId" = d."userId"
+      WHERE d."userId" = ${userId} GROUP BY d.id
+    ) open_debts WHERE balance > 0`;
+  return {
+    salary: estimate && { daily: estimate.daily, days: estimate.days, end: estimate.end },
+    debts: new Decimal(debts.incoming).plus(debts.outgoing).gt(0) ? {
+      incoming: new Decimal(debts.incoming).toFixed(2), outgoing: new Decimal(debts.outgoing).toFixed(2), overdue: debts.overdue,
+    } : null,
+    reachedGoal: rows.some(g => g.remaining === "0.00"),
+    goals: rows.filter(g => g.remaining !== "0.00")
+      .sort((a, b) => Number(b.percent) - Number(a.percent)).slice(0, 2)
+      .map(({ name, telegram, saved, target, percent }) => ({ name, telegram, saved: saved ?? "0.00", target, percent })),
+  };
 }
 
 export const yearSchema = z.string().regex(/^(?:20\d\d|2100)$/);

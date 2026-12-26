@@ -8,6 +8,8 @@ const singular: Partial<Record<Message, string>> = {
   "{0} hari hingga gaji seterusnya pada {1}": "1 day until your next payday on {1}",
   "{0} transaksi": "1 transaction",
   "{0} bil tertunggak": "1 overdue bill",
+  "{0} hutang tertunggak": "1 overdue debt",
+  "Gaji dalam {0} hari": "Payday in 1 day",
   "{0} bil akan datang": "1 upcoming bill",
   "{0} amaran bajet": "1 budget warning",
   "{0} amaran": "1 warning",

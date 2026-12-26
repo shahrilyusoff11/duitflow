@@ -23,6 +23,10 @@ test("public demo shows exact synthetic totals and remains read-only", async ({ 
   await expect(page.locator(".record-amount").first()).toContainText("−RM 12.50");
   await expect(page.getByRole("progressbar", { name: "Penggunaan bajet Makanan" })).toHaveAttribute("value", "88.1");
   await expect(page.locator("#bajet")).toContainText("−RM 20.00");
+  await expect(page.locator(".daily-allowance")).toContainText("RM 67.16");
+  await expect(page.locator(".demo-wallets dd")).toHaveCount(3);
+  await expect(page.getByRole("progressbar", { name: "Dana kecemasan" })).toHaveAttribute("value", "75");
+  await expect(page.locator(".overview-debts")).toContainText("RM 25.00");
   await expect(page.locator("form, input, select, textarea, button:not(.theme-toggle, .language-toggle)")).toHaveCount(0);
   await expect(page.locator("header button.theme-toggle")).toHaveCount(1);
   await expect(page.locator("header button.language-toggle")).toHaveCount(1);
@@ -38,6 +42,22 @@ test("public demo shows exact synthetic totals and remains read-only", async ({ 
   await chartValues.locator("summary").press("Enter");
   await expect(chartValues.getByRole("row").last()).toContainText("RM 3,740.00");
   await chartValues.locator("summary").press("Enter");
+  await page.getByRole("link", { name: "Pelan", exact: true }).click();
+  await expect(page).toHaveURL(/\/demo#perancangan$/);
+  await page.getByText("Contoh pecah bil", { exact: true }).press("Enter");
+  await expect(page.getByText(/Anda bayar RM37.50/)).toBeVisible();
+  await page.getByText("Bagaimana anggaran ini dikira?").click();
+  await expect(page.locator("#ringkasan dl")).toContainText("RM 1,074.60");
+  await page.locator("#analisis summary").filter({ hasText: "#Melaka" }).click();
+  await expect(page.locator("#analisis details[open] dl")).toContainText("RM 83.00");
+  if (testInfo.project.name.startsWith("mobile")) {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await expect(page.locator(".daily-allowance strong")).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("demo-small.png"), fullPage: true, scale: "css" });
+    expect(await page.locator(".record-amount strong").evaluateAll(rows => rows.every(el =>
+      el.getBoundingClientRect().height <= Number(getComputedStyle(el).lineHeight.replace("px", ""))))).toBe(true);
+  }
   await page.getByRole("link", { name: "Bajet contoh", exact: true }).click();
   await expect(page).toHaveURL(/\/demo#bajet$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);

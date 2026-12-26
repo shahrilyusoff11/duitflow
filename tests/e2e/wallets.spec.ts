@@ -75,6 +75,11 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   await page.screenshot({ path: info.outputPath("entry-wallet.png"), scale: "css", animations: "disabled" });
   await dialog.getByRole("button", { name: "Simpan transaksi" }).click();
   await expect(strip).toContainText("RM 518.00");
+  if (device === "mobile") {
+    const total = strip.locator("summary");
+    await expect(total).toContainText("RM 518.00");
+    await total.click();
+  }
   await strip.getByRole("link", { name: /TNG/ }).click();
   await expect(main.getByLabel("Buang penapis TNG")).toBeVisible();
   await expect(main).toContainText("Makan");

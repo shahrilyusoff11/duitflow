@@ -19,9 +19,18 @@ with debt and split tools, followed by planning, reports and settings.
 On mobile the top bar keeps the amount visibility switch beside the
 profile. The profile menu contains language, theme and sign-out. Phones
 show the month picker beside the dashboard title and group net, income
-and expenses in one card. Wallet balances, when enabled, come next.
-The bill shortcut opens the list directly and the budget shortcut jumps
-to the monthly limits.
+and expenses in one card. A saved salary plan adds the current daily
+estimate and payday. On phones, tap **Baki hari ini** to expand the
+individual wallets. This keeps the total visible without horizontal
+scrolling. Wider screens show the wallet links in a row.
+
+Highlight overdue debts, bills overdue or due within two days and budget
+warnings above recent transactions. The mobile bill shortcut opens the
+list directly. Budget warnings jump to the monthly limits. Debt warnings
+open **Hutang & piutang**. On the current month, up to two active goals
+and the outstanding amounts in both directions follow recent activity.
+Each card heading opens the corresponding planning tool. Comparisons
+with last month sit with the trend chart.
 
 The ledger keeps its filters while the entry dialog is open. The mobile
 dialog puts the amount beside sentence entry. Three frequent categories
@@ -34,8 +43,10 @@ Both detail views show tags and respect the wallet visibility setting.
 The annual report uses the same yellow for net as the dashboard. The
 chart staggers month labels when space is tight and keeps all 12 visible.
 The skip link goes directly to the main content. The month picker supports
-the keyboard and Escape. The public demo uses section links with a fixed
-set of synthetic examples.
+the keyboard and Escape. The landing page links budget, savings and annual
+examples to corresponding demo sections. The demo uses a fixed set of
+synthetic examples. Expand the calculation, split bill, annual report and
+project details without signing in or changing data.
 
 ## Appearance and motion
 

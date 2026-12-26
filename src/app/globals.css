@@ -218,3 +218,7 @@ h1, h2 { text-wrap: balance; }
   .site-header .brand, .workspace-bar .brand { font-size: 20px; }
   .site-header .language-toggle, .site-header .theme-toggle { min-width: 38px; width: 38px; height: 38px; }
 }
+@media (max-width: 350px) {
+  .site-header .brand { font-size: 18px; }
+  .site-header .button { white-space: nowrap; padding-inline: 8px; }
+}

@@ -8,6 +8,40 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Landing page, dashboard and demo — local only, 26 December 2026
+
+- [x] Linked the interactive monthly preview and three finance examples to
+  the read-only demo. Illustrated a Telegram approval and an optional AI
+  conversation without dispatching any messages.
+- [x] Added synthetic examples for salary, bills, wallets, savings, debt,
+  a shared meal, annual totals and a tagged trip. Expand the calculations
+  and examples with the keyboard or touch. The sample uses 15 November
+  2026 as its current day.
+- [x] The current dashboard uses the saved pay cycle, displays up to two
+  active goals and shows outstanding debts after repayments. The alert
+  links include overdue debts, upcoming or overdue bills and budget
+  warnings. The mobile wallet total expands to individual wallet links.
+  The comparison with last month moved to the trend chart.
+- [x] Reviewed synthetic Chromium screenshots in Malay and English, light
+  and dark themes. With a salary plan, two wallets and three warnings,
+  the 390 × 844 view shows two full recent transactions above the bottom
+  bar. The 320 × 568 view shows the totals, daily estimate, wallet total
+  and warnings before scrolling. No physical device or Safari check.
+
+[Landing](screenshots/landing-mobile.png) ·
+[Dashboard](screenshots/dashboard-mobile.png) ·
+[Demo](screenshots/demo-mobile.png)
+
+Local checks on Node 26.11.1 passed with `npm run lint`, `npm run typecheck`,
+`npm test -- --reporter=dot` (702 tests in 24 files), `npm run build` and
+`npm run test:e2e -- --workers=3 --reporter=dot` (70 tests, desktop and
+mobile Chromium). Earlier runs caught a displaced transaction row on a
+short screen, wrapping amounts, two desktop timeouts and a wallet test
+that needed to expand the new list. The final full run passed in 1.9 minutes.
+
+No deployment, provider call, database migration or production data access
+was part of this update.
+
 ## Telegram follow-up fixes — local only, 26 December 2026
 
 **Release boundary** · The production deployment below predates these fixes.

@@ -8,8 +8,7 @@ import {
   categorySchema, filterSchema, idSchema, monthSchema, paymentDateSchema, webTransactionSchema,
 } from "./validation";
 import { matchedMonthRanges, monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
-import { planningSchema } from "@/lib/telegram/schemas";
-import { funds } from "@/lib/telegram/funds";
+import { readDashboardPlanning } from "./insights";
 import { budgetPercent, budgetProgress, Decimal } from "./money";
 import { billAfterPayment, billDueDate, billForecastWindow, billsDueBetween } from "./bill-schedule";
 import { activeBillNameTaken, lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment, saveBillPayment } from "./bill-payments";
@@ -485,13 +484,7 @@ export async function getDashboard(userId: string, month: string, now = new Date
     const categories = await entryCategories(tx, userId);
     const today = todayInMalaysia(now);
     const change = await spendingChange(tx, userId, period, spent, today);
-    const linked = today.startsWith(period)
-      ? await tx.telegramConnection.findUnique({ where: { userId }, select: { planningMemory: true } }) : null;
-    const plan = planningSchema.safeParse(linked?.planningMemory).data;
-    const reachedGoal = (!!plan && funds(plan).some(fund => fund.saved && new Decimal(fund.saved).gte(fund.target)))
-      || (today.startsWith(period) && !!await tx.savingsGoal.findFirst({
-        where: { userId, saved: { gte: tx.savingsGoal.fields.target } }, select: { id: true },
-      }));
+    const planning = today.startsWith(period) ? await readDashboardPlanning(tx, userId, today) : null;
     const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
     const daily = await tx.transaction.groupBy({ by: ["occurredOn", "type"], where: { userId, occurredOn: { gte: trendStart, lt: end } }, _sum: { amount: true }, _count: { _all: true } });
     const trend = months.map((month) => {
@@ -504,7 +497,8 @@ export async function getDashboard(userId: string, month: string, now = new Date
       .sort((a, b) => a.date.localeCompare(b.date));
     const recent = await tx.transaction.findMany({ where: { userId, occurredOn: { gte: start, lt: end } }, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], take: 5 });
     const recordCount = daily.reduce((count, row) => row.occurredOn >= start ? count + row._count._all : count, 0);
-    return { income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays, categories, recordCount, change, reachedGoal,
+    return { income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays, categories, recordCount, change,
+      reachedGoal: planning?.reachedGoal ?? false, planning,
       breakdown: Array.from(spent, ([categoryId, amount]) => ({ categoryId, name: categoryNames.get(categoryId)!, amount })),
       trend, recent: recent.map((row) => serializeTransaction({ ...row, category: { name: categoryNames.get(row.categoryId)! } })),
       budgets: await readBudgetProgress(tx, userId, period, spent, categoryNames) };
