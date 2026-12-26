@@ -96,6 +96,15 @@ describe("AI availability, privacy and failure boundaries", () => {
     expect(mocks.parse.mock.calls[0][1].aborted).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
+  it("distinguishes a timed-out chat from a misunderstood request", async () => {
+    vi.useFakeTimers();
+    mocks.parse.mockReturnValue(new Promise(() => undefined));
+    const text = "What is the largest planet?";
+    const result = interpretTelegramWithAi("u", "1", "test-link", text, categories, null, now, undefined, undefined, { text, history: [] });
+    await vi.advanceTimersByTimeAsync(AI_TIMEOUT_MS);
+    expect(await result).toEqual({ kind: "AI_FAILURE", reason: "timeout" });
+    expect(mocks.parse).toHaveBeenCalledTimes(1);
+  });
   it("revalidates correct dates at year and leap boundaries", () => {
     expect(resolveAiDate("semalam", new Date("2026-12-31T16:30:00Z"))).toBe("2026-12-31");
     expect(resolveAiDate("semalam", new Date("2024-02-29T16:30:00Z"))).toBe("2024-02-29");

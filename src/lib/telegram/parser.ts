@@ -1,7 +1,7 @@
 import { botText, botCategory } from "@/lib/i18n/bot";
 import { parseDate, resolveRelativeDate, todayInMalaysia } from "@/lib/finance/dates";
 import { clarificationSchema, proposalSchema, type Clarification, type PartialTransaction, type Proposal } from "./schemas";
-import { matchCategory } from "./categories";
+import { categoriesIn, matchCategory } from "./categories";
 import { explicitCurrency, questionOrRequest, replyAmount, financeDiscussion, findChatAmounts, incomeWords, leadingTransactionDate, parseChatAmount, plannedWrite, splitPurchases, transactionDatePattern, unsupportedWrite } from "./text";
 
 export type TelegramCategory = { id: string; name: string; transactionType: "INCOME" | "EXPENSE" };
@@ -35,9 +35,13 @@ function inferCategory(description: string, type: "INCOME" | "EXPENSE", categori
   const eligible = categories.filter((category) => category.transactionType === type);
   const exact = matchCategory(description, eligible, type);
   if (exact) return exact.id;
+  const named = categoriesIn(description, eligible, type);
+  const custom = named.filter(item => !Object.hasOwn(categoryKeywords, item.name));
+  if (custom.length) return custom.length === 1 ? custom[0].id : undefined;
   const matches = eligible.filter((category) => (category.name !== "Lain-lain" || type === "INCOME") &&
     Object.hasOwn(categoryKeywords, category.name) && categoryKeywords[category.name].test(description));
   if (matches.length === 1) return matches[0].id;
+  if (!matches.length && named.length === 1) return named[0].id;
   if (!matches.length && type === "INCOME" && /\b(?:dapat|dpt|terima|received|earned|got paid|masuk|msk|income|pendapatan)\b/i.test(description))
     return eligible.find((item) => item.name === "Lain-lain")?.id;
 }
@@ -121,6 +125,7 @@ export function continueClarification(payload: unknown, reply: string, categorie
   if (!parsed.success || reply.length > 500 || reply.trimStart().startsWith("/")) return null;
   const state = parsed.data;
   const item = state.transactions[state.index];
+  if (state.field === "wallet") return null;
   if (state.field === "amount") {
     const amount = replyAmount(reply);
     if (!amount) return null;
@@ -128,10 +133,16 @@ export function continueClarification(payload: unknown, reply: string, categorie
   } else if (state.field === "date") {
     try { item.occurredOn = resolveTransactionDate(reply.trim().replace(/^(?:pada|on|tarikh|date)\s+/i, ""), now); } catch { return null; }
   } else {
-    const choice = reply.trim().replace(/^(?:kategori|category|under|guna|use)\s+/i, "");
-    const category = matchCategory(choice, categories, item.type);
-    if (!category) return null;
-    item.categoryId = category.id;
+    const choice = reply.trim().replace(/[.!]+$/, "").replace(/^(?:(?:kategori|category|under|guna|use|bawah|letak|masuk|dalam|no\.?)\s+)+/i, "");
+    const options = categories.filter(category => category.transactionType === item.type);
+    const position = Number(choice) - 1;
+    const category = /^\d{1,2}$/.test(choice) && state.choices
+      ? options.find(row => row.id === state.choices![position]) : matchCategory(choice, categories, item.type);
+    const description = !category && !questionOrRequest.test(choice) && !plannedWrite.test(choice) &&
+      !unsupportedWrite.test(choice) && !/\d/.test(choice) && /^(?:it was|itu|yang tu|tu|untuk|for|sebab|actually)\b/i.test(choice);
+    const categoryId = category?.id ?? (description ? inferCategory(choice, item.type, categories) : undefined);
+    if (!categoryId) return null;
+    item.categoryId = categoryId;
   }
   return finishParse(state.transactions);
 }
@@ -140,6 +151,12 @@ export function clarificationQuestion(payload: Clarification, categories: Telegr
   const item = payload.transactions[payload.index];
   if (payload.field === "amount") return botText("Berapa amaun untuk “{0}”? Balas contohnya RM12.50. /cancel untuk batal.", item.description);
   if (payload.field === "date") return botText("Tarikh untuk “{0}”? Balas YYYY-MM-DD, hari ini, semalam, kelmarin atau minggu lepas. /cancel untuk batal.", item.description);
-  const names = categories.filter((category) => category.transactionType === item.type).map((category) => botCategory(category.name, category.id));
+  const options = categories.filter((category) => category.transactionType === item.type);
+  const names = payload.choices ? payload.choices.map((id, i) => {
+    const category = options.find(row => row.id === id);
+    return (i + 1) + ". " + (category ? botCategory(category.name, category.id) : botText("Rekod sudah tiada"));
+  }) : options.map(row => botCategory(row.name, row.id));
+  if (payload.choices && names.length)
+    return [botText("Kategori untuk “{0}”? Balas dengan nombor atau nama.", item.description), ...names, "/cancel"].join("\n");
   return botText("Kategori untuk “{0}”? Balas dengan nama kategori atau nama ringkas. Pilihan anda ialah {1}{2}. /cancel untuk batal.", item.description, names.slice(0, 20).join(", ") || botText("tiada kategori tersedia; tambah di web dahulu"), names.length > 20 ? botText(", atau kategori lain daripada senarai web anda") : "");
 }

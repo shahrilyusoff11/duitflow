@@ -1,24 +1,32 @@
+import { shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
+import { expenseCategoriesIn, matchCategory } from "@/lib/telegram/categories";
 import { monthSchema } from "@/lib/finance/validation";
 import { type BillIntent, resolveBillDate } from "@/lib/telegram/bills";
 import type { ParseResult, TelegramCategory } from "@/lib/telegram/parser";
-import { parseChatAmount, plannedWrite } from "@/lib/telegram/text";
+import { explicitChatAmount, parseChatAmount, plannedWrite } from "@/lib/telegram/text";
 import type { PartialTransaction } from "@/lib/telegram/schemas";
 import { genericCategoryNames, type prepareAiInput } from "./input";
 import { interpretAiTransactions } from "./interpret";
 import type { FinanceFollowup } from "./question";
-import { aiChatSchema, financeQuerySchema, historySchema, MAX_AI_OUTPUT_BYTES, type DetailOffer, type FinanceQuery, type HistoryQuery } from "./schemas";
-import { historyRange } from "@/lib/telegram/history";
+import { aiChatSchema, financeQuerySchema, historySchema, MAX_AI_OUTPUT_BYTES, type AccountTool, type DetailOffer, type FinanceQuery, type HistoryQuery } from "./schemas";
+import type { z } from "zod";
+import { historyRange, periodsIn, unboundNumbers } from "@/lib/telegram/history";
 import { currentReviewPeriod, normalizeQuestion } from "@/lib/telegram/questions";
 
 type Input = NonNullable<ReturnType<typeof prepareAiInput>>;
+type Read = z.infer<typeof aiChatSchema>;
+export type LedgerIntent = Omit<Extract<Read, { intent: "ledger" }>, "categoryName" | "inherit"> & { categoryName?: string; inherit: boolean };
 export type ChatIntent =
+  | { kind: "BUDGET"; categoryId: string; amount: string; month: string }
+  | { kind: "ACCOUNT"; tools: AccountTool[] }
+  | { kind: "LEDGER"; request: LedgerIntent }
   | { kind: "HISTORY"; query: HistoryQuery }
   | { kind: "FINANCE"; query: FinanceQuery; offer?: DetailOffer }
   | { kind: "FOLLOWUP"; followup: FinanceFollowup }
   | { kind: "BILL"; bill: BillIntent }
   | { kind: "TRANSACTIONS"; result: ParseResult }
   | { kind: "SPENDING_CHANGE" }
-  | { kind: "CLARIFY" };
+  | { kind: "CLARIFY"; field?: Extract<Read, { intent: "clarify" }>["field"] };
 
 function referenced(input: Input, key: string, ...kinds: string[]) {
   const value = input.references.get(key);
@@ -60,6 +68,26 @@ function category(input: Input, value: string) {
   return genericCategoryNames.some((name) => name === value) ? value : referenced(input, value, "NAME");
 }
 
+// The model may identify the expense category, never choose a price,
+// scope or date. Restrict this draft path to a single explicit instruction.
+export function budgetInstruction(text: string) {
+  return /^(?:(?:please|tolong|boleh|boleh tak|can you|could you)\s+)*(?:(?:cap|limit|hadkan)\b|(?:set|make|tetapkan)\b.*\b(?:budget|bajet|limit|had)\b)/i.test(text) &&
+    !/[;\n]|\b(?:if|kalau|not|never|jangan|sepatutnya|should|would|advice|maybe|how|why|kenapa|weekly|minggu|harian|daily|year|tahun|and|dan|or|atau|delete|padam)\b/i.test(text)
+    && !!explicitChatAmount(text);
+}
+
+function budgetMonth(input: Input, now: Date) {
+  const slots = [...input.references.values()];
+  const months = slots.filter(ref => ref.kind === "MONTH");
+  if (months.length > 1 || slots.some(slot => slot.kind === "DATE" || slot.kind === "NUMBER")) return;
+  const period = months[0]?.text.toLowerCase();
+  const current = todayInMalaysia(now).slice(0, 7);
+  if (!period) return current;
+  if (/next|depan/.test(period)) return shiftMonth(current, 1);
+  const month = fromMonth(period);
+  return month === "this_month" ? current : month === "last_month" ? shiftMonth(current, -1) : month;
+}
+
 function billName(input: Input, target: string, text: string) {
   if (target !== "context") {
     const name = referenced(input, target, "NAME").trim();
@@ -76,6 +104,26 @@ export function interpretChat(raw: string, input: Input, text: string, categorie
   if (Buffer.byteLength(raw, "utf8") > MAX_AI_OUTPUT_BYTES) throw new Error("INVALID_AI_OUTPUT");
   const output = aiChatSchema.parse(JSON.parse(raw));
   switch (output.intent) {
+    case "prepare_budget": {
+      if (!budgetInstruction(text) || input.references.get(output.amount)?.kind !== "AMOUNT") return null;
+      const amount = actionAmount(input, output.amount);
+      const month = budgetMonth(input, now);
+      const target = matchCategory(category(input, output.categoryName), categories, "EXPENSE");
+      const named = expenseCategoriesIn(text, categories);
+      if (!month || !target || named.length > 1 || named.length === 1 && named[0].id !== target.id) return null;
+      return { kind: "BUDGET", categoryId: target.id, month: monthSchema.parse(month), amount };
+    }
+    case "account": return { kind: "ACCOUNT", tools: output.tools };
+    case "ledger": {
+      if (output.keyword && output.categoryName || [...input.references.values()].some(slot => slot.kind === "AMOUNT"))
+        return { kind: "CLARIFY", field: "purpose" };
+      // Omission means a fresh read. Only "same" inherently refers back.
+      if (output.metric === "same" && output.inherit === false) return { kind: "CLARIFY" };
+      return { kind: "LEDGER", request: { ...output, inherit: output.inherit ?? output.metric === "same",
+        ...(output.categoryName && { categoryName: category(input, output.categoryName) }),
+        ...(output.keyword && { keyword: referenced(input, output.keyword, "NAME") }),
+      } };
+    }
     case "search_records": {
       const range = historyRange(normalizeQuestion(text, now), now);
       if (!range || [...input.references.values()].some((slot) => slot.kind === "AMOUNT" || slot.kind === "NUMBER") ||
@@ -87,7 +135,7 @@ export function interpretChat(raw: string, input: Input, text: string, categorie
       }) };
     }
     case "unsupported": return null;
-    case "clarify": return { kind: "CLARIFY" };
+    case "clarify": return { kind: "CLARIFY", ...(output.field && { field: output.field }) };
     case "add_transactions":
       return { kind: "TRANSACTIONS", result: interpretAiTransactions(output, input.items, categories, now, localItems) };
     case "spending_change":
@@ -110,6 +158,23 @@ export function interpretChat(raw: string, input: Input, text: string, categorie
           (query.operation !== "purchase_check" || !query.amount)) return { kind: "CLARIFY" };
       // A bare number in a purchase question could be an item count.
       if (query.operation === "purchase_check" && query.amount && input.references.get(query.amount)?.kind === "NUMBER") return { kind: "CLARIFY" };
+      // A model can identify the right metric but select a monthly tool
+      // for a week, day or year. Keep its metric and bind the actual range
+      // locally. Never discard an explicit marker, price or condition.
+      if ((query.operation === "net_for_period" || query.operation === "total_for_period" || query.operation === "spend_by_category")
+        && !query.period) {
+        const question = normalizeQuestion(text, now);
+        const periods = periodsIn(question);
+        if (periods.length === 1 && !/^(?:\d{4}-\d{2}|bulan .+|.+ month)$/i.test(periods[0])) {
+          if (unboundNumbers(question) || !historyRange(question, now)) return { kind: "CLARIFY", field: "period" };
+          return { kind: "LEDGER", request: {
+            intent: "ledger", display: "total", inherit: false,
+            metric: query.operation === "net_for_period" ? "net"
+              : query.operation === "total_for_period" && query.type === "INCOME" ? "income" : "expense",
+            ...(query.operation === "spend_by_category" && { categoryName: category(input, query.categoryName) }),
+          } };
+        }
+      }
       const period = query.operation === "recent_transactions" ? {} : { period: monthFor(input, query.period, text) };
       if (query.operation === "recent_transactions" && [...input.references.values()].some((slot) => slot.kind === "MONTH" || slot.kind === "DATE")) return { kind: "CLARIFY" };
       const grounded = {

@@ -7,6 +7,7 @@ import type { TelegramCategory } from "./parser";
 const shortWords = new Map(Object.entries({
   brp: "berapa", brpa: "berapa", bape: "berapa", bpa: "berapa", berapakah: "berapa",
   bln: "bulan", bulanini: "bulan ini", bulanni: "bulan ni", mggu: "minggu", mgu: "minggu",
+  thn: "tahun", thnni: "tahun ni", tahunni: "tahun ni", jmlh: "jumlah",
   lps: "lepas", smlm: "semalam", ytd: "yesterday", sy: "saya", aq: "aku", dh: "dah",
   mkn: "makan", blnja: "belanja", blanja: "belanja", belanje: "belanja", belanjaku: "belanja aku",
   belanjan: "belanja", perbenjaan: "perbelanjaan", perbelanjaanku: "perbelanjaan aku",
@@ -73,7 +74,7 @@ export function followupPeriod(text: string) {
 // carrying the period forward, and keep the actual owner category name.
 export function categoryFollowup(text: string, categories: TelegramCategory[]) {
   const value = text.replace(/[?!.,？]+$/, "").trim();
-  const match = /^(?:kalau|untuk|what about|how about|and|dan) (.+?)(?: pula| instead)?$/i.exec(value)
+  const match = /^(?:kalau|untuk|what about|how about|and|dan|yang) (.+?)(?: pula| instead| je| only)?$/i.exec(value)
     ?? /^(.+?) (?:pula|instead)$/i.exec(value);
   if (!match || /\d|\b(?:jangan|not|bukan|tak)\b/i.test(match[1])) return null;
   return matchCategory(match[1], categories, "EXPENSE")?.name ?? null;

@@ -103,6 +103,124 @@ describe("free chat with a second, explicit text-sharing permission", () => {
   const answer = (text: string) => JSON.stringify({ intent: "answer", text });
   const link = () => db.prisma.telegramConnection.findUniqueOrThrow({ where: { userId: alice } });
 
+  const turn = async (id: number, input: string, plan?: object) => {
+    if (plan) context.parse.mockResolvedValueOnce(JSON.stringify(plan));
+    expect((await deliver(message(id, input))).status).toBe(200);
+    return vi.mocked(sendMessage).mock.lastCall![1];
+  };
+
+  it("follows indirect requests across features, computes fresh debt and goal results, then changes subject", async () => {
+    await enable();
+    const debt = { person: "Private lender", openedOn: parseDate(todayInMalaysia()), note: "", amount: "59.23", receivable: true };
+    await db.prisma.debt.createMany({ data: [
+      { ...debt, userId: alice }, { ...debt, userId: bob, person: "Different lender", amount: "912.17" },
+      { ...debt, userId: alice, person: "Other direction", amount: "358.91", receivable: false },
+    ] });
+    const goal = await db.prisma.savingsGoal.create({ data: { userId: alice, name: "Private goal", saved: "101.04", target: "980" } });
+    const read = await turn(1110, "ada sape2 yg masih belum pulangkan duit aku? and my targets?",
+      { intent: "account", tools: ["receivables", "goals"] });
+    expect(read).toContain("59.23");
+    expect(read).toContain("101.04");
+    expect(read).not.toMatch(/Different lender|912\.17|358\.91|Other direction/);
+    await db.prisma.savingsGoal.update({ where: { id: goal.id }, data: { saved: "151.06" } });
+    expect(await turn(1111, "what were those again?", { intent: "continue_finance", focus: "details" })).toContain("151.06");
+    const short = await turn(1112, "Ringkaskan", { intent: "continue_finance", focus: "simple" });
+    expect(short).toContain("151.06");
+    expect(short).toContain("828.94");
+    expect(short).not.toMatch(/Private goal|Private lender/);
+    expect(await turn(1113, "What is an emergency fund?", { intent: "explain", text: "Money saved for unexpected expenses." }))
+      .toBe("Money saved for unexpected expenses.");
+    expect(await turn(1114, "Translate that", { intent: "explain", text: "Simpanan untuk kecemasan." })).toBe("Simpanan untuk kecemasan.");
+    expect(context.parse.mock.lastCall![0].dialogue.history).toEqual([{ question: "What is an emergency fund?", answer: "Money saved for unexpected expenses." }]);
+    expect(JSON.stringify(context.parse.mock.calls)).not.toMatch(/Private goal|Private lender|Different lender|Other direction|59\.23|101\.04|151\.06/);
+    expect((await link()).financeTopic).toMatchObject({ query: null });
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+  });
+
+  it("preserves a private wallet, project, month and category even when the model suggests a broader result", async () => {
+    await enable();
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: true } });
+    const account = await db.prisma.financialAccount.create({ data: { userId: alice, name: "Secret Vault", kind: "BANK", opening: "700", isDefault: true } });
+    const row = { userId: alice, categoryId: food, financialAccountId: account.id, type: "EXPENSE" as const,
+      description: "Hidden meal", tags: ["HiddenTrip"], amount: "34.86", occurredOn: parseDate("2024-04-19") };
+    await db.prisma.transaction.createMany({ data: [row, { ...row, tags: [], amount: "299" }, { ...row, financialAccountId: null, amount: "199" },
+      { ...row, categoryId: transport, description: "Hidden train", amount: "8.33" }] });
+    const read = await turn(1120, "weh brp aku spend utk mkn guna Secret Vault #HiddenTrip 2024-04?", { intent: "account", tools: ["spending"] });
+    expect(read).toContain("34.86");
+    expect(read).not.toMatch(/8\.33|299|199/);
+    expect(await turn(1121, "transport je")).toContain("8.33");
+    expect(await turn(1122, "yg tu mostly habis kat apa sebenarnya?", { intent: "finance_query", query: { operation: "top_categories" } }))
+      .toContain("Hidden train");
+    expect((await link()).financeTopic).toMatchObject({ query: { walletId: account.id, categoryName: "Pengangkutan", tag: "HiddenTrip", from: "2024-04-01" } });
+    expect(context.parse.mock.calls).toHaveLength(2);
+    expect(JSON.stringify(context.parse.mock.calls)).not.toMatch(/Secret Vault|Hidden|34\.86|8\.33|700\.00/);
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+  });
+
+  it("combines a model-recognized category with a privately resolved wallet, tag and month", async () => {
+    await enable();
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: true } });
+    const wallet = await db.prisma.financialAccount.create({ data: { userId: alice, name: "Sky Card", kind: "BANK", isDefault: true } });
+    const row = { userId: alice, financialAccountId: wallet.id, type: "EXPENSE" as const, description: "Private rides",
+      categoryId: transport, amount: "17.62", occurredOn: parseDate("2024-06-11"), tags: ["Island"] };
+    await db.prisma.transaction.createMany({ data: [row, { ...row, amount: "28.24", categoryId: food }, { ...row, amount: "833.54", tags: [] }] });
+    const result = await turn(1125, "Getting around town via Sky Card #Island in 2024-06?",
+      { intent: "finance_query", query: { operation: "spend_by_category", categoryName: "Pengangkutan" } });
+    expect(result).toContain("17.62");
+    expect(result).not.toMatch(/28\.24|833\.54/);
+    expect((await link()).financeTopic).toMatchObject({ query: { categoryName: "Pengangkutan", walletId: wallet.id, tag: "Island", from: "2024-06-01" } });
+    expect(JSON.stringify(context.parse.mock.calls)).not.toMatch(/Sky Card|Island|Private rides/);
+  });
+
+  it("allows a semantic ledger plan to change one filter and refuses invented identities, numbers and writes", async () => {
+    await enable();
+    const current = todayInMalaysia().slice(0, 7);
+    const row = { userId: alice, categoryId: transport, type: "EXPENSE" as const, description: "Private station", amount: "14.39", occurredOn: monthRange(shiftMonth(current, -1)).start };
+    await db.prisma.transaction.createMany({ data: [row, { ...row, categoryId: food, amount: "75.18" }] });
+    await turn(1130, "how much did I spend last month?", { intent: "finance_query", query: { operation: "total_for_period", type: "EXPENSE" } });
+    const filter = await turn(1131, "just getting around town", { intent: "ledger", metric: "same", inherit: true, display: "total", categoryName: "Pengangkutan" });
+    expect(filter).toContain("14.39");
+    expect(filter).not.toContain("75.18");
+    expect(await turn(1132, "What about the other one?", { intent: "ledger", metric: "same", inherit: true, display: "total", walletId: "foreign" })).not.toContain("14.39");
+    expect(await turn(1133, "how are things today?", { intent: "explain", text: "Your savings total 781." })).not.toContain("781");
+    expect(await turn(1134, "what's new?", { intent: "add_transactions", requiresConfirmation: true,
+      transactions: [{ sourceIndex: 1, categoryName: "Pengangkutan", type: "EXPENSE" }] })).not.toMatch(/Sahkan/);
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+    expect(await db.prisma.transaction.count()).toBe(2);
+  });
+
+  it("classifies unclear completed entries with the filtered interpreter even with free chat enabled", async () => {
+    await enable();
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: true } });
+    const wallet = await db.prisma.financialAccount.create({ data: { userId: alice, name: "Travel Card", kind: "BANK", isDefault: true } });
+    await turn(1140, "Paid RM18.45 for brunch via Travel Card #Outing", { intent: "add_transactions", requiresConfirmation: true,
+      transactions: [{ sourceIndex: 1, categoryName: "Makanan & Minuman", type: "EXPENSE" }] });
+    expect(context.parse).toHaveBeenCalledOnce();
+    expect(context.parse.mock.lastCall![0].dialogue).toBeUndefined();
+    expect(JSON.stringify(context.parse.mock.lastCall![0])).not.toMatch(/Travel|Card|Outing|18\.45/);
+    expect(await telegram.getPendingAction(alice, sender)).toMatchObject({
+      kind: "PROPOSAL", payload: { wallet: { id: wallet.id }, tags: ["Outing"], transactions: [{ amount: "18.45", categoryId: food }] },
+    });
+    expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
+  it("binds a semantic budget draft to one price and month from a masked instruction and requires the current button", async () => {
+    await enable();
+    const signal = { intent: "prepare_budget", categoryName: "Pengangkutan", amount: "[AMOUNT_1]", requiresConfirmation: true };
+    await turn(1150, "please cap my dining at RM238.75 next month", signal);
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+    await turn(1151, "can you cap my dining at RM238.75 next month?", { ...signal, categoryName: "Makanan & Minuman" });
+    expect(context.parse.mock.calls).toHaveLength(2);
+    expect(JSON.stringify(context.parse.mock.calls)).not.toMatch(/dialogue|238\.75/);
+    const draft = await telegram.getPendingAction(alice, sender);
+    expect(draft?.payload).toMatchObject({ operation: "set_budget", categoryId: food, amount: "238.75", period: shiftMonth(todayInMalaysia().slice(0, 7), 1) });
+    await turn(1152, "ok");
+    expect(await db.prisma.budget.count()).toBe(0);
+    await deliver(callback(1153, draft!.id));
+    await deliver(callback(1154, draft!.id));
+    expect(await db.prisma.budget.count()).toBe(1);
+  });
+
   it("does not upgrade previous consent, refuses stale forms and clears memory on withdrawal", async () => {
     await connect();
     await setAiConsent(alice, true);
@@ -472,9 +590,62 @@ describe("free chat with a second, explicit text-sharing permission", () => {
     const attempts = await Promise.all(Array.from({ length: 11 }, () => telegram.consumeTelegramAiAttempt(alice, sender, 2, 30, id, true, true)));
     expect(attempts.filter(Boolean)).toHaveLength(10);
     await deliver(message(1240, "Kenapa langit biru?"));
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("had seminit");
     expect(context.parse).not.toHaveBeenCalled();
     await deliver(message(1241, "/balance"));
     expect(sendMessage).toHaveBeenLastCalledWith(sender, expect.stringContaining("Bersih direkod"), undefined);
+    expect(await turn(1242, "total untuk tahun ni")).toContain(todayInMalaysia().slice(0, 4) + "-01-01");
+    expect(context.parse).not.toHaveBeenCalled();
+  });
+
+  it("keeps year-to-date totals local, refreshes scoped follow-ups and isolates owners", async () => {
+    await enable();
+    const year = todayInMalaysia().slice(0, 4);
+    const prior = String(Number(year) - 1);
+    const base = { description: "Hidden", userId: alice, occurredOn: parseDate(year + "-01-01") };
+    const other = await db.prisma.category.findFirstOrThrow({ where: { userId: bob, transactionType: "EXPENSE" } });
+    await db.prisma.transaction.createMany({ data: [
+      { ...base, type: "INCOME", categoryId: salary, amount: "625.11" },
+      { ...base, type: "EXPENSE", categoryId: food, amount: "12.28", tags: ["Test"] },
+      { ...base, type: "EXPENSE", categoryId: food, amount: "5.10" },
+      { ...base, type: "EXPENSE", categoryId: transport, amount: "9.12" },
+      { ...base, type: "EXPENSE", categoryId: food, amount: "14.07", tags: ["Test"], occurredOn: parseDate(prior + "-12-31") },
+      { ...base, type: "EXPENSE", categoryId: other.id, userId: bob, amount: "472.77" },
+    ] });
+    const summary = await turn(1250, "total untuk tahun ni");
+    for (const value of [year + "-01-01", todayInMalaysia(), "625.11", "26.50", "598.61"]) expect(summary).toContain(value);
+    expect(summary).not.toMatch(/Hidden|472\.77/);
+    expect(await turn(1251, "jmlh mkn #Test thn lps plak?")).toContain("14.07");
+    const next = await turn(1252, "total utk thn ni");
+    expect(next).toContain("#Test");
+    expect(next).toContain("12.28");
+    expect(next).not.toContain("17.38");
+    expect(await turn(1253, "total semua tahun ni")).toContain("598.61");
+    expect(await turn(1254, "total expenses for " + prior)).toContain("14.07");
+    expect(await turn(1255, "total income this year")).toContain("625.11");
+    expect(context.parse).not.toHaveBeenCalled();
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+    expect((await link()).dialogue).toBeNull();
+  });
+
+  it("distinguishes a rejected interpretation from a provider failure without leaking details", async () => {
+    await enable();
+    context.parse.mockResolvedValueOnce("invalid").mockRejectedValueOnce(new Error("private"));
+    expect(await turn(1260, "Where is Mars?")).toContain("jelaskan");
+    const fallback = await turn(1261, "Which planet is closest?");
+    expect(fallback).toContain("akses AI");
+    expect(fallback).not.toContain("private");
+    expect((await link()).dialogue).toBeNull();
+  });
+
+  it("explains a rolling daily chat limit and still handles an annual read without a provider", async () => {
+    await enable();
+    const key = createHash("sha256").update("ai-user:" + alice).digest("hex");
+    await db.prisma.rateLimitEvent.createMany({ data: Array.from({ length: 300 }, () =>
+      ({ key, bucket: "ai:dialogue", createdAt: new Date(Date.now() - 120_000) })) });
+    expect(await turn(1270, "Which planet is closest?")).toContain("had 24 jam");
+    expect(await turn(1271, "brp utk thn ni?")).toContain("Bersih direkod");
+    expect(context.parse).not.toHaveBeenCalled();
   });
 });
 

@@ -10,20 +10,28 @@ import { MAX_AI_OUTPUT_BYTES } from "./schemas";
 import { deepseekProvider } from "./provider";
 import { genericCategoryNames, prepareAiInput } from "./input";
 
+// Coarse outcomes only. Provider text, error details, credentials and
+// account identifiers must never enter a fallback or a diagnostic.
+export type AiFailure = "minute" | "day" | "timeout" | "unavailable" | "unresolved";
+const failed = (reason: AiFailure) => ({ kind: "AI_FAILURE" as const, reason });
+
 export async function interpretTelegramWithAi(
   userId: string, sender: string, connectionId: string, message: string, categories: TelegramCategory[],
-  fallback: ParseResult, now: Date, onDispatch?: () => Promise<unknown>, signals?: Signals, dialogue?: Dialogue,
+  fallback: ParseResult | null, now: Date, onDispatch?: () => Promise<unknown>, signals?: Signals, dialogue?: Dialogue,
 ) {
   const config = getAiConfig(process.env);
-  if (!config || (!signals && !dialogue && (fallback.kind === "PROPOSAL" || (fallback.kind === "CLARIFICATION" && fallback.payload.field !== "category")))) return null;
+  if (!config || (!signals && !dialogue && (fallback?.kind === "PROPOSAL" || (fallback?.kind === "CLARIFICATION" && fallback.payload.field !== "category")))) return null;
   const input = prepareAiInput(message, categories) ?? (dialogue
     ? { message: "[NAME_1]", items: [], references: new Map() } : null);
   if (!input) return null;
   // Reserve and recheck consent on the original connection without holding
   // a database lock during the network request.
+  let limit: AiFailure | undefined;
   try {
-    if (!await consumeTelegramAiAttempt(userId, sender, config.AI_MINUTE_LIMIT_PER_USER, config.AI_DAILY_LIMIT_PER_USER, connectionId, Boolean(signals || dialogue), Boolean(dialogue))) return null;
-  } catch { return null; }
+    const allowed = await consumeTelegramAiAttempt(userId, sender, config.AI_MINUTE_LIMIT_PER_USER, config.AI_DAILY_LIMIT_PER_USER,
+      connectionId, Boolean(signals || dialogue), Boolean(dialogue), window => { limit = window; });
+    if (!allowed) return limit ? failed(limit) : null;
+  } catch { return failed("unavailable"); }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const controller = new AbortController();
   try {
@@ -40,6 +48,7 @@ export async function interpretTelegramWithAi(
         if (Buffer.byteLength(raw) > MAX_AI_OUTPUT_BYTES) return null;
         const parsed = (dialogue ? freeChatSchema : assistantSchema).parse(JSON.parse(raw));
         if (parsed.intent === "answer") return { kind: "ANSWER" as const, text: parsed.text };
+        if (parsed.intent === "explain") return { kind: "EXPLAIN" as const, text: parsed.text };
         if (parsed.intent === "continue_finance") return { kind: "CONTINUE" as const, focus: parsed.focus };
         if (parsed.intent === "review") {
           const review = parseReview(raw, normalizeQuestion(message, now), Boolean(dialogue));
@@ -47,12 +56,13 @@ export async function interpretTelegramWithAi(
         }
       }
       const intent = interpretChat(raw, input, message, categories, now,
-        fallback.kind === "CLARIFICATION" ? fallback.payload.transactions : undefined);
+        fallback?.kind === "CLARIFICATION" ? fallback.payload.transactions : undefined);
       // Conversation mode only selects reads. Writes use the existing intake
       // path with independent literal/confirmation checks.
-      if ((signals || dialogue) && (intent?.kind === "TRANSACTIONS" || (intent?.kind === "BILL" && intent.bill.kind === "PAY"))) return null;
+      if ((signals || dialogue) && (intent?.kind === "TRANSACTIONS" || intent?.kind === "BUDGET" || (intent?.kind === "BILL" && intent.bill.kind === "PAY"))) return null;
       return intent;
-    }).catch(() => null);
+    }, () => failed(controller.signal.aborted ? "timeout" : "unavailable"))
+      .catch(() => failed("unresolved"));
     await onDispatch?.();
     return await result;
   } finally { if (timer) clearTimeout(timer); controller.abort(); }

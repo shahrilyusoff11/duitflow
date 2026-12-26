@@ -4,17 +4,47 @@ Phase 3 uses Telegram's Bot API, the existing Next.js app and PostgreSQL. No AI
 provider, separate bot server, Redis, broker or paid service is required.
 The web app continues to work when Telegram configuration is absent.
 
-The implementation and automated tests do not create a Telegram bot, register a
-live webhook, deploy hosting or send messages to a real user. Those remain owner
-setup and live verification steps. Phase 4's optional AI and Phase 5's local
-polish/demo are now implemented; provider/dashboard setup and publishing still
-require approval. Follow [the deployment runbook](DEPLOYMENT.md) before live setup.
+The following examples describe the local checkout. See [release status](STATUS.md)
+for the production version and [the deployment runbook](DEPLOYMENT.md) for
+provider setup. Running the automated suite never sends a message to Telegram.
+
+## Conversations in the local checkout
+
+Send one message at a time. Each row is an independent example.
+
+| Try this | What to expect |
+| --- | --- |
+| `Total untuk tahun ni` | Without an active filter, the bot calculates recorded income, expenses and net from 1 January through today in Malaysia. A specific year such as `total 2025` covers that calendar year. |
+| `Total makan #Trip bulan ni` → `Jmlh utk thn ni?` → `total semua tahun ni` | Keep food and the tag for the second answer. The third asks for the overall figures. No AI quota is needed for these reads. |
+| `Kopi RM6.80` → **Edit** → **Amaun** → `7.10` | Review the new amount before confirming. A multi-item draft asks which item to edit first. |
+| `Brp aku spend utk mkn guna TNG bln ni?` → `Bln lps plak?` → `Maybank pula?` | With both wallets enabled, the second message keeps food and TNG. The third changes just the wallet. |
+| `Compare makan via TNG #Trip 2024-02 vs 2024-01` → `Yang paling mahal?` | A difference for two non-overlapping periods, then the largest match in the later period. Missing records are labelled. |
+| `Kopi RM6 guna Travel #Trip` → `2` | If two wallets match Travel, the bot can keep the purchase while asking which one. Only use a number from the displayed list. |
+| `Eh pakai Maybank instead` | For an active transaction draft, review the new wallet and projected balance. The previous button is retired. |
+| `Semak pelan gaji` or `Annual report 2024` | The salary cycle or the selected calendar year, using the same calculations as the web app. |
+| `How are my goals doing and does anyone owe me money?` | The opted-in assistant can combine web and Telegram goal progress with unpaid receivables. |
+| `Split RM10.01 antara 3 orang` | An estimate of RM3.34, RM3.34 and RM3.33. Use the web split form to create debts. |
+| `Can you cap my dining at RM238.75 next month?` | With interpretation enabled, review a monthly budget draft. The local shorthand is `Bajet makan bulan depan RM238.75`. |
+
+When the category is unclear, reply with a number from the prompt, a name
+or a short form. A repeated description can use the category from earlier
+records of the same type if they agree. When a prompt is stale or a label has
+disappeared, check the new preview or start again. Use `/cancel` to clear the
+temporary context. Answers to general questions require separate Free chat
+consent. An aside can leave a draft available for the next answer.
+
+Use one wallet and one single-word project tag per transaction batch.
+A comparison accepts two distinct, non-overlapping periods for a single
+income or spending filter. Use explicit dates when the period is unclear.
+A wallet balance includes recorded movements. A month’s recorded net is
+income minus expenses. Neither represents a live bank balance. The web app
+handles file import and export and changes to web-only planning settings.
 
 ## Manual wallets
 
 Enable **Tetapan → Multi-Wallet** and add named wallets in the web app.
 Type `/wallet` or `/dompet` in a linked private chat to see balances.
-The star marks the default. Use the exact wallet name, ignoring case.
+The star marks the default. Use full names for commands and transfers. In conversation, a unique alias such as TNG can match Touch ’n Go eWallet.
 `Baki bulan ni berapa?` asks about this month's net income even with wallets on.
 Use `/wallet Bulan ni` if a wallet itself is named “Bulan ni”. The estimate
 after bills and savings includes overdue bills plus the 30-day window
@@ -29,7 +59,7 @@ starting today, matching the dates used for upcoming bills on the dashboard.
 | `Topup TNG RM100 dari Maybank` | Review both sides of one transfer record. |
 | `Baki Maybank sekarang RM2300` | Review a correction to the recorded balance. |
 | `Baki Maybank berapa?` | Read the current recorded balance. |
-| `Berapa aku spend guna TNG bulan ni?` | Read recorded expenses this month through today. |
+| `Berapa aku spend guna TNG bulan ni?` | Read recorded expenses in the selected calendar month. |
 | `Kalau aku beli kasut RM300 guna Maybank, tinggal berapa?` | Estimate the remaining balance without saving a purchase. |
 
 An ordinary entry uses the default wallet unless a bill or debt already
@@ -167,9 +197,16 @@ reserving one monthly contribution per open goal, capped at what remains.
 The subscription simulation uses an exact active bill name and honours the
 end date and installment limit.
 
-The Edit button shows examples. Send the correction as text. Each revised
-draft invalidates its predecessor. Use the numbered item when a draft has
-multiple entries. A duplicate warning covers matching dates, amounts,
+Tap **Edit** on a transaction preview, pick the item if needed, then choose
+the amount, date, category or name. When the preview has a wallet, its
+selector applies to the entire batch. Tap a suggested category or wallet
+or type its name. The bot shows up to six choices. Other editable proposals
+ask for the amount directly. **Kembali ke draf** restores the unchanged
+preview. You can also send a direct correction such as `Eh silap, RM25`.
+
+Selecting a field retires the old approval button. The updated preview
+keeps the original ten-minute deadline and requires its own confirmation.
+A duplicate warning covers matching dates, amounts,
 transaction directions and descriptions within the batch or ledger.
 With Multi-Wallet enabled the wallet must also match. Hidden wallet
 links are ignored when the switch is off. CSV applies the same comparison.
@@ -210,8 +247,8 @@ Send `Makan RM12` or `Gaji RM2500`. The deterministic parser asks for missing
 details and shows an inline **Sahkan / Batal** proposal. Financial records are
 written only by **Sahkan**, within the same transaction that consumes the
 unexpired pending action. A casual `ya` does not authorize a write. Double taps
-and replays cannot create another transaction. Editing proposals is deferred;
-cancel and send a replacement instead.
+and replays cannot create another transaction. Editable previews also have
+an **Edit** button. Use **Batal** to discard the preview.
 
 In Settings choose **Putuskan sambungan Telegram**, then explicitly confirm.
 This removes the connection and invalidates outstanding proposals and link

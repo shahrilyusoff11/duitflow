@@ -25,6 +25,7 @@
     "db:preflight": "node scripts/neon-preflight.mjs",
     "verify:neon": "tsx scripts/verify-neon.mjs",
     "verify:app": "node scripts/verify-live-app.mjs",
+    "verify:assistant": "vitest run --config scripts/assistant.config.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

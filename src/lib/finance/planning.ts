@@ -2,11 +2,10 @@ import "server-only";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { getDatabase } from "@/lib/db";
-import { payWindow } from "@/lib/telegram/forecast";
-import { funds, reservedSavings, withFunds } from "@/lib/telegram/funds";
+import { readGoalProgress, readGoals, readSalary } from "./insights";
+import { funds, withFunds } from "@/lib/telegram/funds";
 import { fundSchema, planningSchema, type Fund } from "@/lib/telegram/schemas";
 import { sensitiveInput } from "@/lib/telegram/text";
-import { billsDueBetween } from "./bill-schedule";
 import { authorize } from "./dal";
 import { parseDate, todayInMalaysia } from "./dates";
 import { balance, createDebt, debtInput, recordRepayment, shortName, splitShares } from "./debts";
@@ -44,59 +43,14 @@ export async function getDebts(userId: string) {
   }, { isolationLevel: "RepeatableRead" });
 }
 
-async function readGoals(tx: Tx, userId: string) {
-  const link = await tx.telegramConnection.findUnique({
-    where: { userId }, select: { id: true, planningVersion: true, planningMemory: true },
-  });
-  const memory = planningSchema.parse(link?.planningMemory ?? {});
-  const web = await tx.savingsGoal.findMany({ where: { userId }, orderBy: { name: "asc" } });
-  const goals = [
-    ...web.map(g => ({ id: g.id, walletId: g.financialAccountId, version: g.version, name: g.name, target: g.target.toFixed(2),
-      saved: g.saved?.toFixed(2), monthly: g.monthly?.toFixed(2), telegram: false })),
-    ...funds(memory).map((g, i) => ({ ...g, walletId: null, version: link!.planningVersion, id: String(i), telegram: true })),
-  ];
-  return { goals, memory, link };
-}
-
 export async function getGoals(userId: string) {
   await authorize(userId);
-  return getDatabase().$transaction(async tx => {
-    const { goals, link } = await readGoals(tx, userId);
-    const rows = goals.map(g => {
-      const remaining = Decimal.max(0, new Decimal(g.target).minus(g.saved ?? 0));
-      return { ...g, remaining: remaining.toFixed(2),
-        months: g.monthly ? remaining.div(g.monthly).ceil().toFixed(0) : null,
-        percent: new Decimal(g.saved ?? 0).mul(100).div(g.target).clamp(0, 100).floor().toFixed(0) };
-    });
-    return { rows, saved: total(goals.map(g => new Decimal(g.saved ?? 0))).toFixed(2),
-      remaining: total(rows.map(g => new Decimal(g.remaining))).toFixed(2),
-      connection: link?.id, revision: link?.planningVersion };
-  }, { isolationLevel: "RepeatableRead" });
+  return getDatabase().$transaction(tx => readGoalProgress(tx, userId), { isolationLevel: "RepeatableRead" });
 }
 
 export async function getSalary(userId: string, today = todayInMalaysia()) {
   await authorize(userId);
-  return getDatabase().$transaction(async tx => {
-    const plan = await tx.salaryPlan.findUnique({ where: { userId },
-      include: { allocations: { where: { userId }, orderBy: { name: "asc" } } } });
-    const { memory, goals } = await readGoals(tx, userId);
-    const payday = plan?.payday ?? memory.payday ?? 1;
-    const { start, end, days } = payWindow(today, payday);
-    const expenses = await tx.transaction.groupBy({ by: ["type"], where: { userId,
-      occurredOn: { gte: start, lte: parseDate(today) } }, _sum: { amount: true } });
-    const actual = (type: "INCOME" | "EXPENSE") => expenses.find(r => r.type === type)?._sum.amount ?? new Decimal(0);
-    const bills = await tx.recurringBill.findMany({ where: { userId, active: true, completed: false, nextDueOn: { lt: end } } });
-    const due = total(bills.map(b => b.amount.mul(billsDueBetween(b, b.nextDueOn, end).length)));
-    const savings = total(goals.filter(g => !g.telegram).map(g => Decimal.max(0,
-      Decimal.min(g.monthly ?? 0, new Decimal(g.target).minus(g.saved ?? 0))))).plus(reservedSavings(memory).total);
-    const reserved = total(plan?.allocations.map(a => a.amount) ?? []);
-    const salary = plan?.salary ?? actual("INCOME");
-    const remaining = salary.minus(actual("EXPENSE")).minus(due).minus(savings).minus(reserved);
-    return { today, payday, start: iso(start), end: iso(end), days, salary: salary.toFixed(2), version: plan?.version,
-      income: actual("INCOME").toFixed(2), spent: actual("EXPENSE").toFixed(2), due: due.toFixed(2), savings: savings.toFixed(2),
-      allocations: plan?.allocations.map(a => ({ name: a.name, walletId: a.financialAccountId, amount: a.amount.toFixed(2) })) ?? [],
-      reserved: reserved.toFixed(2), remaining: remaining.toFixed(2), daily: Decimal.max(0, remaining).div(days).toFixed(2, Decimal.ROUND_DOWN) };
-  }, { isolationLevel: "RepeatableRead" });
+  return getDatabase().$transaction(tx => readSalary(tx, userId, today), { isolationLevel: "RepeatableRead" });
 }
 
 function changed(count: number) {

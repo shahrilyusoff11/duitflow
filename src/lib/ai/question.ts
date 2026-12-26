@@ -68,6 +68,7 @@ export function parseFinanceFollowup(text: string): FinanceFollowup | null {
 }
 
 export function continueFinanceTopic(topic: FinanceTopicQuery, followup: FinanceFollowup): FinanceQuery | null {
+  if (topic.operation === "account_view") return null;
   if (followup.kind === "SAVINGS") return { operation: "analyze_for_period", period: topic.period, focus: "SAVINGS" };
   if (topic.operation === "assistant_review") {
     if (followup.kind !== "PERIOD") return null;

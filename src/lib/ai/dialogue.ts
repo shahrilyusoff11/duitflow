@@ -11,7 +11,7 @@ const falseAction = /\b(?:disimpan|direkodkan|dikemaskini|dikemas kini|dipadam|d
 const personalTotals = /\b(?:you have|you owe|you paid|left over|remaining|tinggal|baki|pendapatan|belanja|perbelanjaan|bajet|hutang|gaji|simpanan|akaun|balance|expenses?|income|debt|budget|salary|spent|savings?|duit)\b/i;
 // These subjects require a local calculation or clarification, never a free
 // answer. Check both the question and the reply, including qualitative claims.
-export const financialLanguage = /\b(?:miskin|pokai|sesak|duit|wang|kewangan|belanja|perbelanjaan|bajet|pendapatan|gaji|boros|bil|baki|simpanan|simpan|jimat|hutang|sewa|ansuran|bayaran|bayar|beli|mampu|cukup (?:tak|untuk)|komitmen|pinjaman|transaksi|untung|rugi|pelaburan|bersih direkod|money|cash(?: ?flow)?|income|salary|spend(?:ing)?|spent|budgets?|bills?|balance|savings?|broke|expenses?|finances?|financial(?:ly)?|afford|rent|debts?|loans?|payments?|mortgage|funds|payday|buy|pay|have enough|transactions?|ledger|profits?|investments?|(?:your|recorded) net|net worth|rm\d*)\b/i;
+export const financialLanguage = /\b(?:wallets?|dompet|tabung|owes?|owed|payables?|receivables?|miskin|pokai|sesak|duit|wang|kewangan|belanja|perbelanjaan|bajet|pendapatan|gaji|boros|bil|baki|simpanan|simpan|jimat|hutang|sewa|ansuran|bayaran|bayar|beli|mampu|cukup (?:tak|untuk)|komitmen|pinjaman|transaksi|untung|rugi|pelaburan|bersih direkod|money|cash(?: ?flow)?|income|salary|spend(?:ing)?|spent|budgets?|bills?|balance|savings?|broke|expenses?|finances?|financial(?:ly)?|afford|rent|debts?|loans?|payments?|mortgage|funds?|payday|buy|pay|have enough|transactions?|ledger|profits?|investments?|(?:your|recorded) net|net worth|rm\d*)\b/i;
 const safeText = (text: string) => !secret.test(text) && !sensitiveInput.test(text)
   && !hiddenChars.test(text.replace(/[\n\r\t]/g, "")) && !/https?:|tg:|www\.|\b[\w-]+\.(?:com|net|org|my|app|io|me|ai)\b/i.test(text);
 
@@ -20,15 +20,33 @@ export const dialogueText = z.string().trim().min(1).max(2000)
     const text = value.normalize("NFKC");
     return !text.startsWith("/") && safeText(text) && !currency.test(text);
   });
-export const dialogueAnswer = z.string().trim().min(1).max(1800)
+const safeReply = z.string().trim().min(1).max(1800)
   .refine((value) => {
     const text = value.normalize("NFKC").replace(/[’]/g, "'").replace(/\s+/g, " ");
     return safeText(value) && safeText(text) && !currency.test(text) && !falseAction.test(text)
       && !/\b(?:direkod|dicatat(?:kan)?|ditambah|diluluskan|dibatalkan|has been (?:added|logged|removed)|i've (?:just |already )?(?:done|completed) (?:it|that))\b/i.test(text)
       && !/(?:^|\s)\/(?:start|link|cancel|confirm|approve)\b|callback_data|\b(?:INSERT INTO|DELETE FROM|UPDATE .+ SET)\b/i.test(text)
-      && !financialLanguage.test(text) && !(personalTotals.test(text) && /\d/.test(text));
+      && !/\b(?:your|anda|awak|kau|kamu|you)\b.{0,40}\b(?:rich|poor|safe|surplus|deficit|positive|negative|enough|cukup|selamat|kaya|miskin|lebihan|kurang)\b/i.test(text);
   });
-export const dialoguePair = z.object({ question: dialogueText, answer: dialogueAnswer }).strict();
+export const dialogueAnswer = safeReply.refine(value => {
+  const text = value.normalize("NFKC");
+  return !financialLanguage.test(text) && !(personalTotals.test(text) && /\d/.test(text));
+});
+// Conceptual explanations are a distinct mode. Never accept them as a
+// substitute for account data, a calculation or a recommendation to act.
+const concept = z.string().trim().min(1).max(1800).refine(value => {
+  // "Money saved for emergencies" describes a concept. A claim that a
+  // specific action succeeded must still fail the ordinary reply checks.
+  const text = value.normalize("NFKC")
+    .replace(/\b(money|cash|funds) (?:that (?:is|are) )?saved (?:for|to|in)\b/gi, "$1 set aside for");
+  return safeReply.safeParse(text).success && !/[\p{N}%]|\b(?:i|we|my|your|you|our|yours|aku|saya|kau|anda|awak|kita|kamu|duitflow|recorded|direkod|tercatat|mampu|afford|sepatutnya|should|will|invest\w*|pelaburan|kredit|credit|tax|cukai|mine|ours|kami|mu|kewanganmu|akaunmu|shortfall|surplus|deficit|lebihan|defisit)\b/iu.test(text);
+});
+export const explanationSchema = z.object({ intent: z.literal("explain"), text: concept }).strict();
+// Some models label a definition as ordinary dialogue. It must still pass
+// the stricter conceptual-answer checks and the impersonal question gate.
+export const definitionSchema = explanationSchema.extend({ intent: z.literal("answer") })
+  .transform(value => ({ intent: "explain" as const, text: value.text }));
+export const dialoguePair = z.object({ question: dialogueText, answer: z.union([dialogueAnswer, concept]) }).strict();
 export const dialogueSchema = z.object({
   style: z.enum(["ringkas", "santai", "formal"]).optional(),
   previous: previousTopic.exclude(["none"]).optional(),

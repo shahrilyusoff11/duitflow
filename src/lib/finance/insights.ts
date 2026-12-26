@@ -1,0 +1,128 @@
+import "server-only";
+import { z } from "zod";
+import type { Prisma } from "@/generated/prisma/client";
+import { payWindow } from "@/lib/telegram/forecast";
+import { funds, reservedSavings } from "@/lib/telegram/funds";
+import { planningSchema } from "@/lib/telegram/schemas";
+import { billsDueBetween } from "./bill-schedule";
+import { parseDate } from "./dates";
+import { Decimal } from "./money";
+
+// Internal query bodies. Callers must first authorize a browser session or
+// lock and verify a private Telegram connection inside their transaction.
+type Tx = Prisma.TransactionClient;
+const iso = (date: Date) => date.toISOString().slice(0, 10);
+const total = (values: Decimal[]) => values.reduce((a, b) => a.plus(b), new Decimal(0));
+
+export async function readGoals(tx: Tx, userId: string) {
+  const link = await tx.telegramConnection.findUnique({
+    where: { userId }, select: { id: true, planningVersion: true, planningMemory: true },
+  });
+  const memory = planningSchema.parse(link?.planningMemory ?? {});
+  const web = await tx.savingsGoal.findMany({ where: { userId }, orderBy: { name: "asc" } });
+  const goals = [
+    ...web.map(g => ({ id: g.id, walletId: g.financialAccountId, version: g.version, name: g.name, target: g.target.toFixed(2),
+      saved: g.saved?.toFixed(2), monthly: g.monthly?.toFixed(2), telegram: false })),
+    ...funds(memory).map((g, i) => ({ ...g, walletId: null, version: link!.planningVersion, id: String(i), telegram: true })),
+  ];
+  return { goals, memory, link };
+}
+
+export async function readGoalProgress(tx: Tx, userId: string) {
+  const { goals, link } = await readGoals(tx, userId);
+  const rows = goals.map(g => {
+    const remaining = Decimal.max(0, new Decimal(g.target).minus(g.saved ?? 0));
+    return { ...g, remaining: remaining.toFixed(2),
+      months: g.monthly ? remaining.div(g.monthly).ceil().toFixed(0) : null,
+      percent: new Decimal(g.saved ?? 0).mul(100).div(g.target).clamp(0, 100).floor().toFixed(0) };
+  });
+  return { rows, saved: total(goals.map(g => new Decimal(g.saved ?? 0))).toFixed(2),
+    remaining: total(rows.map(g => new Decimal(g.remaining))).toFixed(2),
+    connection: link?.id, revision: link?.planningVersion };
+}
+
+export async function readSalary(tx: Tx, userId: string, today: string) {
+  const plan = await tx.salaryPlan.findUnique({ where: { userId },
+    include: { allocations: { where: { userId }, orderBy: { name: "asc" } } } });
+  const { memory, goals } = await readGoals(tx, userId);
+  const payday = plan?.payday ?? memory.payday ?? 1;
+  const { start, end, days } = payWindow(today, payday);
+  const expenses = await tx.transaction.groupBy({ by: ["type"], where: { userId,
+    occurredOn: { gte: start, lte: parseDate(today) } }, _sum: { amount: true } });
+  const actual = (type: "INCOME" | "EXPENSE") => expenses.find(r => r.type === type)?._sum.amount ?? new Decimal(0);
+  const bills = await tx.recurringBill.findMany({ where: { userId, active: true, completed: false, nextDueOn: { lt: end } } });
+  const due = total(bills.map(b => b.amount.mul(billsDueBetween(b, b.nextDueOn, end).length)));
+  const savings = total(goals.filter(g => !g.telegram).map(g => Decimal.max(0,
+    Decimal.min(g.monthly ?? 0, new Decimal(g.target).minus(g.saved ?? 0))))).plus(reservedSavings(memory).total);
+  const reserved = total(plan?.allocations.map(a => a.amount) ?? []);
+  const salary = plan?.salary ?? actual("INCOME");
+  const remaining = salary.minus(actual("EXPENSE")).minus(due).minus(savings).minus(reserved);
+  return { today, payday, start: iso(start), end: iso(end), days, salary: salary.toFixed(2), version: plan?.version,
+    income: actual("INCOME").toFixed(2), spent: actual("EXPENSE").toFixed(2), due: due.toFixed(2), savings: savings.toFixed(2),
+    allocations: plan?.allocations.map(a => ({ name: a.name, walletId: a.financialAccountId, amount: a.amount.toFixed(2) })) ?? [],
+    reserved: reserved.toFixed(2), remaining: remaining.toFixed(2), daily: Decimal.max(0, remaining).div(days).toFixed(2, Decimal.ROUND_DOWN) };
+}
+
+export const yearSchema = z.string().regex(/^(?:20\d\d|2100)$/);
+export function yearDates(year: string) {
+  const start = parseDate(`${yearSchema.parse(year)}-01-01`);
+  const end = new Date(start);
+  end.setUTCFullYear(start.getUTCFullYear() + 1);
+  return { gte: start, lt: end };
+}
+
+export async function readYear(tx: Tx, userId: string, year: string) {
+  const occurredOn = yearDates(year);
+  const accounts = await tx.financialAccount.findMany({ where: { userId, user: { walletsEnabled: true } },
+    select: { id: true, name: true }, orderBy: { name: "asc" } });
+  const byWallet = accounts.length ? await tx.transaction.groupBy({
+    by: ["financialAccountId", "type"], where: { userId, occurredOn }, _sum: { amount: true },
+  }) : [];
+  const entries = await tx.transaction.groupBy({
+    by: ["occurredOn", "type"], where: { userId, occurredOn }, _sum: { amount: true }, _count: { _all: true },
+  });
+  const categories = await tx.transaction.groupBy({
+    by: ["categoryId"], where: { userId, occurredOn, type: "EXPENSE" }, _sum: { amount: true },
+    orderBy: [{ _sum: { amount: "desc" } }, { categoryId: "asc" }],
+  });
+  const names = await tx.category.findMany({ where: { userId, transactionType: "EXPENSE" }, select: { name: true, id: true } });
+  const months = Array.from({ length: 12 }, (_, i) => ({
+    period: `${year}-${String(i + 1).padStart(2, "0")}`, INCOME: new Decimal(0), EXPENSE: new Decimal(0), count: 0,
+  }));
+  let income = new Decimal(0), expense = new Decimal(0);
+  for (const entry of entries) {
+    const month = months[entry.occurredOn.getUTCMonth()];
+    const amount = entry._sum.amount ?? new Decimal(0);
+    month[entry.type] = month[entry.type].plus(amount);
+    month.count += entry._count._all;
+    if (entry.type === "INCOME") income = income.plus(amount);
+    else expense = expense.plus(amount);
+  }
+  const net = income.minus(expense);
+  const peak = Decimal.max(1, ...months.flatMap(m => [m.INCOME, m.EXPENSE]));
+  return {
+    wallets: [...accounts, { id: null, name: null }].flatMap(a => {
+      const groups = byWallet.filter(g => g.financialAccountId === a.id);
+      const amount = (type: string) => groups.find(g => g.type === type)?._sum.amount?.toFixed(2) ?? "0.00";
+      return groups.length ? [{ ...a, income: amount("INCOME"), expense: amount("EXPENSE") }] : [];
+    }),
+    year, income: income.toFixed(2), expense: expense.toFixed(2), net: net.toFixed(2),
+    rate: income.gt(0) ? net.mul(100).div(income).toFixed(1) : null,
+    months: months.map(m => ({ period: m.period, count: m.count, income: m.INCOME.toFixed(2), expense: m.EXPENSE.toFixed(2),
+      net: m.INCOME.minus(m.EXPENSE).toFixed(2), incomeHeight: m.INCOME.mul(100).div(peak).toFixed(2),
+      expenseHeight: m.EXPENSE.mul(100).div(peak).toFixed(2) })),
+    categories: categories.map(c => ({ id: c.categoryId, name: names.find(n => n.id === c.categoryId)!.name,
+      amount: c._sum.amount!.toFixed(2), share: c._sum.amount!.mul(100).div(expense).toFixed(1) })),
+  };
+}
+
+export async function readProjects(tx: Tx, userId: string) {
+  // Aggregate on the database. One record contributes once to each distinct tag.
+  return tx.$queryRaw<{ tag: string; count: number; income: string; expense: string; net: string }[]>`
+    SELECT tag, count(*)::int AS count,
+      coalesce(sum("amount") FILTER (WHERE "type" = 'INCOME'), 0)::text AS income,
+      coalesce(sum("amount") FILTER (WHERE "type" = 'EXPENSE'), 0)::text AS expense,
+      sum(CASE WHEN "type" = 'INCOME' THEN "amount" ELSE -"amount" END)::text AS net
+    FROM "Transaction" CROSS JOIN LATERAL unnest("tags") AS tag
+    WHERE "userId" = ${userId} GROUP BY tag ORDER BY max("occurredOn") DESC, tag`;
+}

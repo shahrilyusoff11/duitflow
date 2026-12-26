@@ -118,10 +118,10 @@ export async function resolveTelegramUser(sender: string) {
   telegramId.parse(sender);
   // Project just the language preference, never the financial planning profile.
   const [connection] = await getDatabase().$queryRaw<Array<{
-    id: string; connectionId: string; language: string | null; assistant: boolean; freeChat: boolean;
+    id: string; connectionId: string; language: string | null; assistant: boolean; freeChat: boolean; walletsEnabled: boolean;
   }>>`
     SELECT c."userId" AS "id", c."id" AS "connectionId", c."planningMemory"->>'language' AS "language",
-      u."deepseekAssistantEnabled" AS "assistant", u."deepseekFreeChatEnabled" AS "freeChat"
+      u."deepseekAssistantEnabled" AS "assistant", u."deepseekFreeChatEnabled" AS "freeChat", u."walletsEnabled"
     FROM "TelegramConnection" c JOIN "User" u ON u."id" = c."userId"
     WHERE c."telegramUserId" = ${sender} AND NOT u."isDemo"`;
   return connection ? { ...connection, language: readLanguage(connection.language) } : null;
@@ -134,7 +134,8 @@ export async function getTelegramCategories(userId: string, sender: string) {
   });
 }
 
-export async function consumeTelegramAiAttempt(userId: string, sender: string, minuteLimit: number, dailyLimit: number, connectionId?: string, assistant = false, freeChat = false) {
+export async function consumeTelegramAiAttempt(userId: string, sender: string, minuteLimit: number, dailyLimit: number, connectionId?: string, assistant = false, freeChat = false,
+  onLimit?: (window: "minute" | "day") => void) {
   z.number().int().min(1).max(2).parse(minuteLimit);
   z.number().int().min(1).max(30).parse(dailyLimit);
   return getDatabase().$transaction(async (tx) => {
@@ -154,8 +155,14 @@ export async function consumeTelegramAiAttempt(userId: string, sender: string, m
       ? [[key, dialogueLimits.minute, dialogueLimits.day], [projectKey, dialogueLimits.projectMinute, dialogueLimits.projectDay]] as const
       : [[key, minuteLimit, dailyLimit], [projectKey, 4, 30]] as const;
     for (const [identity, perMinute, perDay] of limits) {
-      if (await tx.rateLimitEvent.count({ where: { key: identity, bucket, createdAt: { gte: minute } } }) >= perMinute) return false;
-      if (await tx.rateLimitEvent.count({ where: { key: identity, bucket, createdAt: { gte: day } } }) >= perDay) return false;
+      if (await tx.rateLimitEvent.count({ where: { key: identity, bucket, createdAt: { gte: minute } } }) >= perMinute) {
+        onLimit?.("minute");
+        return false;
+      }
+      if (await tx.rateLimitEvent.count({ where: { key: identity, bucket, createdAt: { gte: day } } }) >= perDay) {
+        onLimit?.("day");
+        return false;
+      }
     }
     await tx.rateLimitEvent.createMany({ data: [{ key, bucket, createdAt: now }, { key: projectKey, bucket, createdAt: now }] });
     await tx.$executeRaw`DELETE FROM "RateLimitEvent" WHERE "id" IN (
@@ -521,9 +528,13 @@ export async function replacePendingAction(userId: string, sender: string, kind:
       });
       if ("clarificationId" in guard) {
         if (active?.kind !== "CLARIFICATION" || active.id !== guard.clarificationId) return null;
+        const before = pendingClarificationSchema.parse(active.payload);
+        if ("operation" in before && before.operation === "edit_draft") expiresAt = active.expiresAt;
         if ("transactions" in payload) {
-          const before = pendingClarificationSchema.parse(active.payload);
-          if ("transactions" in before && before.wallet) payload.wallet = before.wallet;
+          if ("transactions" in before && before.wallet && !payload.wallet) payload.wallet = before.wallet;
+          if ("transactions" in before && before.tags && !payload.tags) payload.tags = before.tags;
+        } else if (payload.operation === "pay_bill" && !payload.wallet) {
+          if ("operation" in before && before.operation === "pay_bill" && before.wallet) payload.wallet = before.wallet;
         }
       } else {
         if ((active?.id ?? null) !== guard.pendingId) return null;
@@ -534,12 +545,17 @@ export async function replacePendingAction(userId: string, sender: string, kind:
       }
     }
     if (!await claimPendingTurn(tx, userId, turn, now)) return null;
+    if ("field" in payload && "transactions" in payload && payload.field === "category") {
+      const choices = await tx.category.findMany({ where: { userId, transactionType: payload.transactions[payload.index].type },
+        orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true }, take: 20 });
+      payload.choices = choices.map(c => c.id);
+    }
     if ("operation" in payload && payload.operation === "change_transaction") {
       const account = await walletForEdit(tx, userId, payload.record.id);
       if (payload.wallet && !sameSnapshot(payload.wallet, account)) return null;
       if (account) payload.wallet = account;
     }
-    if ("transactions" in payload || ("operation" in payload && (payload.operation === "open_debt"
+    if ("transactions" in payload && !("field" in payload && payload.field === "wallet") || ("operation" in payload && (payload.operation === "open_debt"
       || payload.operation === "repay_debt" || (payload.operation === "pay_bill" && "billId" in payload)))) {
       const book = await walletBook(tx, userId);
       let preferred = payload.wallet?.id;
@@ -582,10 +598,10 @@ export async function cancelPendingAction(userId: string, sender: string, turn: 
   });
 }
 
-async function insertTelegramTransaction(tx: Tx, userId: string, proposed: z.output<typeof transactionSchema>, createdAt: Date, financialAccountId?: string) {
+async function insertTelegramTransaction(tx: Tx, userId: string, proposed: z.output<typeof transactionSchema>, createdAt: Date, financialAccountId?: string, tags?: string[]) {
   if (!await tx.category.findFirst({ where: { id: proposed.categoryId, userId, transactionType: proposed.type }, select: { id: true } })) throw new TelegramAccessError();
   const record = await tx.transaction.create({
-    data: { ...proposed, financialAccountId, amount: new Decimal(proposed.amount), occurredOn: parseDate(proposed.occurredOn), createdAt, userId, source: "TELEGRAM" },
+    data: { ...proposed, tags, financialAccountId, amount: new Decimal(proposed.amount), occurredOn: parseDate(proposed.occurredOn), createdAt, userId, source: "TELEGRAM" },
     include: { category: { select: { name: true } } },
   });
   return { id: record.id, categoryName: botCategory(record.category.name, record.categoryId), amount: record.amount.toFixed(2), type: record.type, description: record.description, occurredOn: record.occurredOn.toISOString().slice(0, 10) };
@@ -676,7 +692,7 @@ export async function approvePendingAction(userId: string, sender: string, turn:
     }
     const saved = [];
     for (const [index, proposed] of payload.transactions.entries()) {
-      saved.push(await insertTelegramTransaction(tx, userId, proposed, new Date(now.getTime() - payload.transactions.length + index + 1), payload.wallet?.id));
+      saved.push(await insertTelegramTransaction(tx, userId, proposed, new Date(now.getTime() - payload.transactions.length + index + 1), payload.wallet?.id, payload.tags));
     }
     return saved;
   });

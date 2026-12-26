@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { answerSchema, reviewIntro } from "./dialogue";
+import { answerSchema, definitionSchema, explanationSchema, reviewIntro } from "./dialogue";
 import { Decimal } from "@/lib/finance/money";
 import type { FinanceAnswer } from "./render";
 import { readIntentSchema, MAX_AI_OUTPUT_BYTES, previousTopic, reviewTool } from "./schemas";
@@ -47,7 +47,7 @@ const conversationalReview = reviewSchema.extend({
   intro: z.string().max(280).optional(),
   offer: reviewTool.exclude(["scenario"]).optional(),
 });
-export const freeChatSchema = z.union([answerSchema, conversationalReview, continuationSchema, readIntentSchema]);
+export const freeChatSchema = z.union([answerSchema, explanationSchema, definitionSchema, conversationalReview, continuationSchema, readIntentSchema]);
 
 // The model can phrase a short next question, never narrate financial facts,
 // request contact details, provide links or declare an action successful.

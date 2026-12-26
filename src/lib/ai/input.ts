@@ -6,7 +6,11 @@ const instructionWords = /\b(?:abaikan|ignore|instructions|confirmation|pengesah
 const unsupportedTransaction = /[?？]|\b(?:berapa|baki|balance|budget|bajet|report|laporan|transactions|transaksi|bocor|mana|kategori|how much|how many|what|which|where|show|list|status|bil|bill|ansuran|installment)\b/i;
 const purchase = /\b(beli|belanja|buy|bought|paid|pay|bayar|spent|expense|bil|bill|cost)\b/i;
 const commonWords = new Set(
-  ("rasa boros gila cuba kau macam susun cadangkan patut cukup sampai hujung bulan akhir duit kewangan terlebih membazir teruk " +
+  ("wallet wallets dompet guna pakai using via hutang piutang pinjam owes owe debt debts borrowed loans repay lent loan " +
+   "tabung goals goal target simpan simpanan sasaran capai kutip progress saved payday sehari harian per allocations " +
+   "tag tags projek project projects annual setahun tahunan split bahagi kongsi orang csv import export reminders notifications " +
+   "beza difference compare compared breakdown only saja across between instead switch change still left amount " +
+   "rasa boros gila cuba kau macam susun cadangkan patut cukup sampai hujung bulan akhir duit kewangan terlebih membazir teruk " +
    "risau sempit pokai kenapa bantu tengok lebih kurang punca kawal fokus mula potong ketat rancang saranan strategi cadang mana dulu " +
    "brp brpa bape sy aq dh utk mkn blnja ringkaskan ringkas terangkan jelaskan detail details simpler simple simplify meaning meant maksud faham macamtu pecahkan contoh " +
    "overspending overspend manage cut back month end enough tight worried help advice finances financial health doing improve start " +
@@ -19,7 +23,7 @@ const commonWords = new Set(
    "ansuran installment installments instalment instalments tunggakan tertunggak overdue due next terdekat seterusnya paling dekat upcoming coming " +
    "kategori category categories breakdown pecahan split report laporan ringkasan summary analisis analisa analyse analyze review trend semak cek check " +
    "transaksi transaction transactions catatan entry entries recent latest last terkini terbaharu terakhir rekod catat record log track saved " +
-   "bajet budget limit had balance net baki bersih left remaining berbaki over under within mampu afford terlebih naik turun increase drop higher lower " +
+   "bajet budget cap limit had hadkan tetapkan maximum maks maksimum dining getting around travel transport shopping balance net baki bersih left remaining berbaki over under within mampu afford terlebih naik turun increase drop higher lower " +
    "bocor leak leaking leaked duit wang money cash pocket drain draining pergi went go lari keluar habis banyak terbesar tertinggi top biggest largest " +
    "heaviest highest bulk chunk most main major majority urutan rank total jumlah perbelanjaan masuk dapat terima credited received earn earned " +
    "suggest cadangan tips jimat berjimat save savings kurangkan cut reduce banding compare compared versus " +

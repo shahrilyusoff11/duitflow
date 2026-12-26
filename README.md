@@ -423,6 +423,23 @@ anonymous denial; it does not perform real OAuth consent or bot delivery.
 
 ## Telegram and optional AI
 
+### Assistant changes in the local checkout, 26 December 2026
+
+In a linked private chat, try a sequence like `Brp aku spend utk mkn guna TNG bln ni?`
+→ `Bln lps plak?` → `Maybank pula?` → `Yang paling mahal?`. With those two
+wallets enabled, the bot can change the period, switch the wallet and show
+the largest matching purchase. A short category reply can narrow the same
+search. Try `Kopi RM6 guna TNG #Trip` followed by `Eh pakai Maybank instead`
+to review a correction. The earlier confirmation button expires.
+
+The opted-in assistant can combine related checks such as “How are my goals
+doing and does anyone owe me money?” It can also explain general concepts
+with Free chat. DuitFlow calculates financial results from the linked account.
+Only a confirmation button saves a proposed change. File exchange and recording
+a group split remain in the web app. See the [conversation guide](docs/TELEGRAM_SETUP.md#conversations-in-the-local-checkout)
+and [AI permissions and live checks](docs/AI_SETUP.md). Production release
+and verification are recorded in [STATUS.md](docs/STATUS.md).
+
 ### Everyday Malay, English and mixed messages
 
 In a [private chat with DuitFlow](https://t.me/duitflow00bot), send each
@@ -468,7 +485,10 @@ confirmation. `/cancel` clears temporary context. Removing the Telegram link
 deletes both. Only the chosen style can accompany free chat as an additional
 saved preference.
 
-Before saving a draft, try `Eh silap, RM25 sebenarnya` or `Edit 2 RM25`.
+The local follow-up fix adds `Total untuk tahun ni` for recorded year-to-date
+figures and an interactive **Edit** menu. Select **Amaun** and reply with
+the amount alone. See [release status](docs/STATUS.md) for what is live.
+You can also send `Eh silap, RM25 sebenarnya` or `Edit 2 RM25`.
 Review the new preview. Edits keep the original ten-minute deadline.
 Matching transactions require **Sahkan juga**. If the warning changes, use
 the button on the new preview. A late or retried `/cancel` cannot clear a newer proposal.

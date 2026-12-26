@@ -1,5 +1,53 @@
 # Decisions
 
+## 2026-12-26 — Period totals and interactive draft edits
+
+The previous fallback conflated unrecognised requests with provider
+failures. Resolve an explicit total and its time range locally before
+dispatch. Without a specific metric, use the current ledger selection or
+show all three recorded figures. Recalculate from the linked account and
+label the period and filters. Use coarse failure reasons for general chat.
+
+An Edit menu is read-only. Selecting a field atomically replaces the
+proposal with a non-approvable clarification containing the validated draft.
+Bind item positions to the proposal UUID and category or wallet options to
+the original owned IDs. A reply or Back produces a fresh preview with the
+original expiry and duplicate checks. Only a current confirmation can write
+to the ledger. This fits the existing pending-action JSON and replay model.
+
+## 2026-12-26 — Telegram intent selection and private calculations
+
+The earlier bot often committed to a wallet, merchant or monthly query before
+it understood the rest of a message. A second question could lose the original
+filters. The model also had no way to ask for several planning features.
+A larger keyword list would leave the same conflicts in place.
+
+- Select one consented interpretation per attempt. The model can choose a
+  ledger operation, several account checks, a review, a contextual follow-up
+  or a clarification. Keep direct commands, corrections and unambiguous
+  intake local. Filtered intake can propose a category for a budget instruction
+  with one literal price. Free chat cannot propose writes.
+- Bind labels and reference markers on the server. The linked owner’s enabled
+  wallet list and transaction history stay private. A finance topic holds a
+  reusable query. Each follow-up reads current data. Encrypted general chat
+  keeps only validated general exchanges. No tool result is sent back to the model.
+- Share the query implementations for salary plans, savings goals, projects
+  and annual reports. The web session check and the locked Telegram link check
+  remain separate entry points. Reuse decimal calculations and the web split
+  allocation rule. Leave files, creating a split and web-only planning edits
+  in the web interface.
+- Resolve numbered choices against the original IDs. A corrected preview
+  supersedes the old one. Approval still checks ownership, versions,
+  duplicates and expiry inside the transaction. Existing JSON fields support
+  the new optional filters and choices without a migration.
+- Prefer one bounded model call over a loop. This keeps the five-second
+  deadline, existing opt-ins and usage limits, and avoids sending financial
+  results for a second round of writing. It limits the scope of compound
+  requests. Unsupported combinations can require clarification.
+
+[Local verification and limitations](STATUS.md) are separate from the mobile
+release earlier on the same day.
+
 ## 2026-12-26 — Mobile dashboard and faster entry
 
 Keep amount visibility in the header and move language and theme to the

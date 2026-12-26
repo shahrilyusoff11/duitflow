@@ -8,6 +8,143 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Telegram follow-up fixes — local only, 26 December 2026
+
+**Release boundary** · The production deployment below predates these fixes.
+This follow-up has not been deployed. No migration, account change, new
+permission, quota increase or environment change is required.
+
+- [x] Short period totals could miss both the monthly query and history
+  parsers when the message omitted the metric. The general-chat fallback
+  then described several distinct outcomes as an AI outage. The original
+  message alone cannot establish whether the provider failed.
+- [x] Resolve totals locally and re-read the linked owner's ledger. An
+  unfiltered request for this year shows recorded income, expenses and
+  net from 1 January through the current Malaysian day. A short follow-up
+  can keep the category, merchant, wallet and tag. An explicit overall
+  request resets previous filters. The interpreter can also use a valid
+  metric for a non-monthly range without dropping the user's dates.
+- [x] Free chat differentiates minute and daily limits, timeout, service
+  failure and unclear or rejected interpretations. Local reads and edits
+  remain available with no inference. The provider deadline stays at five
+  seconds.
+- [x] Replaced the fixed Edit instructions with a short field picker.
+  A batch asks for the item first. Reply with an amount, date or name,
+  or choose a category or wallet. Wallet changes apply to the batch. The
+  first six choices have buttons and other names can be typed. Editable
+  amount-only proposals ask directly for the new value. Going back or
+  finishing an edit requires a new confirmation within the original expiry.
+
+### Verification of the local follow-up
+
+- `npm run lint` and `npm test -- --reporter=dot` passed. All 701 tests
+  in 24 files passed, including quota and timeout fallbacks, Malaysian New
+  Year, filtered totals, cross-owner isolation, English prompts, changing
+  options, invalid dates, topic changes mid-edit, expiry and replay.
+- The manual `npm run verify:assistant -- --silent=false` replay passed
+  all 18 steps with a disposable PGlite ledger, simulated Telegram and
+  the approved DeepSeek Flash account. Eleven model calls returned
+  schema-valid results. Seven steps ran locally, including two annual
+  totals and the Edit → Amaun → price sequence. The final ledger still had
+  the three seeded transactions and no budget.
+- `npm run typecheck` and `npm run build` passed. Next.js generated 19
+  static pages. All 10 desktop and mobile Telegram settings checks passed
+  via `npm run test:e2e -- tests/e2e/telegram.spec.ts --workers=4`.
+- The checks used synthetic data. The hosted webhook and real Telegram
+  chat have not been exercised with this follow-up.
+
+## Telegram assistant production release — 26 December 2026
+
+The owner approved the release in chat. Vercel built and staged the tested
+working tree based on `c67b755e2ead49f216fe3e95defd5c774e9c8de8` with
+Production settings. The staged deployment reached READY in 2m 2s and passed
+database readiness and the webhook's missing-secret check before promotion.
+The production domain now resolves to `dpl_GPbTyU7Anr6UwzHHB2u2FyDuTL4Y`.
+The previous production deployment was `dpl_FttPsh89k9Ty3sqVmZQCZi8rmvRc`.
+The release required no schema migration or environment change.
+[Production](https://duitflow-lyart.vercel.app) · [Deployment](https://vercel.com/sy-74fc/duitflow/GPbTyU7Anr6UwzHHB2u2FyDuTL4Y)
+
+### Hosted verification
+
+| Check | Observed result |
+| --- | --- |
+| Public app and database readiness | Landing and health returned 200. The anonymous dashboard redirected to sign-in and the profile endpoint returned 401. Headless Chromium recorded zero client errors. |
+| Webhook registration | Telegram reported the canonical endpoint, both expected update types, a maximum of one connection, zero pending updates and no reported delivery error. |
+| Webhook authentication | Missing and incorrect secrets returned 401. A correctly authenticated empty update returned 200 with `Cache-Control: no-store`. |
+| Linked private chat | Telegram delivered a synthetic tagged comparison. A colloquial month reply preserved the tag and category, then a short category reply switched to transport while keeping the tag and month. |
+| Live general chat | The same chat switched to a general question in Malay. The bot answered with the Malay planet name and translated its prior answer to “Jupiter” in one word on the next turn. |
+| Live synthetic draft | Telegram displayed a tagged expense preview with the exact synthetic amount and an unsaved status. A natural-language correction updated the amount and kept the tag. The bot acknowledged `/cancel`, and a fresh search for the tag returned zero matching transactions. |
+| Synthetic data and real DeepSeek | The separate deployment-day replay passed all 13 turns with a disposable PGlite ledger and stub Telegram transport. Eleven turns used live DeepSeek and two ran locally. The replay covered wallet disambiguation and correction, debt and savings checks, price simulation, translation and a budget preview. |
+| Runtime observation | The deployment's sampled webhook requests returned 200 or 401. Vercel reported zero error or fatal log groups for the checked release window. |
+
+### What changed
+
+- [x] Added a single consent-aware routing step for ambiguous messages.
+  The model selects a validated read plan, clarification or allowed masked
+  draft. The app binds amounts, dates, categories and private filters and
+  renders account facts. Clear entries, commands, corrections and confirmation
+  callbacks still work locally. No second model call receives results.
+- [x] Added account checks for wallets, debts in either direction, both
+  sources of savings goals, salary planning, daily allowance, calendar years,
+  projects and equal split estimates. A plan can combine up to three checks.
+  Web and Telegram share the same core planning and report calculations.
+- [x] Preserved period, wallet, tag and category across follow-ups. Supported
+  comparison of two non-overlapping periods, a specific contributor, brief
+  summaries and changing one filter. General dialogue and private financial
+  topics have separate retention and reset rules.
+- [x] Added local wallet aliases and typo handling, owner category matching,
+  reuse of consistent historical descriptions, stable numbered choices and
+  wallet corrections on drafts. Transaction batches support one project
+  tag. A clear budget instruction can use a masked classification to create
+  a preview. Only the current confirmation button authorizes a change.
+- [x] Added the manual `npm run verify:assistant` script. It uses the real
+  DeepSeek Flash adapter, migrated disposable PGlite, synthetic records and
+  a stub Telegram transport. No new database migration, package, environment
+  variable or consent level is required.
+
+### Local verification
+
+| Check | Observed result |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `npm run build` | Passed. Next.js generated 19 static pages. |
+| `npm test -- --reporter=dot` | 691 passed in 24 files, including migrations and synthetic webhook tests. |
+| `npm run test:e2e -- --workers=4` | 68 passed in desktop and mobile Chromium with disposable PostgreSQL. All 10 Telegram settings checks passed again on the final build. |
+| Manual `scripts/verify-deepseek-chat.ts` against DeepSeek Flash | Final run passed 5 filtered and 9 conversation checks. |
+| Manual `npm run verify:assistant -- --silent=false` | Final run passed all 13 turns, including 11 schema-valid live responses and 2 local turns. No transaction or budget was saved. |
+
+The conversation covered rojak spending with wallet and category, an earlier
+month, a different wallet, the largest contributor, a switch to receivables,
+a combined goals and debts question, an educational explanation, a topic
+change and translation, a purchase simulation, a masked expense, a corrected
+wallet and a budget preview. Separate integration tests exercised replay,
+changes to the original options, expiry, cross-owner isolation, disabled
+wallets, stale consent and unseen data changes between turns.
+
+Earlier iterations exposed a salary plan mistaken for a description search,
+a free-chat prompt split into individual characters, ambiguous references to
+earlier spending, rejected definitions and occasional malformed model plans.
+The fixes separate private scope binding from tool selection, generate query
+signatures from the validation schema and distinguish a fresh ledger request
+from reuse. The stricter live check fails malformed plans even if local
+fallback returns the expected answer. Synthetic test runs used metered
+inference on the existing balance. Local test quota tables are disposable.
+
+### Limits and remaining checks
+
+- Model behavior can vary. Invalid responses, quota limits and timeouts
+  still fall back to local handling or clarification. General chat has no
+  live search. Free chat can share personal details typed into the message.
+- One wallet and one hashtag per transaction batch. Split estimates do not
+  create debts. CSV files, group split creation and edits to web-only plans
+  stay in the authenticated web app. No bank access or real money movement.
+- The hosted checks exercised real webhook delivery and read-only database
+  readiness. The releasable source was built by Vercel from the working tree.
+  The automated approval and replay checks used disposable storage. The
+  production chat smoke did not approve a financial change.
+
+See [routing and consent](AI_SETUP.md), [chat examples](TELEGRAM_SETUP.md)
+and [architecture decisions](DECISIONS.md).
+
 ## Production release — 26 December 2026
 
 - [x] Promoted [the mobile release](https://vercel.com/sy-74fc/duitflow/DH2QUpZfF5UrwsBNVRznE2N4jPi2)

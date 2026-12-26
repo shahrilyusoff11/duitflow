@@ -6,15 +6,20 @@ Check your records
 • /balance · /budget · /report · /bills · /categories · /debts · /wallet
 • /chart 2026-11
 • How much did I spend this month?
+• Total for this year
 • How much on food last week?
 • What about transport?
+• Compare food in January 2026 vs February 2026
+• Who owes me money?
+• Show my salary plan
 • What’s my next bill?
 
 Log and correct transactions
 • Coffee RM8 and petrol RM40
 • Salary RM2500
+• Coffee RM6 via TNG #Trip (with wallets enabled)
 • Actually it was RM2600
-• Edit 2 RM25 (current draft)
+• Tap Edit to choose what to change
 • Change transaction 1 to RM10
 • Change date of transaction 1 to yesterday
 • Delete last transaction or /undo

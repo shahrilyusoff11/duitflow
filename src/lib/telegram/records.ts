@@ -13,6 +13,8 @@ import { historySchema, type HistoryQuery } from "@/lib/ai/schemas";
 import type { Focus } from "@/lib/ai/assistant";
 import { renderRecordedNet } from "@/lib/ai/render";
 import { authorizeTelegram, TelegramAccessError } from "./access";
+import { missingWallet } from "./entities";
+import { finishParse, type ParseResult } from "./parser";
 import { notificationSettingsSchema, recordContextSchema, type FinanceMutation, type NotificationSettings, type RecordContext } from "./schemas";
 
 type Tx = Prisma.TransactionClient;
@@ -62,22 +64,69 @@ export function serializeLedgerRecord(record: Transaction & { category: { name: 
 
 type LedgerSearch = { expenseDate: string } | { ids: string[] } | { last: true } | { name: string; occurredOn?: string };
 
-export async function searchHistory(userId: string, sender: string, input: HistoryQuery, focus?: Focus) {
+// Reuse an owner's choice for a repeated description only when every
+// matching entry of the same direction agrees. Never export this evidence.
+export async function completeCategories(userId: string, sender: string, connectionId: string, result: ParseResult) {
+  if (result.kind !== "CLARIFICATION" || !result.payload.transactions.some(row => !row.categoryId)) return result;
+  const items = result.payload.transactions;
+  return getDatabase().$transaction(async tx => {
+    const link = await authorizeTelegram(tx, userId, sender);
+    if (link.id !== connectionId) throw new TelegramAccessError();
+    const matches = await tx.transaction.groupBy({
+      by: ["type", "description", "categoryId"],
+      where: { userId, OR: items.filter(row => !row.categoryId).map(row => ({
+        type: row.type, description: literalMatch(row.description),
+      })) },
+    });
+    return finishParse(items.map(item => {
+      if (item.categoryId) return item;
+      const ids = new Set(matches.filter(m => m.type === item.type &&
+        m.description.toLowerCase() === item.description.toLowerCase()).map(m => m.categoryId));
+      return ids.size === 1 ? { ...item, categoryId: [...ids][0] } : item;
+    }));
+  });
+}
+
+export async function searchHistory(userId: string, sender: string, input: HistoryQuery, focus?: Focus, compare?: Pick<HistoryQuery, "from" | "to">) {
   const query = historySchema.parse(input);
+  const baseline = compare && historySchema.parse({ ...query, from: compare.from, to: compare.to });
   return getDatabase().$transaction(async (tx) => {
     await authorizeTelegram(tx, userId, sender);
+    const wallet = query.walletId && await tx.financialAccount.findFirst({
+      where: { userId, id: query.walletId, user: { walletsEnabled: true } }, select: { name: true },
+    });
+    if (query.walletId && !wallet) return { text: missingWallet(), ids: [] };
     const category = query.categoryName && await tx.category.findFirst({
       where: { userId, name: query.categoryName, transactionType: query.type ?? "EXPENSE" }, select: { id: true },
     });
     if (query.categoryName && !category) return { text: botText("Kategori tidak ditemui. Taip /kategori dan pilih nama yang sepadan."), ids: [] };
     const where: Prisma.TransactionWhereInput = {
       userId, type: query.type, occurredOn: { gte: parseDate(query.from), lte: parseDate(query.to) },
+      financialAccountId: query.walletId,
+      ...(query.tag && { tags: { has: query.tag } }),
       ...(category ? { categoryId: category.id } : {}),
       ...(query.keyword ? { description: { contains: query.keyword.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" } } : {}),
     };
     const groups = await tx.transaction.groupBy({ by: ["type"], where, _sum: { amount: true }, _count: { _all: true } });
     const count = groups.reduce((sum, group) => sum + group._count._all, 0);
-    const range = query.from === query.to ? query.from : botText("{0} hingga {1}", query.from, query.to);
+    const dates = (q: HistoryQuery) => q.from === q.to ? q.from : botText("{0} hingga {1}", q.from, q.to);
+    const scope = [wallet && wallet.name, query.tag && "#" + query.tag].filter(Boolean);
+    const range = [dates(query), ...scope].join(" · ");
+    const filter = query.keyword ? botText(" · keterangan “{0}”", query.keyword) : query.categoryName && category ? ' · ' + botCategory(query.categoryName, category.id) : "";
+    const label = query.type === "INCOME" ? botText("Pendapatan") : query.type === "EXPENSE" ? botText("Belanja") : botText("Transaksi");
+    if (baseline && query.type) {
+      const other = await tx.transaction.aggregate({ where: { ...where, occurredOn: { gte: parseDate(baseline.from), lte: parseDate(baseline.to) } },
+        _sum: { amount: true }, _count: { _all: true } });
+      const amount = groups[0]?._sum.amount ?? new Decimal(0);
+      const prior = other._sum.amount ?? new Decimal(0);
+      const diff = amount.minus(prior);
+      return { text: [
+        [label, ...scope].join(" · ") + filter,
+        dates(baseline) + " · " + (other._count._all ? formatMyr(prior.toFixed(2)) : botText("Tiada rekod")),
+        dates(query) + " · " + (count ? formatMyr(amount.toFixed(2)) : botText("Tiada rekod")),
+        count && other._count._all ? botText("Perbezaan") + " · " + (diff.gt(0) ? "+" : "") + formatMyr(diff.toFixed(2)) : "",
+      ].filter(Boolean).join("\n"), ids: [] };
+    }
     if (query.view === "NET") {
       const sum = (type: "INCOME" | "EXPENSE") => groups.find((row) => row.type === type)?._sum.amount ?? new Decimal(0);
       const income = sum("INCOME"), expense = sum("EXPENSE");
@@ -90,8 +139,6 @@ export async function searchHistory(userId: string, sender: string, input: Histo
         income: income.toFixed(2), expense: expense.toFixed(2), net: income.minus(expense).toFixed(2),
       }), ids: [] };
     }
-    const filter = query.keyword ? botText(" · keterangan “{0}”", query.keyword) : query.categoryName && category ? ` · ${botCategory(query.categoryName, category.id)}` : "";
-    const label = query.type === "INCOME" ? botText("Pendapatan") : query.type === "EXPENSE" ? botText("Belanja") : botText("Transaksi");
     const title = `${label} · ${range}${filter}`;
     if (!count) return { text: botText("{0}\nTiada rekod sepadan. Cuba tempoh lain atau kata kunci yang lebih pendek.", title), ids: [] };
     if (focus === "simple" || focus === "reduce") {

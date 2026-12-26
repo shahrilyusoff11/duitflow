@@ -45,6 +45,48 @@ DuitFlow only. The planning profile is separate from expiring chat history.
 Use `/memori` to inspect it and confirm `Padam semua memori` to clear it.
 Disconnecting Telegram deletes the profile.
 
+## Routing in the 26 December local checkout
+
+`src/lib/telegram/router.ts` selects the least permissive available path
+for the turn and checks consent and ordering again after inference. Commands,
+known drafts, callbacks and numbered replies have local handlers. The
+interpreter can return one structured plan. DuitFlow rejects extra fields,
+unknown tools, unbound markers and unauthorized actions. It runs the
+selected reads itself and sends the result directly to Telegram. There is no
+provider tool execution, second call with results or automatic retry.
+
+The local follow-up fix handles short totals before model dispatch. A
+valid prior ledger query contributes filters, never a cached amount. An
+overall total uses the scoped database sums for income, expenses and net.
+If the interpreter selects a monthly total with no month marker for one
+explicit week, day or year, the server can bind that metric to a ledger
+range. Unsupported marker references still fail validation.
+
+Free chat now distinguishes a minute or rolling daily limit, the five-second
+deadline, provider or reservation failure, and a response that could not be
+validated or understood. Local handlers still take precedence. The user sees
+no provider errors, raw output, or quota identifiers. No extra attempt is made.
+
+| Plan | Server responsibility |
+| --- | --- |
+| `ledger` | Resolve income, expense, recorded net or activity for a date range. Preserve or replace individual filters including category or keyword, wallet and one project tag. Compute totals, details, extrema or a comparison. |
+| `account` | Check up to three distinct features. Options include wallet balances and scenarios, debts by direction, web and chat goals, salary and daily plans, projects, annual reports, split estimates, CSV guidance, notifications, preferences, categories, bills, budgets and monthly totals. |
+| `continue_finance`, `follow_up`, `review` | Re-read a valid topic, change a supported parameter or assemble related checks. The app supplies every number and the wording of personal financial results. |
+| `answer`, `explain` | Free chat only. General conversation and impersonal definitions have separate checks. Reject account claims, action confirmations, prices and unsafe content. Definitions also exclude numbers and personal recommendations. |
+| `add_transactions`, `pay_bill`, `prepare_budget` | Filtered intake only. Bind to the original message and the owner's categories and records. Budget requests need a clear instruction, one marked price and a valid month. The only possible action is a reviewable draft. |
+
+The bot resolves enabled wallet names, unambiguous aliases and simple
+misspellings locally. It replaces recognized wallet labels and the project
+tag in eligible conversations. Category selection can reuse the owner's
+single consistent category for the same description and direction.
+DuitFlow never supplies a wallet directory, matching historical transactions
+or prior amounts to the model. Free chat can still contain personal text
+the user typed. Avoid sensitive details in all modes.
+
+The account, ledger and draft structures extend existing validated JSON
+fields. This revision adds no migration, package, provider permission or
+environment setting.
+
 ## Free chat in the December checkout
 
 Apply both December migrations in order before publishing this code.
@@ -61,13 +103,15 @@ text, including any personal details typed into it, and up to four recent
 general question/answer pairs by default (eight after separate confirmation).
 The latest pair is marked separately from older turns within that limit.
 The message filter attempts to hide explicit
-currency amounts, custom category names, long numbers and credential patterns.
+currency amounts, custom category names, recognized wallet names, project
+tags, long numbers and credential patterns.
 It cannot guarantee anonymity. Avoid sending private information. Personal
 finance questions may include the same coarse signals described below.
 DuitFlow does not send profile data, ledger rows or the financial reports
 that it renders. In the local checkout, reviews can select an introduction
-from a fixed list. Recognized financial subjects and masked amounts cannot
-receive general answer text. For example, an affordability check asks for
+from a fixed list. Personal financial requests and masked amounts cannot
+receive general answer text. An impersonal concept can use a separately
+validated explanation. For example, an affordability check asks for
 the amount or simulates the purchase using the linked owner's records.
 General knowledge replies have no live web search.
 
@@ -137,9 +181,9 @@ five-second provider deadline and shared quotas apply to both modes.
   lookup, bill payment proposal, or transaction intake. The local checkout also
   accepts a read-only `search_records` intent. A description keyword must refer
   to a NAME marker in the current message. DuitFlow resolves the date range,
-  runs the scoped search, and renders the answer locally. Budget and category
-  changes, transaction edits and undo, bill schedule changes and notification
-  commands are handled locally.
+  runs the scoped search, and renders the answer locally. A masked budget instruction
+  can also request a preview. Category changes, transaction edits and undo,
+  bill schedule changes and notification commands are handled locally.
 - The provider payload preserves the order of allowlisted Malay and English
   words, including ordinary conversational words. Placeholders replace
   amounts, dates, numbers, custom category names and unrecognized text.
@@ -197,6 +241,16 @@ metered requests outside CI and use no database or Telegram account.
 ```sh
 npm exec -- tsx --conditions=react-server --env-file=.env scripts/verify-deepseek-chat.ts
 ```
+
+For a multi-turn check with the actual model, run `npm run verify:assistant`
+manually with the existing ignored local DeepSeek configuration. This separate
+Vitest configuration refuses CI. It routes 13 synthetic turns through the
+Telegram processor with a disposable migrated PGlite database and stubbed
+Telegram transport. It checks outgoing payloads for private fixture values,
+verifies answers against seeded records, and checks that no financial write
+occurred. Inference is metered. This manual test uses its own empty quota
+tables, so its charges are outside the production database's usage counts.
+It requires no deployed app, real Telegram recipient or Neon connection.
 
 Use only synthetic messages for a live smoke check
 (e.g. `Paid RM8 for breakfast then paid RM40 for petrol`). Review all proposed values, cancel or

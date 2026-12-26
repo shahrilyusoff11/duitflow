@@ -16,6 +16,7 @@ export function previousSignal(topic: FinanceTopicQuery | HistoryQuery | null): 
   switch (topic?.operation) {
     case undefined: return "none";
     case "assistant_review": return topic.tools[0];
+    case "account_view": return topic.tools[0];
     case "search_records": return "history";
     case "purchase_check": return "purchase";
     case "spend_by_category": return "category";

@@ -5,15 +5,13 @@ import { recordReference } from "./finance-tools";
 import { resolveTransactionDate, type TelegramCategory } from "./parser";
 import { parseChatAmount, replyAmount, sensitiveInput } from "./text";
 
-export const editHelp = () => botText("Balas ‘Eh silap, RM25 sebenarnya’, ‘Edit tarikh semalam’, ‘Edit kategori Pengangkutan’ atau ‘Edit nama Tambang’. Untuk senarai, sebut nombor seperti ‘Edit 2 RM25’ atau ‘Buang item 2’.");
-const amountHelp = () => botText("Balas ‘Edit RM25’ untuk menukar amaun cadangan.");
 type Payload = ReturnType<typeof pendingProposalSchema.parse>;
 
 export function editHint(payload: Payload) {
-  if ("transactions" in payload) return editHelp();
+  if ("transactions" in payload) return botText("Nak ubah bahagian mana? Tekan Edit untuk pilih.");
   if (payload.operation === "set_budget" || payload.operation === "create_bill" || payload.operation === "pay_bill"
     || (payload.operation === "change_transaction" && payload.change.mode === "edit")
-    || (payload.operation === "manage_bill" && payload.change.mode === "amount")) return amountHelp();
+    || (payload.operation === "manage_bill" && payload.change.mode === "amount")) return botText("Berapa amaun yang betul?");
   return null;
 }
 
@@ -47,7 +45,8 @@ export function reviseDraft(text: string, payload: unknown, categories: Telegram
   const numbered = payload ? /^(?:(?:tukar|ubah|edit|change) )?((?:yang|item|no\.?|the) (?:ke-?\d+|\d+|pertama|kedua|ketiga|keempat|kelima|first|second|third|fourth|fifth)(?: one)?) (?:tukar |ubah |change )?(?:(?:ke|kepada|jadi|to|should be) )?(.+)$/i.exec(body) : null;
   const remove = /^(?:buang|remove|padam) item (\d{1,2})$/i.exec(body);
   const correction = /^(?:silap|salah|tersilap|sepatutnya|sebenarnya|actually|maksud (?:aku|saya)|i meant|betulkan draf|it should be|should be|correction)(?:[, ]+(?:sepatutnya|jadi|actually))?[, ]+(.+)$/i.exec(body);
-  const edit = /^edit(?: (?:draf|draft))?(?: (.*))?$/i.exec(body);
+  const edit = /^edit(?: (?:draf|draft))?(?: (.*))?$/i.exec(body)
+    ?? (payload && !/[?？]/.test(body) ? /^(?:(?:tukar|ubah|change) )?((?:tarikh|date|kategori|category|nama|name|description|harga|amaun|amount) .+)$/i.exec(body) : null);
   const amountOnly = /^rm\s*[\d.,]+k?(?: sebenarnya)?$/i.test(body);
   const savedTarget = /^(?:(?:amaun|amount|kategori|category|date|tarikh|nama|description|keterangan)\s+(?:of\s+)?)?(?:transaksi|transaction|catatan|bill|bil|budget|bajet)\b/i;
   if (!replacement && !adjust && !numbered && !remove && !correction && !amountOnly && (!edit || savedTarget.test(edit[1] ?? "") || /\b(?:kepada|jadi|to)\b/i.test(edit[1] ?? ""))) return null;

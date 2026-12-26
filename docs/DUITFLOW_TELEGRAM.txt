@@ -241,12 +241,15 @@ atau soalan semasa.
 
 9. EDIT DRAF DAN SEMAK REKOD BERGANDA
 
-Hantar "Makan RM20". Sebelum menyimpan, tekan Edit atau terus balas
-"Eh silap, RM25 sebenarnya". Semak draf baharu dan tekan Sahkan.
+Hantar "Makan RM20". Dalam versi tempatan baharu, tekan Edit, pilih
+Amaun dan balas "25". Pilih Kembali ke draf jika tak jadi ubah.
+Anda juga boleh terus balas "Eh silap, RM25 sebenarnya".
+Semak draf baharu dan tekan Sahkan.
 Butang lama tidak boleh digunakan selepas draf berubah. Tempoh 10 minit
 dikira daripada draf asal.
 
-Untuk draf dengan beberapa transaksi, pilih nombor item.
+Untuk draf dengan beberapa transaksi, pilih item dahulu. Pilihan
+dompet digunakan untuk semua item. Anda juga boleh taip pembetulan.
 
    Edit 2 RM25
    Edit 2 nama Tambang

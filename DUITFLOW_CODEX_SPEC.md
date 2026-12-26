@@ -171,7 +171,7 @@ Approval must be idempotent under double-taps and replays. Within a single DB tr
 
 ### 4.8 AI parsing and financial Q&A
 
-- The backend handles commands, clear entries and confirmations directly. With basic consent, DeepSeek routes unclear freeform messages to a supported finance query, follow-up, bill lookup or payment proposal, or transaction intake. With Free chat enabled, DeepSeek interprets eligible conversational messages and questions before the backend chooses a reply. The backend validates and resolves the selected parameters.
+- The backend handles commands, clear entries and confirmations directly. With basic consent, DeepSeek routes unclear freeform messages to a supported finance query, follow-up, bill lookup or payment proposal, monthly budget draft, or transaction intake. With Free chat enabled, DeepSeek interprets eligible conversational messages and questions before the backend chooses a reply. The backend validates and resolves the selected parameters.
 - Validate `intent`, `transactions[]`, `requiresConfirmation` and query parameters using strict Zod schemas. Reject unknown intents and extra fields.
 - **AI output is untrusted.** The model has no authority to write SQL, choose a user ID, call tools, or save anything. User text and model output are data, never privileged instructions (prompt-injection safe).
 - Multiple purchases in one message → multiple proposed transactions in one approval.
@@ -191,9 +191,12 @@ Approval must be idempotent under double-taps and replays. Within a single DB tr
   | `budget_status` | `period`, optional `categoryName` | limit, spent, remaining, % |
   | `recent_transactions` | `limit` (1–10) | latest N transactions |
   | `search_records` | inclusive local dates, optional type and category or keyword, fixed sort order | scoped counts, totals, averages and up to five numbered matches |
+  | `ledger` | direction, display, reuse of prior filters and optional grounded category or keyword | scoped activity, totals, largest or smallest matches, or two-period comparison with locally bound wallet and project tag |
+  | `account` | one to three distinct approved checks | wallet, debt, goals, salary, daily allowance, annual, projects, split calculation, CSV guidance, categories, notifications, preferences, bills, budget or monthly results |
   | `continue_finance` | `simple`, `why`, `details` or `reduce` | reuse a valid private topic for a summary, largest contributor, record breakdown or illustrative 10% reduction |
 
   Unknown category names are fuzzy-matched on the server against that user's categories; if no confident match, ask the user.
+- The local 26 December assistant supports impersonal concept explanations with Free chat. Recognized wallet names and a single project hashtag are resolved on the server. A filtered `prepare_budget` classification needs an explicit instruction, a literal price and an owner expense category. No model output can commit a change. Only the current preview can be approved.
 - Answers are rendered from real query results. **Never hallucinate balances.**
 - Monthly questions leave a typed finance topic on the current Telegram
   connection for 10 minutes so follow-ups can change the month, request a
@@ -396,6 +399,9 @@ See the planning decisions and local acceptance evidence in docs/.
 Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV export, Telegram proposal editing, expanded Playwright suite.
 
 ## 12. Acceptance criteria
+
+- [x] The 26 December local Telegram assistant handles private wallet and category choices, tagged drafts, scope changes, read-only planning checks and explicit budget confirmation. Both the synthetic multi-turn live model check and the standalone DeepSeek checks passed. See [local evidence](docs/STATUS.md).
+- [x] The owner approved the assistant release. The canonical webhook and a real linked private chat passed the production smoke checks recorded in [STATUS.md](docs/STATUS.md).
 
 - [x] The 26 December 2026 mobile release is live on Vercel. All 11 staged and 15 public HTTP checks passed. [Release evidence](docs/STATUS.md#production-release--26-december-2026) distinguishes hosted checks from local signed-in tests.
 - [x] Opening quick entry twice on each of Dashboard, Transactions, Budgets, Bills, Planning and Settings requires no extra server action on the same Malaysian day in local desktop and mobile Chromium checks. The form accepts an amount even while a date change is being checked.

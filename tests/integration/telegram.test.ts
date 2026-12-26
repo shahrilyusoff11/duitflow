@@ -99,10 +99,126 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
   const press = async (id: string, code = "a", identity = sender) => {
     expect((await deliver(callbackUpdate(++sequence, id, Number(identity), code))).status).toBe(200);
   };
+  const tap = async (label: string | RegExp) => {
+    const options = vi.mocked(sendMessage).mock.lastCall![2]!.inline_keyboard.flat();
+    const button = options.find(row => typeof label === "string" ? row.text === label : label.test(row.text));
+    expect(button, "Expected button " + label).toBeDefined();
+    const [code, id] = button!.callback_data.split(":");
+    expect(Buffer.byteLength(button!.callback_data)).toBeLessThanOrEqual(64);
+    await press(id, code);
+  };
   const remember = async (text: string) => {
     expect(await send(text)).toContain("Memori selepas pengesahan");
     await press((await pending()).id);
   };
+
+  it("keeps a tagged draft through wallet disambiguation, corrections and replay", async () => {
+    await connect();
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: true } });
+    const one = await db.prisma.financialAccount.create({ data: { userId: alice, name: "Travel Cash", kind: "CASH", isDefault: true, opening: "200" } });
+    const two = await db.prisma.financialAccount.create({ data: { userId: alice, name: "Travel Card", kind: "BANK", opening: "31.06" } });
+    expect(await send("kopi RM6.05 guna Travel #Trip")).toContain("Travel Card");
+    expect((await pending()).kind).toBe("CLARIFICATION");
+    const preview = await send("2");
+    expect(preview).toContain("#Trip");
+    expect(preview).toContain("Travel Card · RM 31.06 → RM 25.01");
+    const first = await pending();
+    const changed = await send("eh, guna Travel Cash instead");
+    expect(changed).toContain("Travel Cash · RM 200.00 → RM 193.95");
+    const next = await pending();
+    expect(next.expiresAt).toEqual(first.expiresAt);
+    await press(first.id);
+    expect(await db.prisma.transaction.count()).toBe(0);
+    await press(next.id);
+    await press(next.id);
+    const entries = await db.prisma.transaction.findMany({ where: { userId: alice } });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ financialAccountId: one.id, description: "kopi", tags: ["Trip"], categoryId: food });
+    expect(await send("berapa spend #Trip bulan ni?")).toContain("RM 6.05");
+    expect(await send("Makan RM27 guna Unknown")).toContain("/wallet");
+    await db.prisma.financialAccount.delete({ where: { userId: alice, id: two.id } });
+    await send("2");
+    expect((await pending()).kind).toBe("CLARIFICATION");
+    expect(await db.prisma.transaction.count()).toBe(1);
+  });
+
+  it("keeps choice IDs stable on rename and prevents expired wallet previews from being applied", async () => {
+    await connect();
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: true } });
+    await db.prisma.financialAccount.create({ data: { userId: alice, name: "Pocket Cash", kind: "CASH", isDefault: true } });
+    const wallet = await db.prisma.financialAccount.create({ data: { userId: alice, name: "Pocket Card", kind: "BANK" } });
+    await send("makan RM11 guna Pocket");
+    await db.prisma.financialAccount.update({ where: { id: wallet.id }, data: { name: "New Card" } });
+    expect(await send("22")).toContain("2. New Card");
+    expect(await send("2")).toContain("New Card");
+    const draft = await pending();
+    expect(draft.payload).toMatchObject({ wallet: { id: wallet.id } });
+    await db.prisma.pendingTelegramAction.update({ where: { id: draft.id }, data: { expiresAt: new Date(0) } });
+    await press(draft.id);
+    expect(await db.prisma.transaction.count()).toBe(0);
+    expect(await pending()).toBeNull();
+    expect(await send("Baki New Card berapa?")).toContain("RM 0.00");
+    expect(await send("RM10.20")).toContain("−RM 10.20");
+    expect(await pending()).toBeNull();
+  });
+
+  it("binds numbered categories to the original list and learns unambiguous descriptions privately", async () => {
+    await connect();
+    const custom = await db.prisma.category.create({ data: { userId: alice, name: "Art class", transactionType: "EXPENSE" } });
+    await db.prisma.transaction.create({ data: { userId: bob, categoryId: foreignCategory, amount: "999", occurredOn: parseDate(todayInMalaysia()), type: "EXPENSE", description: "Sketchpad" } });
+    expect(await send("Sketchpad RM10")).toContain("1. Art class");
+    await db.prisma.category.create({ data: { userId: alice, name: "AAA", transactionType: "EXPENSE" } });
+    expect(await send("1")).toContain("Art class");
+    await press((await pending()).id);
+    expect(await send("sketchpad RM11.25")).toContain("Art class");
+    await press((await pending()).id);
+    expect(await db.prisma.transaction.count({ where: { userId: alice, categoryId: custom.id } })).toBe(2);
+    await db.prisma.transaction.create({ data: { userId: alice, categoryId: food, amount: "11", occurredOn: parseDate(todayInMalaysia()), type: "EXPENSE", description: "Sketchpad" } });
+    await send("Sketchpad RM12");
+    expect((await pending()).kind).toBe("CLARIFICATION");
+    expect(await send("bawah Art class")).toContain("RM 12.00 · Art class");
+    expect(await send("art class materials RM9")).toContain("RM 9.00 · Art class");
+  });
+
+  it("keeps wallet, date, project and category together across comparison, drill-down and switch-off", async () => {
+    await connect();
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: true } });
+    const wallet = await db.prisma.financialAccount.create({ data: { userId: alice, name: "Touch 'n Go eWallet", kind: "EWALLET", isDefault: true } });
+    const row = { userId: alice, financialAccountId: wallet.id, tags: ["Trip"], type: "EXPENSE" as const, categoryId: food,
+      amount: "18.35", occurredOn: parseDate("2024-02-29"), description: "Synthetic lunch" };
+    await db.prisma.transaction.createMany({ data: [row, { ...row, amount: "12.96", occurredOn: parseDate("2024-01-31") },
+      { ...row, tags: [], amount: "400" }, { ...row, financialAccountId: null, amount: "300" },
+      { ...row, userId: bob, categoryId: foreignCategory, financialAccountId: null, amount: "500" }] });
+    const answer = await send("compare makan via TNG #Trip 2024-02 vs 2024-01");
+    expect(answer).toContain("+RM 5.39");
+    expect(answer).not.toMatch(/400|300|500/);
+    expect(await send("yang paling mahal?")).toContain("Synthetic lunch");
+    expect(await send("2024-01 pula?")).toContain("12.96");
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: false } });
+    const disabled = await send("2024-02 pula?");
+    expect(disabled).not.toMatch(/Synthetic lunch|Touch|18\.35/);
+    expect(disabled).toContain("/wallet");
+    expect(await db.prisma.transaction.count()).toBe(5);
+  });
+
+  it("reads calendar years, salary plans, projects and split shares using exact web calculations", async () => {
+    await connect();
+    await db.prisma.salaryPlan.create({ data: { userId: alice, salary: "3210.65", payday: 12 } });
+    await db.prisma.transaction.createMany({ data: [
+      { userId: alice, type: "EXPENSE", categoryId: food, amount: "81.57", occurredOn: parseDate("2024-12-31"), description: "Synthetic", tags: ["Trip"] },
+      { userId: bob, type: "EXPENSE", categoryId: foreignCategory, amount: "999", occurredOn: parseDate("2024-12-31"), description: "Private", tags: ["Secret"] },
+    ] });
+    expect(await send("annual report 2024")).toContain("RM 81.57");
+    const projects = await send("show my projects");
+    expect(projects).toContain("#Trip");
+    expect(projects).not.toContain("Secret");
+    expect(await send("semak pelan gaji")).toContain("RM 3,210.65");
+    const split = await send("Split RM10.01 antara 3 orang");
+    expect(split).toContain("1. RM 3.34");
+    expect(split).toContain("3. RM 3.33");
+    expect(await pending()).toBeNull();
+    expect(await db.prisma.debt.count()).toBe(0);
+  });
 
   it("allows the bot to add a namesake after a web goal and applies each deposit to its own source", async () => {
     await connect();
@@ -578,7 +694,8 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     const deadline = new Date(Date.now() + 60_000);
     await db.prisma.pendingTelegramAction.update({ where: { id }, data: { expiresAt: deadline } });
     await press(id, "e");
-    expect(vi.mocked(sendMessage).mock.calls.at(-1)![1]).toContain("Edit tarikh");
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Apa yang nak diubah?");
+    expect(vi.mocked(sendMessage).mock.lastCall![2]?.inline_keyboard.flat().map(b => b.text)).toEqual(["Amaun", "Tarikh", "Kategori", "Nama"]);
     expect(await send("Eh silap, RM25 sebenarnya.")).toContain("RM 25.00");
     const next = (await pending()).id;
     expect(next).not.toEqual(id);
@@ -592,6 +709,94 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     expect(await send("/undo")).toContain("Padam transaksi");
     await press((await pending()).id);
     expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
+  it("edits a price without command syntax and keeps the original deadline, ownership and approval boundary", async () => {
+    await connect();
+    await db.prisma.telegramConnection.create({ data: { userId: bob, telegramUserId: foreignSender } });
+    await send("Kopi RM7.80 #Pagi");
+    const original = await pending();
+    await tap("Edit");
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("RM 7.80");
+    await press(original.id, "ea0", foreignSender);
+    expect((await pending()).kind).toBe("PROPOSAL");
+    await tap("Amaun");
+    const question = await pending();
+    expect(question.kind).toBe("CLARIFICATION");
+    expect(question.expiresAt).toEqual(original.expiresAt);
+    expect(await send("0")).toContain("Berapa amaun yang betul?");
+    expect(await send("total untuk tahun ni")).toContain("Bersih direkod");
+    await send("/balance");
+    expect((await pending()).id).toBe(question.id);
+    await press(original.id);
+    await press(question.id);
+    expect(await db.prisma.transaction.count()).toBe(0);
+    expect(await send("8.23")).toContain("RM 8.23");
+    const updated = await pending();
+    expect(updated.expiresAt).toEqual(original.expiresAt);
+    expect(updated.payload).toMatchObject({ tags: ["Pagi"], transactions: [{ amount: "8.23", categoryId: food }] });
+    await press(original.id, "ea0");
+    expect((await pending()).id).toBe(updated.id);
+    await press(updated.id);
+    await press(updated.id);
+    expect(await db.prisma.transaction.count()).toBe(1);
+    expect((await db.prisma.transaction.findFirstOrThrow()).amount.toFixed(2)).toBe("8.23");
+  });
+
+  it("selects the right batch item and preserves category button identities when the available choices change", async () => {
+    await connect();
+    await send("Makan RM20 dan minyak RM60");
+    await tap("Edit");
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("item yang mana");
+    await tap(/^2\./);
+    await tap("Kategori");
+    await db.prisma.category.create({ data: { name: "AAA", userId: alice, transactionType: "EXPENSE" } });
+    await tap("Makanan & Minuman");
+    expect((await pending()).payload).toMatchObject({ transactions: [{ amount: "20.00" }, { amount: "60.00", categoryId: food }] });
+    await tap("Edit");
+    await tap(/^2\./);
+    await tap("Nama");
+    expect(await send("Nasi campur")).toContain("2. Nasi campur");
+    expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
+  it("lets the user go back, change wallet and date, and refuse an expired edit", async () => {
+    await connect();
+    await db.prisma.user.update({ where: { id: alice }, data: { walletsEnabled: true } });
+    await db.prisma.financialAccount.create({ data: { userId: alice, name: "Pocket", kind: "CASH", isDefault: true } });
+    const card = await db.prisma.financialAccount.create({ data: { userId: alice, name: "Card", kind: "BANK" } });
+    await send("Kopi RM6.80");
+    await tap("Edit");
+    await tap("Tarikh");
+    await tap("Kembali ke draf");
+    expect((await pending()).kind).toBe("PROPOSAL");
+    await tap("Edit");
+    await tap("Dompet");
+    await tap("Card");
+    await tap("Edit");
+    await tap("Tarikh");
+    await send("2024-02-30");
+    expect((await pending()).kind).toBe("CLARIFICATION");
+    expect(await send("29/02/2024")).toContain("2024-02-29");
+    expect((await pending()).payload).toMatchObject({ wallet: { id: card.id } });
+    await tap("Edit");
+    await tap("Kategori");
+    await db.prisma.pendingTelegramAction.update({ where: { id: (await pending()).id }, data: { expiresAt: new Date(0) } });
+    await tap("Makanan & Minuman");
+    expect(await pending()).toBeNull();
+    expect(await db.prisma.transaction.count()).toBe(0);
+  });
+
+  it("asks just for an amount on an editable budget and recognises English field prompts", async () => {
+    await connect();
+    await send("/language en");
+    await press((await pending()).id);
+    await send("Bajet makan bulan depan RM300");
+    await tap("Edit");
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("correct amount");
+    expect(await send("310.15")).toContain("310.15");
+    expect((await pending()).payload).toMatchObject({ operation: "set_budget", amount: "310.15" });
+    expect(await db.prisma.budget.count()).toBe(0);
   });
 
   it("asks which draft item, supports field edits and never changes a different item", async () => {

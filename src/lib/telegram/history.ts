@@ -13,6 +13,15 @@ export function hasHistoryPeriod(text: string) {
   return !text.matchAll(periodPattern).next().done;
 }
 
+export function periodsIn(text: string) {
+  return [...text.matchAll(periodPattern)].map(match => match[0]);
+}
+
+export function unboundNumbers(text: string) {
+  // In casual Malay a trailing 2 often marks reduplication ("sape2").
+  return /\d/.test(text.replace(periodPattern, " ").replace(/\b[a-z]{2,}2\b/gi, " "));
+}
+
 const askDates = () => botText("Pilih satu tempoh, contohnya ‘minggu lepas’ atau ‘2026-11-01 hingga 2026-11-15’.");
 type Range = Pick<HistoryQuery, "from" | "to">;
 
@@ -67,10 +76,59 @@ export function historyRange(text: string, now: Date): Range | null {
 
 export type HistoryRequest = { query: HistoryQuery } | { error: string };
 
+// A total is a projection of the current ledger selection. Recognise only
+// complete requests so a merchant, condition or unrelated subject can never
+// disappear into a broader sum. Keep year numbers out of transaction parsing.
+export function totalRequest(text: string, categories: TelegramCategory[]) {
+  const asksTotal = /\b(?:total(?:s|nya)?|jumlah(?:nya)?)\b/i.test(text);
+  if (unsupportedWrite.test(text) || !(asksTotal || (hasHistoryPeriod(text) && /\b(?:berapa|how much)\b/i.test(text)))) return;
+  const value = text.toLowerCase().replace(/[?!.,？]+$/, "").trim();
+  const year = /\b(?:(?:tahun|year) )?(20\d{2}|2100)\b(?![-/])/.exec(value);
+  const fixed = !hasHistoryPeriod(value) && year ? year : null;
+  const subject = (fixed ? value.replace(fixed[0], " ") : value.replace(periodPattern, " "))
+    .replace(/\b(?:total(?:s|nya)?|jumlah(?:nya)?|untuk|for|of|in|pada|sepanjang|berapa|how much|what is|what's|the|my|saya|aku|semua|overall|altogether|keseluruhan|pula|instead|yang|tadi|je|only|sekarang|hingga|sampai|to|through)\b/g, " ")
+    .replace(/\s+/g, " ").trim();
+  if (!asksTotal && subject) return;
+  const metric = /^(belanja|perbelanjaan|spending|expenses?|income|pendapatan|bersih|net)(?: |$)/.exec(subject);
+  const name = subject.slice(metric?.[0].length ?? 0);
+  const direction = !metric ? undefined : /^(?:income|pendapatan)$/.test(metric[1]) ? "INCOME" as const
+    : /^(?:net|bersih)$/.test(metric[1]) ? "NET" as const : "EXPENSE" as const;
+  const category = name && (direction !== "INCOME" && matchCategory(name, categories, "EXPENSE") ||
+    direction !== "EXPENSE" && matchCategory(name, categories, "INCOME"));
+  if (name && (!category || direction === "NET")) return;
+  return {
+    direction: direction ?? (category ? category.transactionType : undefined),
+    categoryName: category ? category.name : undefined,
+    year: fixed?.[1], reset: /\b(?:semua|overall|altogether|keseluruhan)\b/.test(value),
+  };
+}
+
+export function ledgerTotal(request: NonNullable<ReturnType<typeof totalRequest>>, text: string,
+  topic: HistoryQuery | FinanceTopicQuery | null, scope: { walletId?: string; tag?: string }, now: Date): HistoryRequest {
+  const followup = !request.direction || /\b(?:pula|instead|tadi|je|only)\b/i.test(text);
+  const previous = !request.reset && followup ? topic : null;
+  const prior = previous ? topicHistory(previous, now) : null;
+  const range = request.year ? { from: request.year + "-01-01", to: request.year + "-12-31" }
+    : hasHistoryPeriod(text) || !prior ? historyRange(text, now) : prior;
+  if (!range) return { error: askDates() };
+  const type = request.direction === "NET" ? undefined : request.direction ?? prior?.type;
+  const reuse = !request.direction && !request.categoryName;
+  const keyword = reuse ? prior?.keyword : undefined;
+  const categoryName = request.categoryName ?? (reuse ? prior?.categoryName : undefined);
+  const parsed = historySchema.safeParse({
+    operation: "search_records", order: "LATEST", from: range.from, to: range.to,
+    type, categoryName, keyword, view: !type && !keyword && !categoryName ? "NET" : undefined,
+    walletId: scope.walletId ?? prior?.walletId ?? (previous?.operation === "account_view" ? previous.walletId : undefined),
+    tag: scope.tag ?? prior?.tag,
+  });
+  return parsed.success ? { query: parsed.data } : { error: askDates() };
+}
+
 // A follow-up must cover the same records as the original answer. In
 // particular, analysis and trends stop at today, unlike full month reports.
-function topicHistory(topic: HistoryQuery | FinanceTopicQuery, now: Date): HistoryQuery | null {
+export function topicHistory(topic: HistoryQuery | FinanceTopicQuery, now: Date): HistoryQuery | null {
   if (topic.operation === "search_records") return topic;
+  if (topic.operation === "account_view") return null;
   const primary = topic.operation === "assistant_review" ? topic.tools[0] : null;
   if (topic.operation === "purchase_check" || topic.operation === "top_categories" ||
       (topic.operation === "budget_status" && !topic.categoryName) ||
@@ -110,8 +168,8 @@ export function categoryHistory(topic: HistoryQuery | FinanceTopicQuery | null, 
   if (!topic || !["search_records", "spending_trend", "analyze_for_period", "assistant_review"].includes(topic.operation)) return null;
   const base = topicHistory(topic, now);
   if (!base || base.type === "INCOME") return null;
-  const { from, to, order } = base;
-  return { operation: "search_records", from, to, order, type: "EXPENSE", categoryName };
+  const { from, to, order, walletId, tag } = base;
+  return { operation: "search_records", from, to, order, type: "EXPENSE", categoryName, walletId, tag };
 }
 
 export function historyFollowup(text: string, now: Date) {

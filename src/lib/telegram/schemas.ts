@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { movementSchema, walletSnapshot } from "@/lib/finance/wallet-core";
 import { debtProposal, repaymentProposal } from "@/lib/finance/debts";
-import { billDetailsSchema, billPaymentSchema, billVersionValueSchema, categorySchema, dateSchema, idSchema, moneySchema, monthSchema, transactionSchema, typeSchema } from "@/lib/finance/validation";
+import { billDetailsSchema, billPaymentSchema, billVersionValueSchema, categorySchema, dateSchema, idSchema, moneySchema, monthSchema, tagSchema, transactionSchema, typeSchema } from "@/lib/finance/validation";
 import { billDueDate } from "@/lib/finance/bill-schedule";
 import { parseDate } from "@/lib/finance/dates";
 
-export const proposalSchema = z.object({ transactions: z.array(transactionSchema).min(1).max(10) }).strict();
+const project = { tags: z.array(tagSchema).min(1).max(1).optional() };
+export const proposalSchema = z.object({ ...project, transactions: z.array(transactionSchema).min(1).max(10) }).strict();
 export const partialTransactionSchema = z.object({
   type: typeSchema,
   description: z.string().trim().min(1).max(500),
@@ -15,9 +16,10 @@ export const partialTransactionSchema = z.object({
 }).strict();
 const accountChoice = { wallet: walletSnapshot.optional() };
 export const clarificationSchema = z.object({
-  ...accountChoice,
+  ...accountChoice, ...project,
   transactions: z.array(partialTransactionSchema).min(1).max(10),
-  field: z.enum(["amount", "category", "date"]),
+  field: z.enum(["amount", "category", "date", "wallet"]),
+  choices: z.array(idSchema).max(20).optional(),
   index: z.number().int().min(0).max(9),
 }).strict().refine((value) => value.index < value.transactions.length, "INVALID_CLARIFICATION");
 
@@ -42,6 +44,7 @@ function validBillSchedule(bill: Partial<z.output<typeof scheduledBillDetailsSch
 export const billDraftSchema = scheduledBillDetailsSchema.partial().refine(validBillSchedule);
 export const billClarificationSchema = z.object({ operation: z.literal("create_bill"), bill: billDraftSchema }).strict();
 export const billPaymentClarificationSchema = z.object({
+  ...accountChoice,
   operation: z.literal("pay_bill"),
   payment: billPaymentSchema.omit({ description: true }).partial({ amount: true }),
   choices: z.array(idSchema).min(1).max(10).optional(),
@@ -138,7 +141,15 @@ export const recordContextSchema = z.object({
   relatedBillId: idSchema.optional(),
 }).strict();
 export const pendingProposalSchema = z.union([proposalSchema.extend({ ...accountChoice, duplicates: z.array(z.number().int().min(1).max(10)).max(10).optional() }), billProposalSchema, financeMutationSchema]);
-export const pendingClarificationSchema = z.union([purchaseSchema, clarificationSchema, billClarificationSchema, billPaymentClarificationSchema, transactionSelectionSchema]);
+// A selected field is a question, never an approvable financial change.
+export const draftEditSchema = z.object({
+  operation: z.literal("edit_draft"), draft: pendingProposalSchema,
+  field: z.enum(["amount", "date", "category", "name", "wallet"]),
+  index: z.number().int().min(0).max(9), choices: z.array(idSchema).max(6).optional(),
+}).strict().refine(({ draft, index, field }) => "transactions" in draft
+  ? index < draft.transactions.length : index === 0 && field === "amount");
+export type DraftEdit = z.output<typeof draftEditSchema>;
+export const pendingClarificationSchema = z.union([purchaseSchema, clarificationSchema, billClarificationSchema, billPaymentClarificationSchema, transactionSelectionSchema, draftEditSchema]);
 export type BillDraft = z.infer<typeof billDraftSchema>;
 export type BillProposal = z.infer<typeof billProposalSchema>;
 export type BillClarification = z.infer<typeof billClarificationSchema>;
