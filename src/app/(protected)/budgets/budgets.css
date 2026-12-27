@@ -142,3 +142,4 @@ a.budget-outside > span { color: var(--warning); font-weight: 600; }
   .budget-item .budget-status progress { margin-bottom: 5px; }
   .budget-copy footer > button { width: 100%; }
 }
+.monthly-shortcut { margin: 0 0 18px; width: fit-content; }

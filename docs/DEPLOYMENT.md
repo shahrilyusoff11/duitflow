@@ -1,5 +1,13 @@
 # Phase 5 deployment runbook — complete
 
+**Monthly plans, 28 December 2026.** For the owner-approved push and
+production release, apply the reviewed additive migration
+`20261228000002_monthly_plan` before pushing to the connected main branch.
+The earlier deployment `dpl_GThS38dW4gcPKnQ7ZrieXziNUwpu` at `aed41a8`
+can run alongside the new tables. Leave them intact on application rollback.
+Verify the canonical deployment SHA, readiness and anonymous redirect from
+`/planning?tab=monthly`. No environment change is needed.
+
 **Super Admin release, 28 December 2026.** The owner authorized the
 GitHub push and production deployment after local testing. Verify
 the linked owner account, set the single numeric `SYSTEM_ADMIN_GITHUB_ID`

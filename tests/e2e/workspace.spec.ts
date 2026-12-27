@@ -166,7 +166,8 @@ test("one mobile transaction action and a grouped More menu replace desktop cont
     await expect(nav.getByRole("link")).toHaveText(["Utama", "Transaksi", "Bajet"], { useInnerText: true });
     await more.press("Enter");
     await expect(menu.getByRole("heading", { level: 3 })).toHaveText(["Pengurusan kewangan", "Perancangan", "Laporan & pengurusan"]);
-    await expect(menu.getByRole("link")).toHaveCount(10);
+    await expect(menu.getByRole("link")).toHaveCount(11);
+    await expect(menu.getByRole("link", { name: "Bajet Bulanan" })).toHaveAttribute("href", "/planning?tab=monthly");
     await expect(menu.getByRole("link", { name: "Dompet" })).toHaveCount(0);
     await expect(menu.getByRole("link", { name: "Tetapan" })).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Escape");

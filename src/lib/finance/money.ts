@@ -1,4 +1,5 @@
-import { Decimal } from "@prisma/client/runtime/client";
+// The same Decimal implementation is safe in the interactive budget preview.
+import { Decimal } from "@prisma/client/runtime/index-browser";
 
 export { Decimal };
 

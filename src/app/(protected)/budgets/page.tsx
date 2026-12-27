@@ -117,6 +117,9 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
         <a className="button" href="#tambah-bajet"><Icon name="plus" size={17} />{t("Tambah bajet")}</a>
       </div>
     </header>
+    <Link className="inline-link monthly-shortcut" href={`/planning?tab=monthly&month=${period}`} prefetch={false}>
+      <Icon name="calendar" />{t("Rancang gaji dan komitmen")} <Icon name="arrow" />
+    </Link>
     <BudgetOverview key={period} plan={plan} />
     <div className="manage-layout">
       <div className="manage-records">

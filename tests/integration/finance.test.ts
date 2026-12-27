@@ -12,6 +12,7 @@ vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
 vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));
 
 import * as finance from "../../src/lib/finance/dal";
+import { getMonthlyPlan, saveMonthlyPlan, monthlyMatches, postMonthlyPayment, removeMonthlyPlan } from "../../src/lib/finance/monthly-plan";
 import { changeWallet, getWalletBook, getWalletOptions, getWalletPage } from "../../src/lib/finance/wallets";
 import { getGoals, getDebts, savePlanning, getSalary } from "../../src/lib/finance/planning";
 import { annualReport, projectReport } from "../../src/lib/finance/reports";
@@ -58,6 +59,108 @@ function plan(operation: string, values: Record<string, string>) {
   for (const [key, value] of Object.entries(values)) data.set(key, value);
   return data;
 }
+
+describe("monthly manual plans", () => {
+  const month = "2024-12";
+  const draft = (categoryId: string | null = expense) => ({
+    salary: "2000.14", groups: [
+      { name: "🏠 Test group", categoryId, saving: false, items: [
+        { id: crypto.randomUUID(), name: "Synthetic row", amount: "65.05", paid: false },
+      ] },
+      { name: "Reserve", categoryId: null, saving: true, items: [
+        { id: crypto.randomUUID(), name: "Target", amount: "120", paid: true },
+      ] },
+    ],
+  });
+  const create = (data = draft()) => saveMonthlyPlan(alice, { month, draft: data, revision: null });
+  const view = () => getMonthlyPlan(alice, month);
+  it("guards user, category, row and receipt ownership independently of the page", async () => {
+    await expect(getMonthlyPlan(bob, month)).rejects.toThrow();
+    await expect(saveMonthlyPlan(bob, { month, revision: null, draft: draft() })).rejects.toThrow();
+    for (const category of [income, foreignCategory]) await expect(create(draft(category))).rejects.toThrow();
+    const duplicate = draft();
+    duplicate.groups[1].items[0].id = duplicate.groups[0].items[0].id;
+    await expect(create(duplicate)).rejects.toThrow();
+    expect((await view()).draft).toBeNull();
+    const data = draft(null);
+    await create(data);
+    const { revision } = await view();
+    await signIn(bob);
+    const other = await finance.createTransaction(bob, transaction(foreignCategory, "65.05", "2024-12-06"));
+    expect((await getMonthlyPlan(bob, month)).draft).toBeNull();
+    await signIn(alice);
+    const ref = { month, revision, itemId: data.groups[0].items[0].id };
+    expect(await monthlyMatches(alice, ref)).toEqual([]);
+    await expect(postMonthlyPayment(alice, { ...ref, operation: "link", transactionId: other.id, updatedAt: other.updatedAt })).rejects.toThrow();
+    await expect(postMonthlyPayment(alice, { ...ref, operation: "create", categoryId: foreignCategory, occurredOn: "2024-12-10" })).rejects.toThrow();
+    await expect(postMonthlyPayment(alice, { ...ref, operation: "create", categoryId: expense, occurredOn: "2025-01-01" })).rejects.toThrow();
+    expect((await view()).revision).toBe(revision);
+  });
+  it("copies across years without receipts, rejects stale copies and preserves months independently", async () => {
+    const data = draft();
+    data.groups[0].items[0].paid = true;
+    await create(data);
+    await expect(create(data)).rejects.toThrow("STALE");
+    const first = await view();
+    expect(first.summary).toMatchObject({ remaining: "1815.09", paid: "65.05", outstanding: "0.00" });
+    expect(first.totalSpent).toBe("0.00");
+    const next = "2025-01";
+    const copy = async () => {
+      const { previous } = await getMonthlyPlan(alice, next);
+      return { month: next, revision: null, draft: previous!.draft, copiedRevision: previous!.revision };
+    };
+    const stale = await copy();
+    await saveMonthlyPlan(alice, { month, revision: first.revision, draft: { ...data, salary: "800" } });
+    await expect(saveMonthlyPlan(alice, stale)).rejects.toThrow("STALE");
+    const current = await copy();
+    expect(current.draft.groups.every(g => g.items.every(i => !i.paid))).toBe(true);
+    current.draft.groups.reverse();
+    await saveMonthlyPlan(alice, current);
+    const later = await getMonthlyPlan(alice, next);
+    expect(later.draft?.groups[0].saving).toBe(true);
+    expect(later.previous).toBeNull();
+    expect((await view()).draft?.groups[0].items[0].paid).toBe(true);
+  });
+  it("posts once, excludes the payment from category sums, and follows ledger delete and undo", async () => {
+    const data = draft();
+    await create(data);
+    const start = await view();
+    const ref = { month, revision: start.revision, itemId: data.groups[0].items[0].id };
+    const payment = { ...ref, operation: "create", categoryId: expense, occurredOn: "2024-12-10" };
+    await expect(postMonthlyPayment(alice, { ...payment, itemId: data.groups[1].items[0].id })).rejects.toThrow();
+    await postMonthlyPayment(alice, payment);
+    await expect(postMonthlyPayment(alice, payment)).rejects.toThrow("STALE");
+    await expect(saveMonthlyPlan(alice, { month, draft: data, revision: ref.revision })).rejects.toThrow();
+    await finance.createTransaction(alice, transaction(expense, "5.50", "2024-12-31"));
+    await finance.createTransaction(alice, transaction(expense, "6.50", "2025-01-01"));
+    const after = await view();
+    expect(after.totalSpent).toBe("70.55");
+    expect(after.summary?.comparisons[0]).toEqual({ actual: "70.55", remaining: "-5.50" });
+    expect(after.summary?.paid).toBe("65.05");
+    expect(after.categories.find(c => c.id === expense)?.spent).toBe("5.50");
+    expect(after.receipts[0].amount).toBe("65.05");
+    const record = await finance.getTransaction(alice, after.receipts[0].id);
+    const undo = await finance.deleteTransaction(alice, record!.id, record!.updatedAt);
+    expect((await view()).receipts[0].amount).toBeNull();
+    await finance.undoTransactionDelete(alice, undo.token);
+    expect((await view()).totalSpent).toBe("70.55");
+    await postMonthlyPayment(alice, { ...ref, revision: after.revision, operation: "unlink" });
+    const unlinked = await view();
+    expect(unlinked.totalSpent).toBe("70.55");
+    await expect(postMonthlyPayment(alice, { ...payment, revision: unlinked.revision })).rejects.toThrow("DUPLICATE");
+    const [match] = await monthlyMatches(alice, { ...ref, revision: unlinked.revision });
+    await postMonthlyPayment(alice, { ...ref, revision: unlinked.revision, operation: "link", transactionId: match.id, updatedAt: match.updatedAt });
+    expect((await view()).totalSpent).toBe("70.55");
+    const linked = await view();
+    await saveMonthlyPlan(alice, { month, revision: linked.revision, draft: { ...linked.draft, salary: "990" } });
+    expect((await view()).receipts).toEqual(linked.receipts);
+    expect((await getMonthlyPlan(alice, "2025-01")).previous?.draft.groups[0].items[0].paid).toBe(false);
+    await expect(removeMonthlyPlan(alice, { month, revision: linked.revision })).rejects.toThrow("STALE");
+    await removeMonthlyPlan(alice, { month, revision: (await view()).revision });
+    expect((await view()).draft).toBeNull();
+    expect((await view()).totalSpent).toBe("70.55");
+  });
+});
 
 describe("optional manual wallets", () => {
   const change = (operation: string, version: number, fields: Record<string, string>) =>

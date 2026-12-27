@@ -8,6 +8,28 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Monthly budget notes — 28 December 2026
+
+- [x] Added **Perancangan → Bajet Bulanan** and a shortcut from the
+  selected month in **Bajet**. Reviewed pasted notes, inline entry,
+  group order, salary scenarios, checklist totals, ledger comparisons,
+  linking and confirmed posting. See [usage](../README.md#monthly-budget-notes).
+- [x] Node 26.11.1 passed Prisma schema validation, lint, type checking,
+  729 unit and integration tests in 25 files, the production build and all
+  81 Playwright tests. Reviewed synthetic desktop and 320px Chromium
+  captures. Tests covered invalid lines, copying across a year boundary,
+  account isolation, stale revisions, duplicate payment rejection,
+  ledger deletion and undo, language switching and amount masking.
+- [x] Confirmed production baseline `aed41a8` on Vercel and GitHub.
+  Matched the direct and pooled database connections to the approved
+  production branch, checked six-hour history retention and verified all
+  20 prior migration checksums. Applied only `20261228000002_monthly_plan`
+  via Prisma on the direct connection after review. All 21 checksums match.
+  Confirmed three new tables, four foreign keys and no pending migrations.
+  The pre-migration WAL position was `0/43AE0A0`.
+- [ ] Verify monthly planning in a real signed-in hosted session. No personal
+  notes or real payment data were entered during automated checks.
+
 ## Single Super Admin and Telegram cost controls — local only, 28 December 2026
 
 - [x] Matched the connected GitHub owner's numeric ID to the value loaded

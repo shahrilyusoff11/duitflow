@@ -1,0 +1,33 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { AccessError, requireUser } from "@/lib/auth/session";
+import { getTranslations } from "@/lib/i18n/server";
+import { monthlyMatches, postMonthlyPayment, removeMonthlyPlan, saveMonthlyPlan } from "@/lib/finance/monthly-plan";
+import { WalletError } from "@/lib/finance/wallet-core";
+import { Prisma } from "@/generated/prisma/client";
+
+export async function monthlyAction(operation: "save" | "matches" | "pay" | "remove", input: unknown) {
+  const t = await getTranslations();
+  try {
+    const user = await requireUser();
+    if (operation === "matches") return { matches: await monthlyMatches(user.id, input) };
+    if (operation === "save") await saveMonthlyPlan(user.id, input);
+    else if (operation === "remove") await removeMonthlyPlan(user.id, input);
+    else if (operation === "pay") {
+      await postMonthlyPayment(user.id, input);
+      for (const path of ["/dashboard", "/budgets", "/transactions", "/wallets"]) revalidatePath(path);
+    } else throw new Error("INVALID");
+    revalidatePath("/planning");
+    return { saved: true };
+  } catch (e) {
+    if (e instanceof AccessError) return { error: t("Sesi tidak sah. Sila log masuk semula.") };
+    if (e instanceof WalletError) return { error: t("Dompet berubah. Muat semula dan semak pilihan anda.") };
+    if (e instanceof Error && e.message === "DUPLICATE") return { error: t("Bayaran serupa sudah direkod. Semak transaksi sedia ada.") };
+    if (e instanceof Error && e.message === "LINKED") return { error: t("Putuskan pautan transaksi sebelum membuang item ini.") };
+    if ((e instanceof Error && e.message === "STALE") || e instanceof Prisma.PrismaClientKnownRequestError) {
+      return { error: t("Rekod sudah berubah. Muat semula dan semak semula.") };
+    }
+    return { error: t("Input tidak sah. Semak amaun, tarikh, kategori dan medan wajib.") };
+  }
+}

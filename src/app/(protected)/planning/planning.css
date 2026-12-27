@@ -148,9 +148,13 @@
 .import-preview > div { padding-block: 8px; border-bottom: 1px solid var(--line); }
 .import-preview [data-skipped="true"] { color: var(--muted); }
 .planning input[type="file"]::file-selector-button { text-decoration: underline; margin-right: 8px; cursor: pointer; }
-@media (min-width: 1025px) and (max-width: 1200px) {
-  .planning-tabs a { padding-inline: 8px; font-size: 13px; }
+@media (min-width: 1025px) and (max-width: 1430px) {
+  .planning-tabs a { padding-inline: clamp(5px, .65vw, 9px); font-size: 13px; }
   .planning-tabs svg { display: none; }
+}
+@media (min-width: 1025px) and (max-width: 1140px) {
+  .planning-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .planning-tabs a { justify-content: center; }
 }
 @media (max-width: 1024px) {
   .planning-tabs { display: none; }

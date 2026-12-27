@@ -366,6 +366,7 @@ The public demo has no access to these tools.
 
 | Tool | How to use it |
 | --- | --- |
+| [Bajet Bulanan](#monthly-budget-notes) | Type or paste a plan, try different amounts, check off commitments and compare groups with recorded expenses. |
 | Hutang & piutang | Choose who owes whom, enter the original amount, and optionally set a due date and request a Telegram reminder. Record partial payments and review the remaining amount and history. |
 | Pecah bil | Enter a bill you paid and up to 20 other people. Review equal shares before saving. Each friend gets a receivable. Pick a category to record just your own share as an expense. If you already entered the full bill, edit that entry instead. |
 | Tabung | Set a target, amount saved and optional monthly contribution. Add contributions or edit the total. Web and Telegram goals with the same name count separately. Web goals survive unlinking. Choosing Telegram stores the goal in the linked profile, which is deleted on unlink. |
@@ -373,6 +374,43 @@ The public demo has no access to these tools.
 | Laporan tahunan | Select a year to see monthly income, expenses and net, category totals and net as a percentage of income. Open a month or category for its transactions. The selected year follows you to **Import & eksport**. |
 | Projek & tag | Add up to eight comma-separated tags in the transaction form or editor. A tag groups records across dates. Rename or remove tags and open the filtered ledger. |
 | Import & eksport | Download a template or export transactions for one year or all years. Review a UTF-8 CSV of up to 500 records and 400 KB before confirming an import. |
+
+### Monthly budget notes
+
+Open **Perancangan → Bajet Bulanan** on desktop, **Lagi → Bajet Bulanan**
+on mobile or **Rancang gaji dan komitmen** for the month selected in **Bajet**.
+Enter take-home pay if known. Type names and amounts directly in the list.
+Press Enter after an amount to start a new line. Use the arrows to reorder
+groups and select **Simpanan** for money set aside.
+
+**Tampal dari Notes → Semak nota** reads up to 24,000 characters in the
+browser. Use one item per line, for example
+
+```text
+BAJET MAC 2028
+Gaji bersih RM 3,500
+🏠 Rumah
+- Sewa RM 850
+- Air RM 32.50
+💰 Simpanan
+- Tabung buku RM 120
+```
+
+Check the month and preview. **Guna dalam draf** appends items and uses
+the pasted salary if supplied. Original notes stay in memory. Printed totals
+are ignored. Edit up to 40 groups and 200 items, then choose **Simpan bajet**
+to keep the changes or **Batal** to discard them. In an empty month, copying
+the previous month resets checkmarks and payment links.
+
+Checkmarks track the planned amounts. They never move money or create
+ledger entries. Select a comparison category once per month to see its
+spending in a group. After saving, use **Rekod bayaran** to link a
+same-amount expense from that month or confirm a new expense. Linked
+expenses count in their own group only. Unlinking keeps the transaction.
+These notes are independent of recurring bills, category limits, savings
+goals and the salary planner's daily forecast.
+
+### CSV format
 
 Use the columns `date,type,amount,category,description,tags` in that order.
 The tags column is optional. With wallets enabled, exports and the

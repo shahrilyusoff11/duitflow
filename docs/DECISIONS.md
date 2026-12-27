@@ -1,5 +1,26 @@
 # Decisions
 
+## 2026-12-28 — Monthly budget notes
+
+The owner approved manual monthly planning, pasted notes and production
+publication. Keep calendar plans separate from the repeating salary estimate
+and existing category limits. A salary is optional. A structured edit is a
+simulation until explicitly saved. Parse pasted notes in the browser and
+send only reviewed structured fields to the session-checked server action.
+Recompute saved totals from validated amounts. Preserve group order, emoji
+and user text. Each month has a fresh revision on every change. Verify the
+source revision when copying to an empty month.
+
+Each expense category can feed one group per month. A linked transaction
+takes precedence over its category in the comparison. A manual checkmark
+has no ledger effect. Posting or linking a payment claims the current
+revision and updates the checklist in the same transaction. Keep receipt
+IDs server-owned and unique per user. Resolve them against current scoped
+expenses in the same month so that deleted payments drop out of actuals
+and can reappear when undone. Unlinking leaves the original expense intact.
+Loans, savings goals, scheduled bills and salary reserves remain independent.
+No new providers, live AI calls or financing operations are involved.
+
 ## 2026-12-28 — Single GitHub Super Admin
 
 Keep the existing Better Auth database session and the ordinary dashboard.

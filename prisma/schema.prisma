@@ -63,6 +63,7 @@ model User {
   debts              Debt[]
   savingsGoals       SavingsGoal[]
   salaryPlan         SalaryPlan?
+  monthlyPlans       MonthlyPlan[]
   paydayBalance      PaydayBalance?
   recurringBills     RecurringBill[]
   telegramConnection TelegramConnection?
@@ -128,6 +129,7 @@ model Category {
   user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions    Transaction[]
   budgets         Budget[]
+  monthlyGroups   MonthlyGroup[]
   recurringBills  RecurringBill[]
 
   @@unique([userId, name, transactionType])
@@ -290,6 +292,50 @@ model PaydayBalance {
   payday    DateTime @db.Date
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model MonthlyPlan {
+  userId   String
+  period   DateTime @db.Date
+  salary   Decimal? @db.Decimal(12, 2)
+  revision String   @db.Uuid
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  groups   MonthlyGroup[]
+
+  @@id([userId, period])
+}
+
+model MonthlyGroup {
+  userId     String
+  period     DateTime @db.Date
+  position   Int
+  name       String   @db.VarChar(100)
+  saving     Boolean
+  categoryId String?
+  type       TransactionType @default(EXPENSE)
+  plan       MonthlyPlan @relation(fields: [userId, period], references: [userId, period], onDelete: Cascade)
+  category   Category? @relation(fields: [categoryId, userId, type], references: [id, userId, transactionType], onDelete: Restrict, onUpdate: Restrict)
+  items      MonthlyItem[]
+
+  @@id([userId, period, position])
+  @@unique([userId, period, categoryId])
+}
+
+model MonthlyItem {
+  userId     String
+  period     DateTime @db.Date
+  groupIndex Int
+  position   Int
+  id         String   @db.Uuid
+  name       String   @db.VarChar(120)
+  amount     Decimal  @db.Decimal(12, 2)
+  paid       Boolean
+  // Receipt identity survives a ledger delete/undo. Never supplied by a draft.
+  receiptId  String?
+  group      MonthlyGroup @relation(fields: [userId, period, groupIndex], references: [userId, period, position], onDelete: Cascade)
+
+  @@id([userId, period, id])
+  @@unique([userId, receiptId])
 }
 
 model SalaryPlan {

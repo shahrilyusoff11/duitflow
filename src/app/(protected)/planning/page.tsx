@@ -2,7 +2,9 @@ import Link from "next/link";
 import { requirePageUser } from "@/lib/auth/session";
 import { getTranslations } from "@/lib/i18n/server";
 import { todayInMalaysia } from "@/lib/finance/dates";
-import { invalidFiltersMessage, type SearchParams } from "@/lib/finance/page-params";
+import { invalidFiltersMessage, selectedMonth, type SearchParams } from "@/lib/finance/page-params";
+import { getMonthlyPlan } from "@/lib/finance/monthly-plan";
+import { MonthlyPlanner } from "./monthly/editor";
 import { yearSchema } from "@/lib/finance/reports";
 import { Icon } from "@/components/icon";
 import { planningHref, planningTabs, selectedPlanningTab } from "@/components/finance/planning-links";
@@ -22,11 +24,12 @@ export default async function PlanningPage({ searchParams }: { searchParams: Sea
   const query = await searchParams;
   const year = yearSchema.safeParse(query.year ?? todayInMalaysia().slice(0, 4)).data;
   const [tab, title] = selectedPlanningTab(query.tab);
-  if (!year) return <p role="alert">{t(invalidFiltersMessage)} <Link className="text-link" href={`/planning?tab=${tab}`}>{t("Tetapkan semula")}</Link></p>;
+  const month = selectedMonth(tab === "monthly" ? query.month : undefined);
+  if (!year || !month) return <p role="alert">{t(invalidFiltersMessage)} <Link className="text-link" href={`/planning?tab=${tab}`}>{t("Tetapkan semula")}</Link></p>;
   const props = { userId: user.id, year };
   return <div className="planning">
     <header className="workspace-heading">
-      <h1 className="account-title">{t("Perancangan")}</h1>
+      <h1 className="account-title">{tab === "monthly" ? t("Bajet Bulanan") : t("Perancangan")}</h1>
       <Link href="/transactions" className="inline-link desktop-only">{t("Transaksi")} <Icon name="arrow" /></Link>
     </header>
     <nav className="planning-tabs" aria-label={t("Perancangan")}>
@@ -37,6 +40,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Sea
     <section key={tab} aria-label={t(title)}>
       {tab === "debts" && <DebtBook {...props} />}
       {tab === "split" && <SplitBill {...props} />}
+      {tab === "monthly" && <MonthlyPlanner data={await getMonthlyPlan(user.id, month)} today={todayInMalaysia()} />}
       {tab === "goals" && <Savings {...props} />}
       {tab === "salary" && <Salary {...props} basis={query.basis} />}
       {tab === "annual" && <Annual {...props} />}

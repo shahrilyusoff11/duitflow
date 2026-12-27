@@ -117,6 +117,12 @@ Before writing auth code, check the current status and recommended usage of Auth
 
 ### 4.6 Budgets (Core) and recurring commitments (Stretch)
 
+- **Monthly budget notes (approved 28 December 2026)** — Support free manual
+  entry, reviewed paste, named and ordered groups, optional take-home pay,
+  planned savings, subtotal and balance simulations, monthly history, copy
+  with clear payment states, checklists, optional ledger posting and actual
+  spending comparisons. Keep planned amounts out of recorded financial totals.
+
 - Monthly budget per expense category. Show spent vs. limit and remaining; warn at configurable thresholds (defaults 80% and 100%).
 - In the signed-in budget page, review and copy selected limits and warning thresholds from the previous month. Preserve existing budgets, reject stale selections and calculate progress from the destination month's expenses. Show unbudgeted spending separately with links to the records and an option to set a limit.
 - **Recurring bills (approved Stretch):** track the name, amount, expense category, monthly or yearly cadence, next due date and active flag. Show the next 30 days of projected bills and their total on the dashboard. Planned amounts stay out of spending totals. **Rekod bayaran** opens a prefilled expense for review. Explicit confirmation saves the expense and advances the schedule atomically. A stale confirmation cannot record the payment twice.
@@ -407,6 +413,9 @@ See the planning decisions and local acceptance evidence in docs/.
 Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV export, Telegram proposal editing, expanded Playwright suite.
 
 ## 12. Acceptance criteria
+
+- [x] Monthly budget notes pass synthetic desktop and mobile tests for paste review, edits, salary simulations, checklist persistence, actual expenses and copying into a new year. Local integration tests cover authorization, stale changes, payment replay and ledger restoration.
+- [ ] Confirm the monthly plan through an owner-authenticated production session.
 
 - [x] Single-owner GitHub administration, ordinary finance isolation, account access management, maintenance, signup, Telegram controls, announcements and audit history pass local checks. Telegram AI defaults to Super Admin only. The owner can also turn it off for everyone or allow all opted-in users. See [the release and test record](docs/STATUS.md).
 - [x] Local desktop checks cover recent transactions beside the category chart, sidebar controls, wallet links and the ledger entry form. The 390 × 844 dashboard matches its previous phone rendering. See [verification evidence](docs/STATUS.md).
