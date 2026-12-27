@@ -53,6 +53,17 @@
 .planning .plan-note { display: grid; justify-items: start; gap: 10px; background: var(--iris); }
 .planning .salary-hero { background: var(--mint); box-shadow: var(--shadow); }
 .planning .salary-hero strong { font-size: clamp(36px,4vw,54px); }
+.salary-basis {
+  display: inline-flex; margin-bottom: 18px; padding: 4px; gap: 4px;
+  border-radius: 16px; background: var(--sand); font-size: 14px; font-weight: 700;
+}
+.salary-basis a { display: grid; place-items: center; padding: 8px 14px; min-height: 44px; border-radius: 12px; }
+.salary-basis a[aria-current] { background: var(--mint); box-shadow: inset 0 0 0 2px var(--edge); }
+.salary-basis a:hover { text-decoration: underline; }
+.salary-notice { margin-bottom: 16px; font-size: 14px; }
+.planning .payday-guide { background: var(--mint); }
+.payday-guide .wallet-mascot { width: 94px; margin-bottom: 16px; }
+.planning .plan-form fieldset > p { margin-block: 0; }
 .planning .plan-empty { text-align: center; display: grid; justify-items: center; padding-block: 34px; }
 .plan-empty > svg { width: 116px; margin-bottom: 12px; }
 .planning .plan-item details { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; }
@@ -63,8 +74,53 @@
 .planning :is(.form-success,.form-error) { color: var(--ink); }
 .plan-pair { width: 100%; align-items: flex-end; }
 .plan-pair > label { flex: 1 1 130px; }
-.allocations { width: 100%; display: grid; gap: 12px; justify-items: start; }
-.allocations .plan-pair > label { flex-basis: 95px; }
+.allocations { width: 100%; display: grid; gap: 12px; justify-items: start; container-type: inline-size; }
+.allocation-row {
+  display: grid;
+  grid-template:
+    "name remove" auto
+    "amount amount" auto
+    / minmax(0, 1fr) 44px;
+  align-items: end;
+  gap: 10px 12px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--sand);
+}
+.allocation-row:has(select) {
+  grid-template-areas: "name remove" "amount amount" "wallet wallet";
+}
+.allocation-name { grid-area: name; }
+.allocation-amount { grid-area: amount; }
+.allocation-row label:has(select) { grid-area: wallet; }
+.finance-form .allocation-row > button {
+  grid-area: remove;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 46px;
+  padding: 0;
+  background: var(--surface);
+}
+.allocation-row > button:hover { color: var(--danger); }
+@container (min-width: 350px) {
+  .allocation-row:has(select) {
+    grid-template:
+      "name name remove" auto
+      "amount wallet wallet" auto
+      / minmax(0, 1fr) minmax(0, 1fr) 44px;
+  }
+  .allocation-row:not(:has(select)) {
+    grid-template: "name amount remove" auto / minmax(0, 1.5fr) minmax(0, 1fr) 44px;
+  }
+}
+@container (min-width: 490px) {
+  .allocation-row:has(select) {
+    grid-template: "name amount wallet remove" auto / minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.15fr) 44px;
+  }
+}
 .planning .plan-list { margin-top: 10px; }
 .plan-list > div { padding: 10px 0; font-size: 15px; border-bottom: 1px solid var(--line); }
 .plan-list > div:last-child { border: none; font-weight: 750; }

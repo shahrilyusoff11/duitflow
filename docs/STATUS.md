@@ -1,4 +1,4 @@
-# Implementation status — 26 December 2026
+# Implementation status — 27 December 2026
 
 **Phases 1–5 are complete.** The approved Vercel Hobby release and public demo
 are live. Local/CI tests, automated hosted readiness and official Telegram
@@ -8,7 +8,64 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
-## Landing page, dashboard and demo — local only, 26 December 2026
+## Starting mid-month and salary allocation layout — 27 December 2026
+
+- [x] The current dashboard links to **Mula dengan baki hari ini** when
+  there is no saved salary plan. **Perancangan → Pelan gaji → Baki hari
+  ini** works with or without an existing salary plan or wallets. A saved
+  estimate shows the amount left until payday, a daily average and any
+  shortfall. It can be replaced or removed without changing the ledger.
+- [x] Starting after the first leads with **Baki semasa**, its start date
+  and income and spending since then. **Rekod separa bulan** expands to
+  the calendar totals. Tests cover the first, second, fifteenth and last
+  day, a leap-year February, same-day cutoffs, and a payday on either
+  side of month end. An open tab requested a refresh when the test
+  browser clock crossed midnight. Database tests independently verified
+  the server's switch at Malaysian midnight.
+- [x] Synthetic integration checks cover existing same-day transactions,
+  edits, undo, backdated and future records, overdue bills, bill payment,
+  loans, repayments, zero funds, stale forms, ownership and a year boundary.
+  Mocked private Telegram delivery covers a purchase simulation, confirmed
+  spending and the corresponding change to `/ramal`.
+- [x] The salary planner uses the width of the form to lay out each
+  allocation. On narrow phones the name, amount and wallet have their
+  own lines. The remove button stays beside the name.
+- [x] The additive migration `20261227000000_payday_balance` passed on
+  disposable PostgreSQL and is required before deploying this version.
+- [x] Local Node 26.11.1 checks passed with `npm run db:validate`,
+  `npm run lint`, `npm run typecheck`, `npm test -- --reporter=dot`
+  (712 tests across 24 files), `npm run build` and
+  `npm run test:e2e -- --workers=3 --reporter=dot` (74 tests).
+  Desktop and mobile Chromium covered setup, quick entry, hidden amounts,
+  replacement, a shortfall, English, dark mode and removal. The mobile test
+  also checked a 320px viewport. [Mobile dashboard](screenshots/payday-mobile.png)
+
+## Landing page, dashboard and demo — production, 26 December 2026
+
+Vercel built commit `b8472d557f73c8810fbce6fdfacbe85b8bcb0786` from
+GitHub `main` through the existing Git integration. The canonical domain
+points to `dpl_k6vAzVchipryZPL9Mnk7FbvtVjVv`. The preceding production
+deployment was `dpl_G1UQx7CCLqotikr4EexVbJD3jG6b`.
+[Production](https://duitflow-lyart.vercel.app) ·
+[Vercel deployment](https://vercel.com/sy-74fc/duitflow/k6vAzVchipryZPL9Mnk7FbvtVjVv) ·
+[GitHub Actions](https://github.com/shahrilyusoff11/duitflow/actions/runs/51957033394)
+
+- GitHub Actions completed successfully for this commit. The job passed
+  installation, schema validation and migrations on disposable PostgreSQL,
+  lint, typecheck, unit and integration tests, build and browser tests.
+- Desktop and 320px mobile Chromium passed the landing preview, demo
+  navigation, split details, language switch and dark mode. Both runs
+  confirmed anonymous dashboard redirects, profile denial and zero
+  client exceptions.
+- Real GitHub sign-in completed in Chrome and opened the production
+  dashboard. The quick-entry form opened, and Planning showed its
+  salary and savings tabs. No financial transaction was saved.
+- The production health endpoint reported Neon connected. Telegram
+  reported the expected webhook URL and update types, with zero pending
+  updates. The authenticated empty update returned 200. This release
+  smoke did not send a Telegram chat message or call AI.
+- The eight-minute Vercel log sample contained no HTTP 5xx requests
+  or runtime entries at error or fatal level.
 
 - [x] Linked the interactive monthly preview and three finance examples to
   the read-only demo. Illustrated a Telegram approval and an optional AI
@@ -39,8 +96,7 @@ mobile Chromium). Earlier runs caught a displaced transaction row on a
 short screen, wrapping amounts, two desktop timeouts and a wallet test
 that needed to expand the new list. The final full run passed in 1.9 minutes.
 
-No deployment, provider call, database migration or production data access
-was part of this update.
+This release required no schema migration or configuration change in production.
 
 ## Telegram follow-up fixes — local only, 26 December 2026
 

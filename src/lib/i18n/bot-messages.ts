@@ -1,4 +1,6 @@
 export const botMessages = {
+  "Baki semasa daripada pelan sekali guna · {0}": "Current balance from your one-off plan · {0}",
+  "Wang diasingkan · {0}": "Money set aside · {0}",
   "Dompet mana? Pilih satu sahaja untuk setiap draf atau semakan. {0}": "Which wallet? Choose one for each draft or check. {0}",
   "Pilih satu tag projek untuk semakan ini.": "Choose one project tag for this check.",
   "Kategori untuk “{0}”? Balas dengan nombor atau nama.": "Which category for “{0}”? Reply with a number or name.",

@@ -92,6 +92,26 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   await main.locator("input[name=label]").fill("Food");
   await main.locator("input[name=reserve]").fill("100");
   await main.locator("select[name=allocationWallet]").selectOption({ label: "Maybank" });
+  const allocations = main.locator(".allocations");
+  await press("+ Tambah peruntukan");
+  const second = allocations.locator(".allocation-row").nth(1);
+  await second.getByRole("textbox", { name: "Peruntukan" }).fill("Petrol");
+  await second.getByRole("button", { name: "Buang peruntukan" }).click();
+  await expect(allocations.locator(".allocation-row")).toHaveCount(1);
+  if (device === "mobile") {
+    const original = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: 780 });
+    const allocation = allocations.locator(".allocation-row");
+    const name = (await allocation.locator('input[name="label"]').boundingBox())!;
+    const amount = (await allocation.locator('input[name="reserve"]').boundingBox())!;
+    const wallet = (await allocation.locator('select[name="allocationWallet"]').boundingBox())!;
+    expect(amount.y).toBeGreaterThan(name.y + name.height);
+    expect(wallet.y).toBeGreaterThan(amount.y + amount.height);
+    expect(wallet.width).toBeGreaterThan(180);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await allocations.screenshot({ path: info.outputPath("salary-allocations-320.png"), scale: "css" });
+    await page.setViewportSize(original);
+  }
   await press("Simpan pelan");
   await expect(main.locator(".plan-list")).toContainText("Maybank");
   await page.goto("/settings");

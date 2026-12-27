@@ -1,6 +1,100 @@
 import { changeAppearance } from "../helpers/appearance";
 import { expect, test } from "@playwright/test";
 import { fixtureSessionCookie } from "../helpers/session-cookie";
+import { todayInMalaysia } from "../../src/lib/finance/dates";
+
+test("start with today's balance, spend, reset and remove a one-off payday estimate", async ({ page, context }, info) => {
+  test.setTimeout(60_000);
+  const device = info.project.name.startsWith("mobile") ? "mobile" : "desktop";
+  const [name, value] = fixtureSessionCookie("browser-token-payday-" + device, "synthetic-browser-test-secret-at-least-32-characters").split("=");
+  await context.addCookies([{ name, value, url: "http://127.0.0.1:3100", httpOnly: true, sameSite: "Lax" }]);
+  await page.goto("/dashboard");
+  await page.getByRole("link", { name: /Mula dengan baki hari ini/ }).click();
+  const opening = page.getByLabel("Baki sekarang (MYR)");
+  const payday = page.getByLabel("Tarikh gaji seterusnya");
+  await expect(opening).toBeEnabled();
+  const today = await page.locator('input[name="today"]').inputValue();
+  const next = new Date((await payday.getAttribute("min"))!);
+  next.setUTCDate(next.getUTCDate() + 9);
+  await opening.fill("800");
+  await payday.fill(next.toISOString().slice(0, 10));
+  await page.getByLabel(/Wang untuk diasingkan/).fill("100");
+  await page.screenshot({ path: info.outputPath("payday-start.png"), fullPage: true, scale: "css" });
+  await page.getByRole("button", { name: "Simpan dan kira" }).click();
+  const estimate = page.locator(".salary-hero");
+  await expect(estimate).toContainText("RM 70.00");
+  await expect(estimate).toContainText("RM 700.00");
+  await page.getByRole("link", { name: "Lihat dashboard" }).click();
+  await expect(page.locator(".flow-income")).toContainText("0.00");
+  await page.getByRole("button", { name: "Tambah transaksi" }).click();
+  const entry = page.getByRole("dialog", { name: "Tambah transaksi" });
+  await entry.getByLabel("Amaun (MYR)").fill("50");
+  await entry.getByRole("combobox", { name: "Kategori" }).selectOption({ label: "Makanan & Minuman" });
+  await entry.getByRole("button", { name: "Simpan transaksi" }).click();
+  const link = page.locator(".payday-link");
+  await expect(link).toContainText("RM 65.00");
+  await expect(link).toContainText("RM 650.00");
+  await page.getByRole("button", { name: "Tutup pemberitahuan" }).click();
+  const summary = page.locator(".summary-grid");
+  const partial = page.locator(".partial-records");
+  if (!today.endsWith("-01")) {
+    await expect(summary.getByRole("heading").first()).toHaveText("Baki semasa");
+    await expect(summary.locator(".net-panel")).toContainText("750.00");
+    await expect(summary.locator("time")).toHaveAttribute("datetime", today);
+    await expect(summary.locator(".flow-expense")).toContainText("50.00");
+    await expect(summary).not.toContainText("Pendapatan bersih");
+    await expect(partial.getByText("Pendapatan bersih direkod")).toBeHidden();
+    await partial.getByText("Rekod separa bulan").click();
+    await expect(partial).toContainText("−RM 50.00");
+    await expect(partial.getByRole("link", { name: "Lihat rekod perbelanjaan" })).toHaveAttribute("href", /type=EXPENSE/);
+    await partial.getByText("Rekod separa bulan").click();
+  } else {
+    await expect(summary.getByRole("heading").first()).toHaveText("Pendapatan bersih direkod");
+  }
+  await page.screenshot({ path: info.outputPath("payday-dashboard.png"), scale: "css", animations: "disabled" });
+  await page.getByRole("button", { name: "Sembunyi amaun" }).click();
+  await expect(link.locator(".amount-mask")).toHaveCount(2);
+  await expect(summary).not.toContainText("750.00");
+  if (!today.endsWith("-01")) await expect(partial.locator(".amount-mask")).toHaveCount(3);
+  await link.click();
+  await expect(estimate).not.toContainText("RM ");
+  await page.getByRole("button", { name: "Tunjuk amaun" }).click();
+  await expect(estimate).toContainText("RM 65.00");
+  await page.getByText("Kemas kini baki atau tarikh gaji").click();
+  await opening.fill("50");
+  await page.getByRole("button", { name: "Gantikan baki dan kira semula" }).click();
+  await expect(estimate).toContainText("Kekurangan · RM 50.00");
+  await expect(estimate).toContainText("RM 0.00");
+  await changeAppearance(page, "English");
+  await changeAppearance(page, "Dark mode");
+  if (device === "mobile") await page.setViewportSize({ width: 320, height: 568 });
+  await expect(estimate).toContainText("Shortfall · RM 50.00");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("payday-shortfall.png"), fullPage: true, scale: "css" });
+  await page.getByRole("button", { name: "Delete this estimate" }).click();
+  await page.getByRole("button", { name: "Confirm deletion" }).click();
+  await expect(page.getByLabel("Current balance (MYR)")).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(link).toContainText("Start with today");
+  await expect(page.locator(".flow-expense")).toContainText("50.00");
+  await expect(summary.getByRole("heading").first()).toHaveText("Recorded net income");
+});
+
+test("a new month puts the monthly summary first while an open tab rechecks the date at midnight", async ({ page, context }, info) => {
+  const device = info.project.name.startsWith("mobile") ? "mobile" : "desktop";
+  const [name, value] = fixtureSessionCookie("browser-token-rollover-" + device, "synthetic-browser-test-secret-at-least-32-characters").split("=");
+  await context.addCookies([{ name, value, url: "http://127.0.0.1:3100", httpOnly: true, sameSite: "Lax" }]);
+  await page.clock.install({ time: new Date(todayInMalaysia() + "T23:55:00+08:00") });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("button", { name: "Tambah transaksi" })).toBeEnabled();
+  await expect(page.locator(".month-overview > :first-child")).toContainText("Pendapatan bersih direkod");
+  await expect(page.locator(".partial-records")).toHaveCount(0);
+  await expect(page.locator(".payday-link")).toContainText("RM 80.00");
+  const refresh = page.waitForRequest(request =>
+    new URL(request.url()).pathname === "/dashboard" && request.headers().rsc === "1");
+  await page.clock.fastForward(301_000);
+  await refresh;
+});
 
 test("current overview groups alerts, wallets and plans without crowding phone screens", async ({ page, context }, info) => {
   const [name, value] = fixtureSessionCookie("browser-token-overview", "synthetic-browser-test-secret-at-least-32-characters").split("=");

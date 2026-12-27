@@ -40,6 +40,16 @@ A wallet balance includes recorded movements. A month’s recorded net is
 income minus expenses. Neither represents a live bank balance. The web app
 handles file import and export and changes to web-only planning settings.
 
+## One-off payday estimate
+
+After saving **Pelan gaji → Baki hari ini** on the web, use `/ramal` in
+the linked private chat. Daily estimates and purchase simulations use the
+same starting balance, scheduled bills, reserve and payday as the dashboard
+until the selected payday. A confirmed purchase updates the calculation.
+The simulation alone changes nothing. The normal chat forecast resumes
+on payday or when you remove the estimate on the web. Use `/balance` for
+monthly net and `/wallet` for manually tracked wallet balances.
+
 ## Manual wallets
 
 Enable **Tetapan → Multi-Wallet** and add named wallets in the web app.

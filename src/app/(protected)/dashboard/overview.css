@@ -1,4 +1,23 @@
 .month-overview { display: grid; grid-template-columns: minmax(0, 1fr); }
+.starting-summary .flow-total { display: flex; flex-direction: column; }
+.starting-summary .flow-total h2 { text-wrap: balance; }
+.starting-summary h2 svg { flex-shrink: 0; }
+.starting-summary .net-panel .metric-link svg { right: 16px; }
+.partial-records { margin-top: 6px; font-size: 14px; overflow-wrap: anywhere; }
+.partial-records summary, .partial-records a {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-weight: 650;
+}
+.partial-records summary { list-style: none; }
+.partial-records summary::-webkit-details-marker { display: none; }
+.partial-records[open] summary svg:last-child { transform: rotate(180deg); }
+.partial-records summary:hover, .partial-records a:hover { text-decoration: underline; }
+.partial-records p { color: var(--muted); }
+.partial-records dl { margin-top: 8px; padding: 4px 14px; border-radius: 14px; background: var(--sand); }
+.partial-records dl div { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; }
+.partial-records dl div + div { border-top: 1px solid var(--line); }
+.partial-records dd { text-align: right; font-variant-numeric: tabular-nums; }
+.partial-records dl div:last-child { font-weight: 750; }
+.partial-records:not([open]) + .daily-allowance { margin-top: 0; }
 .month-overview .wallet-strip { margin: 16px 0 0; padding-bottom: 2px; }
 @media (max-width: 1024px) {
   .overview-wallets { margin-top: 8px; border-radius: 12px; background: var(--sand); }
@@ -61,6 +80,7 @@
   .dashboard-shortcuts a svg:last-child { margin-left: auto; }
 }
 @media (max-width: 820px) {
+  .starting-summary .flow-total h2 { flex: 1; }
   .workspace-main:has(.dashboard-page) { padding-top: 16px; }
   .dashboard-page .dashboard-heading:has(.month-picker) {
     display: grid;
@@ -132,7 +152,7 @@
   .workspace-main:has(.dashboard-page) { padding-top: 10px; }
   .dashboard-page .dashboard-heading:has(.month-picker) { margin-bottom: 10px; }
   .dashboard-page .summary-grid > section, .dashboard-page .summary-grid .net-panel { padding-block: 8px; }
-  .dashboard-page .summary-grid .net-panel p { display: none; }
+  .dashboard-page .summary-grid:not(.starting-summary) .net-panel p { display: none; }
   .dashboard-page .summary-grid .metric-amount { margin-top: 4px; }
   .dashboard-page .summary-grid .metric-link svg { top: 9px; }
   .dashboard-page :is(.dashboard-shortcuts, .dashboard-activity) { margin-top: 10px; }

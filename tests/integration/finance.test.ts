@@ -16,7 +16,7 @@ import { changeWallet, getWalletBook, getWalletOptions, getWalletPage } from "..
 import { getGoals, getDebts, savePlanning, getSalary } from "../../src/lib/finance/planning";
 import { annualReport, projectReport } from "../../src/lib/finance/reports";
 import { reviewLedger, exportLedger, header, parseCsv } from "../../src/lib/finance/csv";
-import { todayInMalaysia } from "../../src/lib/finance/dates";
+import { parseDate, todayInMalaysia } from "../../src/lib/finance/dates";
 import { runTelegramNotifications } from "../../src/lib/telegram/notifications";
 import { draftTransaction, mutateFinance } from "../../src/app/(protected)/actions";
 
@@ -181,6 +181,140 @@ describe("optional manual wallets", () => {
     expect((await getWalletBook(alice)).total).toBe("90.41");
     expect(await annualReport(alice, "2024")).toMatchObject({ expense: "9.60",
       wallets: expect.arrayContaining([expect.objectContaining({ name: "TNG", expense: "4.60" })]) });
+  });
+});
+
+describe("starting from today's balance", () => {
+  const day = (offset: number) => {
+    const date = parseDate(todayInMalaysia());
+    date.setUTCDate(date.getUTCDate() + offset);
+    return date.toISOString().slice(0, 10);
+  };
+  const start = (fields: Record<string, string> = {}) =>
+    plan("paydayBalance", { today: day(0), opening: "RM800.09", nextPayday: day(10), reserved: "100", ...fields });
+  const current = async (offset = 0) => (await getSalary(alice, day(offset))).paydayBalance;
+
+  it("never books opening income or counts existing same-day activity twice, including across edits and undo", async () => {
+    const today = day(0);
+    await finance.createTransaction(alice, transaction(expense, "500", today));
+    await finance.createTransaction(alice, transaction(expense, "10", day(1)));
+    await savePlanning(alice, start());
+    const dashboard = await finance.getDashboard(alice, today.slice(0, 7));
+    expect(dashboard.income).toBe("0.00");
+    expect(dashboard.planning?.paydayBalance).toEqual({ days: 10, end: day(10), remaining: "700.09", daily: "70.00" });
+    expect((await getWalletOptions(alice)).enabled).toBe(false);
+    await finance.createTransaction(alice, transaction(expense, "500", day(-1)));
+    await finance.createTransaction(alice, transaction(income, "20.01", today, "INCOME"));
+    const row = await finance.createTransaction(alice, transaction(expense, "12.50", today));
+    expect(await current()).toMatchObject({ balance: "807.60", incoming: "20.01", outgoing: "12.50", daily: "70.76" });
+    await finance.updateTransaction(alice, row.id, row.updatedAt, transaction(expense, "13", today));
+    const removal = await finance.deleteTransaction(alice, row.id, (await finance.getTransaction(alice, row.id)).updatedAt);
+    expect((await current())?.daily).toBe("72.01");
+    await finance.undoTransactionDelete(alice, removal.token);
+    expect(await current(1)).toMatchObject({ days: 9, outgoing: "23.00", remaining: "697.10", daily: "77.45" });
+    expect(await current(10)).toBeNull();
+  });
+
+  it("reserves unpaid bills before payday only, and counts loan cash flows and bill payments exactly once", async () => {
+    const billId = (await finance.createBill(alice, bill(expense, day(-1), "100"))).id;
+    await finance.createBill(alice, { ...bill(expense, day(10), "500"), name: "On payday" });
+    await finance.createBill(alice, { ...bill(expense, day(9), "20"), name: "Due later" });
+    await savePlanning(alice, start());
+    expect(await current()).toMatchObject({ due: "120.00", remaining: "580.09" });
+    await finance.recordBillPayment(alice, billId, "0", { amount: "100", occurredOn: day(0), description: "Paid" });
+    expect(await current()).toMatchObject({ due: "20.00", remaining: "580.09", outgoing: "100.00" });
+    await savePlanning(alice, plan("addDebt", { direction: "in", person: "Guest", amount: "40", openedOn: day(0) }));
+    const { id } = (await getDebts(alice)).debts[0];
+    await savePlanning(alice, plan("pay", { id, version: "0", paidOn: day(0), amount: "10.01" }));
+    expect(await current()).toMatchObject({ incoming: "10.01", outgoing: "140.00", remaining: "550.10" });
+  });
+
+  it("rejects stale edits and invalid dates and resets without modifying the monthly plan or a different owner", async () => {
+    await savePlanning(alice, plan("salary", { salary: "2000", payday: "25" }));
+    const invalid: Record<string, string>[] = [{ nextPayday: day(0) }, { today: day(-1) }, { opening: "-25" }, { reserved: "1.234" }];
+    for (const input of invalid) {
+      await expect(savePlanning(alice, start(input))).rejects.toThrow();
+    }
+    await savePlanning(alice, start({ opening: "0" }));
+    const initial = (await current())!;
+    expect(initial).toMatchObject({ daily: "0.00", remaining: "-100.00" });
+    await expect(savePlanning(bob, start())).rejects.toThrow();
+    await expect(savePlanning(alice, start())).rejects.toThrow("STALE");
+    await expect(savePlanning(alice, start({ id: initial.revision, opening: "bad" }))).rejects.toThrow();
+    await finance.createTransaction(alice, transaction(expense, "13", day(0)));
+    await savePlanning(alice, start({ id: initial.revision, opening: "100", reserved: "" }));
+    const revised = (await current())!;
+    expect(revised).toMatchObject({ outgoing: "0.00", remaining: "100.00" });
+    const remove = (id: string) => plan("deletePaydayBalance", { today: day(0), id });
+    await expect(savePlanning(alice, remove(initial.revision))).rejects.toThrow("STALE");
+    await signIn(bob);
+    expect((await getSalary(bob)).paydayBalance).toBeNull();
+    await expect(savePlanning(bob, remove(revised.revision))).rejects.toThrow("STALE");
+    await signIn(alice);
+    await savePlanning(alice, remove(revised.revision));
+    expect(await getSalary(alice)).toMatchObject({ salary: "2000.00", paydayBalance: null, spent: "13.00" });
+  });
+
+  it.each(["02", "15", "29"])("shows cash from a February %s start and switches at Malaysian midnight before payday", async dayOfMonth => {
+    const start = "2024-02-" + dayOfMonth;
+    const startsOn = parseDate(start);
+    const createdAt = new Date(start + "T06:00:00Z");
+    await db.prisma.paydayBalance.create({ data: {
+      userId: alice, startsOn, payday: parseDate("2024-03-05"), opening: "800", reserved: "100", createdAt,
+    } });
+    const amount = { userId: alice, type: "EXPENSE" as const, categoryId: expense, description: "Test", occurredOn: startsOn };
+    await db.prisma.transaction.createMany({ data: [
+      { ...amount, amount: "60", createdAt: new Date(createdAt.getTime() - 1) },
+      { ...amount, amount: "50", createdAt: new Date(createdAt.getTime() + 1) },
+      { ...amount, amount: "200", userId: bob, categoryId: foreignCategory },
+    ] });
+    const feb = await finance.getDashboard(alice, "2024-02", new Date("2024-02-29T15:59:59.999Z"));
+    expect(feb).toMatchObject({ net: "-110.00", income: "0.00", expense: "110.00", planning: {
+      partialMonth: { start, balance: "750.00", spent: "50.00", income: "0.00" },
+      paydayBalance: { days: 5, remaining: "650.00", daily: "130.00" },
+    } });
+    const midnight = new Date("2024-02-29T16:00:00Z");
+    expect(await finance.getDashboard(alice, "2024-03", midnight)).toMatchObject({
+      net: "0.00", planning: { partialMonth: null, paydayBalance: { days: 4, remaining: "650.00", daily: "162.50" } },
+    });
+    expect((await finance.getDashboard(alice, "2024-02", midnight)).planning).toBeNull();
+  });
+
+  it("keeps the balance first after payday, excluding borrowing and repayments from spending and income", async () => {
+    const startsOn = parseDate("2026-11-15");
+    const payday = parseDate("2026-11-25");
+    await db.prisma.paydayBalance.create({ data: { userId: alice, startsOn, payday, opening: "800" } });
+    await db.prisma.transaction.createMany({ data: [
+      { userId: alice, type: "INCOME", categoryId: income, description: "Pay", amount: "3000", occurredOn: payday },
+      { userId: alice, type: "EXPENSE", categoryId: expense, description: "Lunch", amount: "50", occurredOn: payday },
+    ] });
+    const debt = await db.prisma.debt.create({ data: {
+      userId: alice, person: "Guest", note: "", amount: "100", openedOn: payday, receivable: false,
+    } });
+    await db.prisma.debtPayment.create({ data: { userId: alice, debtId: debt.id, amount: "25", paidOn: payday } });
+    const current = await finance.getDashboard(alice, "2026-11", payday);
+    expect(current).toMatchObject({ net: "2950.00", planning: { paydayBalance: null,
+      partialMonth: { balance: "3825.00", income: "3000.00", spent: "50.00", start: "2026-11-15" } } });
+    expect(await getSalary(alice, "2026-11-30")).toMatchObject({ paydayBalance: null, afterPayday: { balance: "3825.00" } });
+    expect((await finance.getDashboard(alice, "2026-12", parseDate("2026-12-01"))).planning?.partialMonth).toBeNull();
+  });
+
+  it("keeps the normal summary when starting on the first, with the allowance still available", async () => {
+    await db.prisma.paydayBalance.create({ data: { userId: alice, startsOn: parseDate("2026-11-01"),
+      payday: parseDate("2026-11-25"), opening: "100" } });
+    expect((await finance.getDashboard(alice, "2026-11", parseDate("2026-11-15"))).planning)
+      .toMatchObject({ partialMonth: null, paydayBalance: { days: 10, daily: "10.00" } });
+  });
+
+  it("keeps a year-end balance until midnight in Malaysia and then resumes the monthly plan", async () => {
+    await savePlanning(alice, plan("salary", { salary: "2000", payday: "1" }));
+    await db.prisma.paydayBalance.create({ data: {
+      userId: alice, startsOn: parseDate("2026-12-15"), payday: parseDate("2027-01-01"), opening: "75.53",
+    } });
+    const before = await finance.getDashboard(alice, "2026-12", new Date("2026-12-31T15:59:59Z"));
+    expect(before.planning).toMatchObject({ salary: null, paydayBalance: { days: 1, daily: "75.53" } });
+    const after = await finance.getDashboard(alice, "2027-01", new Date("2026-12-31T16:00:00Z"));
+    expect(after.planning).toMatchObject({ salary: { days: 31, daily: "64.51" }, paydayBalance: null });
   });
 });
 

@@ -38,7 +38,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Sea
       {tab === "debts" && <DebtBook {...props} />}
       {tab === "split" && <SplitBill {...props} />}
       {tab === "goals" && <Savings {...props} />}
-      {tab === "salary" && <Salary {...props} />}
+      {tab === "salary" && <Salary {...props} basis={query.basis} />}
       {tab === "annual" && <Annual {...props} />}
       {tab === "projects" && <Projects {...props} />}
       {tab === "files" && <Files {...props} />}

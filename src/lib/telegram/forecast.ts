@@ -4,6 +4,7 @@ import { getDatabase } from "@/lib/db";
 import { parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { literalMatch } from "@/lib/finance/duplicates";
 import { billsDueBetween } from "@/lib/finance/bill-schedule";
+import { billsBefore, dailyAmount, readBalanceWindow } from "@/lib/finance/payday-balance";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { authorizeTelegram, TelegramAccessError } from "./access";
 import { planningSchema, type PlanningMemory } from "./schemas";
@@ -103,15 +104,33 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
         botText("{0} bayaran × {1} mengikut jadual mulai {2}. Tunggakan dan caj pembatalan tidak termasuk.", count, money(bill.amount), date),
         botText("Ini simulasi sahaja. Langganan dan jadual bil masih aktif.")].join("\n");
     }
+    const purchase = request.kind === "purchase" ? request.amount : undefined;
+    const { estimate: plan } = await readBalanceWindow(tx, userId, date);
+    if (plan) {
+      const after = new Decimal(plan.remaining).minus(purchase ?? "0");
+      const daily = formatMyr(dailyAmount(after, plan.days));
+      const lines = [
+        botText("Sebelum gaji {0} · {1} hari termasuk hari ini", plan.end, plan.days),
+        botText("Baki semasa daripada pelan sekali guna · {0}", formatMyr(plan.balance)),
+        botText("Bil belum dibayar termasuk tunggakan · {0}", formatMyr(plan.due)),
+        botText("Wang diasingkan · {0}", formatMyr(plan.reserved)),
+      ];
+      if (purchase) {
+        lines.push(botText("Simulasi belian · {0}", formatMyr(purchase)));
+        lines.push(botText("Had harian sebelum dan selepas belian · {0} → {1}", formatMyr(plan.daily), daily));
+      }
+      lines.push(after.lt(0)
+        ? botText("Tidak cukup mengikut rekod ini. Kekurangan {0} sebelum belanja harian.", money(after.abs()))
+        : botText("Tinggal {0} · sehingga {1} sehari.", money(after), daily));
+      return lines.join("\n");
+    }
     const { start, end, days } = payWindow(date, memory.payday ?? 1);
     const totals = await tx.transaction.groupBy({
       by: ["type"], where: { userId, occurredOn: { gte: start, lte: today } }, _sum: { amount: true },
     });
     const sum = (type: "INCOME" | "EXPENSE") => totals.find((item) => item.type === type)?._sum.amount ?? new Decimal(0);
     const net = sum("INCOME").minus(sum("EXPENSE"));
-    const bills = await tx.recurringBill.findMany({ where: { ...schedules, nextDueOn: { lt: end } } });
-    const due = bills.reduce((total, bill) => total.plus(bill.amount.times(billsDueBetween(bill, bill.nextDueOn, end).length)), new Decimal(0));
-    const purchase = request.kind === "purchase" ? request.amount : undefined;
+    const due = await billsBefore(tx, userId, end);
     const after = net.minus(due).minus(purchase ?? "0");
     const cap = Decimal.max(after, 0).div(days).toDecimalPlaces(2, Decimal.ROUND_FLOOR);
     const lines = [

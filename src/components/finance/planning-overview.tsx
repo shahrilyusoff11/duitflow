@@ -31,6 +31,27 @@ export async function DailyAllowance({ salary, demo = false }: {
     : <Link className="daily-allowance" href={planningHref("salary")}>{content}</Link>;
 }
 
+export async function PaydayLink({ plan }: { plan: Overview["paydayBalance"] }) {
+  const t = await getTranslations();
+  const short = plan?.remaining.startsWith("-");
+  return <Link className="daily-allowance payday-link" href={planningHref("salary") + "&basis=balance"}>
+    <span className="allowance-icon"><Icon name="wallet" size={22} /></span>
+    {plan ? <>
+      <span className="allowance-copy">
+        <b className={short ? "payday-short" : undefined}>
+          {short ? t("Kekurangan") : t("Baki hingga gaji")} · <Money value={short ? plan.remaining.slice(1) : plan.remaining} />
+        </b>
+        <small>{t("Gaji dalam {0} hari", plan.days)} · <time dateTime={plan.end}>{displayDate(plan.end, t.locale)}</time></small>
+      </span>
+      <strong><Money value={plan.daily} /><small>{t("sehari")}</small></strong>
+    </> : <span className="allowance-copy">
+      <b>{t("Mula dengan baki hari ini")}</b>
+      <small>{t("Kira belanja harian hingga gaji seterusnya.")}</small>
+    </span>}
+    <Icon name="arrow" />
+  </Link>;
+}
+
 export async function PlanningOverview({ data: { goals, debts }, demo = false }: {
   data: Pick<Overview, "goals" | "debts">; demo?: boolean;
 }) {

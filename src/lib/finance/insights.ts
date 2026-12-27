@@ -4,7 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { payWindow } from "@/lib/telegram/forecast";
 import { funds, reservedSavings } from "@/lib/telegram/funds";
 import { planningSchema } from "@/lib/telegram/schemas";
-import { billsDueBetween } from "./bill-schedule";
+import { billsBefore, dailyAmount, readBalanceWindow } from "./payday-balance";
 import { parseDate } from "./dates";
 import { Decimal } from "./money";
 
@@ -61,8 +61,7 @@ async function salaryEstimate(tx: Tx, userId: string, today: string,
   const expenses = await tx.transaction.groupBy({ by: ["type"], where: { userId,
     occurredOn: { gte: start, lte: parseDate(today) } }, _sum: { amount: true } });
   const actual = (type: "INCOME" | "EXPENSE") => expenses.find(r => r.type === type)?._sum.amount ?? new Decimal(0);
-  const bills = await tx.recurringBill.findMany({ where: { userId, active: true, completed: false, nextDueOn: { lt: end } } });
-  const due = total(bills.map(b => b.amount.mul(billsDueBetween(b, b.nextDueOn, end).length)));
+  const due = await billsBefore(tx, userId, end);
   const savings = total(goals.filter(g => !g.telegram).map(g => Decimal.max(0,
     Decimal.min(g.monthly ?? 0, new Decimal(g.target).minus(g.saved ?? 0))))).plus(reservedSavings(memory).total);
   const reserved = total(plan?.allocations.map(a => a.amount) ?? []);
@@ -71,7 +70,7 @@ async function salaryEstimate(tx: Tx, userId: string, today: string,
   return { today, payday, start: iso(start), end: iso(end), days, salary: salary.toFixed(2), version: plan?.version,
     income: actual("INCOME").toFixed(2), spent: actual("EXPENSE").toFixed(2), due: due.toFixed(2), savings: savings.toFixed(2),
     allocations: plan?.allocations.map(a => ({ name: a.name, walletId: a.financialAccountId, amount: a.amount.toFixed(2) })) ?? [],
-    reserved: reserved.toFixed(2), remaining: remaining.toFixed(2), daily: Decimal.max(0, remaining).div(days).toFixed(2, Decimal.ROUND_DOWN) };
+    reserved: reserved.toFixed(2), remaining: remaining.toFixed(2), daily: dailyAmount(remaining, days) };
 }
 
 // Current state only. Keep payment histories, contacts and the Telegram profile
@@ -79,7 +78,8 @@ async function salaryEstimate(tx: Tx, userId: string, today: string,
 export async function readDashboardPlanning(tx: Tx, userId: string, today: string) {
   const goals = await readGoals(tx, userId);
   const { rows } = goalProgress(goals);
-  const plan = await salaryPlan(tx, userId);
+  const { estimate: balance, partial } = await readBalanceWindow(tx, userId, today);
+  const plan = balance ? null : await salaryPlan(tx, userId);
   const estimate = plan ? await salaryEstimate(tx, userId, today, plan, goals) : null;
   const [debts] = await tx.$queryRaw<{ incoming: string; outgoing: string; overdue: number }[]>`
     SELECT coalesce(sum(balance) FILTER (WHERE receivable), 0)::text AS incoming,
@@ -91,6 +91,8 @@ export async function readDashboardPlanning(tx: Tx, userId: string, today: strin
       WHERE d."userId" = ${userId} GROUP BY d.id
     ) open_debts WHERE balance > 0`;
   return {
+    partialMonth: partial,
+    paydayBalance: balance && { daily: balance.daily, days: balance.days, end: balance.end, remaining: balance.remaining },
     salary: estimate && { daily: estimate.daily, days: estimate.days, end: estimate.end },
     debts: new Decimal(debts.incoming).plus(debts.outgoing).gt(0) ? {
       incoming: new Decimal(debts.incoming).toFixed(2), outgoing: new Decimal(debts.outgoing).toFixed(2), overdue: debts.overdue,

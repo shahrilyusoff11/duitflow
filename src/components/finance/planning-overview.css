@@ -10,6 +10,10 @@
   overflow-wrap: anywhere;
 }
 a.daily-allowance:hover { background: var(--sand); }
+.payday-link { background: var(--mint); }
+.payday-link .allowance-copy { flex: 1; }
+.payday-link .payday-short { color: var(--danger); }
+.payday-link strong small { display: block; margin-top: 3px; font-size: 13px; letter-spacing: normal; }
 .allowance-icon {
   display: grid;
   place-items: center;

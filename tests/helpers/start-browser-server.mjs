@@ -55,7 +55,7 @@ try {
   });
   if (migrationCode !== 0) throw new Error("Browser test migration failed");
 
-  for (const project of ["overview", "wallets-desktop", "wallets-mobile", "planning-desktop", "planning-mobile", "desktop", "mobile", "language-desktop", "language-mobile", "finance-desktop", "finance-mobile", "activity-desktop", "activity-mobile", "quick-desktop", "quick-mobile", "entry-desktop", "entry-mobile", "workspace-desktop", "workspace-mobile", "budget-desktop", "budget-mobile", "bills-desktop", "bills-mobile", "finite-bills-desktop", "finite-bills-mobile", "telegram-desktop", "telegram-mobile", "telegram-linked-desktop", "telegram-linked-mobile", "telegram-confirm-desktop", "telegram-confirm-mobile", "ai-desktop", "ai-mobile"]) {
+  for (const project of ["rollover-desktop", "rollover-mobile", "payday-desktop", "payday-mobile", "overview", "wallets-desktop", "wallets-mobile", "planning-desktop", "planning-mobile", "desktop", "mobile", "language-desktop", "language-mobile", "finance-desktop", "finance-mobile", "activity-desktop", "activity-mobile", "quick-desktop", "quick-mobile", "entry-desktop", "entry-mobile", "workspace-desktop", "workspace-mobile", "budget-desktop", "budget-mobile", "bills-desktop", "bills-mobile", "finite-bills-desktop", "finite-bills-mobile", "telegram-desktop", "telegram-mobile", "telegram-linked-desktop", "telegram-linked-mobile", "telegram-confirm-desktop", "telegram-confirm-mobile", "ai-desktop", "ai-mobile"]) {
     await embedded.query(`INSERT INTO "User" ("id", "name", "email", "updatedAt") VALUES ($1, $2, $3, now())`,
       [`browser-${project}`, project.startsWith("quick-") || project.startsWith("wallets-") ? "Aina" : `${project === "desktop" ? "Desktop" : "Mobile"} Test`, `${project}@example.test`]);
     await embedded.query(`INSERT INTO "Session" ("id", "token", "userId", "expiresAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '1 hour', now())`,
@@ -87,6 +87,10 @@ try {
         day,extract(day from day),now() FROM (SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS day) local_date;
   `);
   for (const device of ["desktop", "mobile"]) {
+    const rollover = "browser-rollover-" + device;
+    await embedded.query(`INSERT INTO "PaydayBalance" ("userId",revision,opening,"startsOn",payday)
+      SELECT $1, gen_random_uuid(), 400, (date_trunc('month', day) - interval '1 day')::date, day + 5
+      FROM (SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS day) local_date`, [rollover]);
     await embedded.query(`INSERT INTO "TelegramConnection" ("id", "userId", "telegramUserId", "planningMemory")
       VALUES ($1, $2, $3, $4::jsonb)`, [`browser-goal-${device}`, `browser-workspace-${device}`,
       device === "desktop" ? "900000007" : "900000008",

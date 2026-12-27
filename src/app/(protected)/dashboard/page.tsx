@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { requirePageUser } from "@/lib/auth/session";
 import { getDashboard, getUpcomingBills } from "@/lib/finance/dal";
-import { Summary } from "@/components/finance/summary";
+import { StartingSummary, Summary } from "@/components/finance/summary";
 import { Icon } from "@/components/icon";
 import { invalidFiltersMessage, selectedMonth, type SearchParams } from "@/lib/finance/page-params";
 import { BudgetStatus, ExpenseBreakdown, MonthPicker, TrendChart } from "@/components/finance/views";
@@ -16,8 +16,9 @@ import { Decimal, formatMyr } from "@/lib/finance/money";
 import { RecentActivity } from "@/components/finance/recent-activity";
 import { UpcomingBills } from "@/components/finance/upcoming-bills";
 import { WalletMascot } from "@/components/finance/wallet-mascot";
-import { DailyAllowance, PlanningOverview } from "@/components/finance/planning-overview";
+import { DailyAllowance, PaydayLink, PlanningOverview } from "@/components/finance/planning-overview";
 import { planningHref } from "@/components/finance/planning-links";
+import { BalanceRollover } from "./balance-rollover";
 import "./activity.css";
 import "./overview.css";
 
@@ -26,10 +27,11 @@ export const metadata = { title: "Dashboard — DuitFlow" };
 export default async function DashboardPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getTranslations();
   const user = await requirePageUser();
-  const period = selectedMonth((await searchParams).month);
-  if (!period) return <p role="alert">{t(invalidFiltersMessage)} <Link href="/dashboard">{t("Tetapkan semula")}</Link></p>;
+  const { month } = await searchParams;
   const now = new Date();
   const today = todayInMalaysia(now);
+  const period = selectedMonth(month ?? today.slice(0, 7));
+  if (!period) return <p role="alert">{t(invalidFiltersMessage)} <Link href="/dashboard">{t("Tetapkan semula")}</Link></p>;
   const [dashboard, bills, wallets] = await Promise.all([getDashboard(user.id, period, now), getUpcomingBills(user.id, now), getWalletBook(user.id)]);
   const { categories, recordCount, budgets, change, reachedGoal, planning } = dashboard;
   const overdueDebts = planning?.debts?.overdue ?? 0;
@@ -61,6 +63,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     { id: hasSpending ? "kategori" : "trend", icon: hasSpending ? "pie" : "chart", label: hasSpending ? t("Pecahan belanja") : t("Trend enam bulan"), alert: false },
   ] as const;
   return <div className="dashboard-page">
+    {(planning?.partialMonth || planning?.paydayBalance) && <BalanceRollover today={today} />}
     <header className="workspace-heading dashboard-heading">
       <div className="dashboard-title">
         <p>{t("Selamat datang,")} {user.name}.</p>
@@ -73,8 +76,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       </div>
     </header>
     <div className="month-overview month-change" key={period}>
-      <Summary totals={dashboard} period={period} linkRecords />
+      {planning?.partialMonth
+        ? <StartingSummary partial={planning.partialMonth} totals={dashboard} period={period} />
+        : <Summary totals={dashboard} period={period} linkRecords />}
+      {planning?.paydayBalance && <PaydayLink plan={planning.paydayBalance} />}
       {planning?.salary && <DailyAllowance salary={planning.salary} />}
+      {planning && !planning.salary && !planning.paydayBalance && !planning.partialMonth && <PaydayLink plan={null} />}
       {wallets.enabled && <section className="overview-wallets" aria-label={t("Dompet")}>
         <div className="wallet-strip desktop-only">
           <Link href="/wallets">{walletTotal}</Link>{walletLinks}

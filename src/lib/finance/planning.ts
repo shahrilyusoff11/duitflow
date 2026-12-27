@@ -9,7 +9,8 @@ import { sensitiveInput } from "@/lib/telegram/text";
 import { authorize } from "./dal";
 import { parseDate, todayInMalaysia } from "./dates";
 import { balance, createDebt, debtInput, recordRepayment, shortName, splitShares } from "./debts";
-import { formWallet, selectWallet, WalletError } from "./wallet-core";
+import { formWallet, selectWallet, WalletError, zeroOrMoney } from "./wallet-core";
+import { isPartialStart, readBalanceWindow } from "./payday-balance";
 import { Decimal } from "./money";
 import { billVersionSchema, dateSchema, idSchema, moneySchema, paymentDateSchema, tagSchema } from "./validation";
 
@@ -50,7 +51,11 @@ export async function getGoals(userId: string) {
 
 export async function getSalary(userId: string, today = todayInMalaysia()) {
   await authorize(userId);
-  return getDatabase().$transaction(tx => readSalary(tx, userId, today), { isolationLevel: "RepeatableRead" });
+  return getDatabase().$transaction(async tx => {
+    const { estimate, expiredRevision, partial } = await readBalanceWindow(tx, userId, today);
+    return { ...await readSalary(tx, userId, today), paydayBalance: estimate,
+      afterPayday: expiredRevision && partial ? { revision: expiredRevision, ...partial } : null };
+  }, { isolationLevel: "RepeatableRead" });
 }
 
 function changed(count: number) {
@@ -99,12 +104,32 @@ export async function savePlanning(userId: string, form: FormData) {
   await authorize(userId, true);
   const field = (key: string) => form.get(key);
   const operation = z.enum(["addDebt", "editDebt", "split", "pay", "removePayment", "deleteDebt",
-    "addGoal", "editGoal", "deposit", "deleteGoal", "salary", "deleteSalary", "renameTag", "removeTag"]).parse(field("operation"));
+    "addGoal", "editGoal", "deposit", "deleteGoal", "salary", "deleteSalary", "paydayBalance", "deletePaydayBalance",
+    "renameTag", "removeTag"]).parse(field("operation"));
   return getDatabase().$transaction(async tx => {
     // Serialize this owner's web edits with Telegram's approval and unlink flow.
     await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
     if (["addGoal", "editGoal", "deleteGoal", "deposit"].includes(operation)) {
       await editGoal(tx, userId, form, operation);
+      return;
+    }
+    if (operation === "paydayBalance" || operation === "deletePaydayBalance") {
+      const today = todayInMalaysia();
+      if (field("today") !== today) throw new Error("STALE");
+      const startsOn = parseDate(today);
+      const current = await tx.paydayBalance.findUnique({ where: { userId } });
+      const active = current && (current.payday > startsOn || isPartialStart(current.startsOn, today));
+      if ((active ? current.revision : null) !== field("id")) throw new Error("STALE");
+      if (operation === "deletePaydayBalance" && !active) throw new Error("STALE");
+      // Replacing the snapshot resets its timestamp and revision in the same transaction.
+      if (current) changed((await tx.paydayBalance.deleteMany({ where: { userId, revision: current.revision } })).count);
+      if (operation === "deletePaydayBalance") return;
+      const payday = parseDate(dateSchema.parse(field("nextPayday")));
+      if (payday <= startsOn) throw new Error("PAYDAY");
+      const opening = zeroOrMoney.parse(field("opening"));
+      const reserved = zeroOrMoney.parse(field("reserved") || "0");
+      await tx.paydayBalance.create({ data: { userId, startsOn, payday,
+        opening: opening === "0.00" ? null : opening, reserved: reserved === "0.00" ? null : reserved } });
       return;
     }
     if (operation === "salary" || operation === "deleteSalary") {

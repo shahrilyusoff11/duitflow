@@ -28,7 +28,7 @@ optional and default to OFF. Turn them on under **Tetapan → Multi-Wallet**.
 has one central **+** for transactions. The form opens with the amount
 field focused and categories ready to use.
 
-**Local changes, 26 December 2026.** The landing page links to matching
+**Live since 26 December 2026.** The landing page links to matching
 examples in the read-only demo. The sample pay cycle, wallets, savings
 goals, split bill, debts, annual totals and project use invented data
 through 15 November 2026. The Telegram conversation on the landing page is
@@ -160,15 +160,46 @@ the largest change in MYR and show its percentage. The current month uses
 the same number of elapsed days in both months. A completed savings goal
 appears when a web or linked Telegram goal reaches its recorded target.
 
-In the local dashboard, select the current month to see an estimated
+On the dashboard, select the current month to see an estimated
 daily allowance from your saved salary plan. Tap it to check the calculation.
 Below recent activity, the two active savings goals with the highest
 progress and the outstanding amounts in each debt direction link to Planning.
 These sections only appear when there is data. Debt balances include split
 bills and deduct recorded repayments. They stay separate from monthly net.
 
-On mobile the monthly summary comes first, followed by the optional allowance
-and wallet balances, alerts and recent activity. Tap **Baki hari ini** to
+**Starting mid-month.** Open **Mula dengan
+baki hari ini** on the current dashboard, or choose **Perancangan → Pelan
+gaji → Baki hari ini**. Enter the cash available now, the next payday and
+optionally what you still need to set aside, excluding scheduled bills.
+Select **Simpan dan kira**. No salary history or wallet setup is needed.
+
+- The opening amount stays out of income, expenses and wallet balances.
+  Record changes from now on. Earlier entries on the starting date are
+  already covered. New entries on that date count, so avoid entering
+  purchases already included in the opening amount.
+- The estimate deducts overdue and unpaid scheduled bills due before payday.
+  Use **Rekod bayaran** when paying one. Include outstanding savings and
+  other commitments in the optional amount yourself. Monthly savings and
+  salary allocations are not deducted again.
+- For example, RM800 available on the 15th, RM100 due in bills and RM50
+  set aside leave RM650 for the 10 days before payday on the 25th, or
+  RM65 per day. The dashboard and Telegram `/ramal` use this estimate.
+- Start on any date after the first to see **Baki semasa** first, with
+  the start date and income and spending since then. For example, starting
+  with RM800 and spending RM50 leaves RM750. Bills and reserves reduce the
+  daily estimate only. Expand **Rekod separa bulan** to check recorded
+  monthly net and open the full month's income or expense records.
+- Tap the estimate to review it or restart with a corrected balance. Starting
+  over preserves the ledger. The estimate expires on payday and any saved
+  salary plan resumes. The current balance stays first until month end,
+  even if payday arrives earlier. Tap it to review or remove the starting
+  balance.
+
+Starting on the first uses the regular dashboard. The regular monthly
+summary also returns automatically on the first day of the next Malaysian
+month. An active estimate continues below it until payday.
+On mobile the summary, optional salary allowance and wallet balances precede
+alerts and recent activity. Tap **Baki hari ini** in the wallet section to
 reveal the individual wallets. Overdue debts, budget warnings
 and bills due within two days or overdue appear together. Desktop also
 offers shortcuts to recent activity and spending by category or the trend.

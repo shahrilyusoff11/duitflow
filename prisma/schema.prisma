@@ -61,6 +61,7 @@ model User {
   debts              Debt[]
   savingsGoals       SavingsGoal[]
   salaryPlan         SalaryPlan?
+  paydayBalance      PaydayBalance?
   recurringBills     RecurringBill[]
   telegramConnection TelegramConnection?
   telegramLinkTokens TelegramLinkToken[]
@@ -274,6 +275,19 @@ model SavingsGoal {
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, name])
+}
+
+// A one-time starting balance for the days before the next payday.
+// A null amount represents zero. A replacement gets a new revision and cutoff.
+model PaydayBalance {
+  userId    String   @id
+  revision  String   @default(uuid()) @db.Uuid
+  opening   Decimal? @db.Decimal(12, 2)
+  reserved  Decimal? @db.Decimal(12, 2)
+  startsOn  DateTime @db.Date
+  payday    DateTime @db.Date
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model SalaryPlan {

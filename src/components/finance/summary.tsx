@@ -2,13 +2,60 @@ import { PrivateAmount } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
+import type { getDashboard } from "@/lib/finance/dal";
+import { displayDate } from "@/lib/finance/dates";
 import { ledgerHref, monthDates } from "@/lib/finance/ledger-links";
 import { Decimal, formatMyr } from "@/lib/finance/money";
+import { planningHref } from "./planning-links";
 import "./summary.css";
 
 function Amount({ value }: { value: string }) {
   const [currency, digits] = formatMyr(value).split(" ");
   return <strong className="metric-amount" data-long={digits.length > 8 || (currency.startsWith("−") && digits.length >= 8)}><PrivateAmount><span key={value} className="metric-value"><small>{currency}</small>{" "}{digits}</span></PrivateAmount></strong>;
+}
+
+type Dashboard = Awaited<ReturnType<typeof getDashboard>>;
+type PartialMonth = NonNullable<NonNullable<Dashboard["planning"]>["partialMonth"]>;
+
+export async function StartingSummary({ partial, totals, period }: {
+  partial: PartialMonth; totals: Pick<Dashboard, "net" | "income" | "expense">; period: string;
+}) {
+  const t = await getTranslations();
+  const dates = monthDates(period);
+  return <>
+    <div className="summary-grid starting-summary">
+      <section className="net-panel">
+        <h2><Icon name="wallet" size={22} />{t("Baki semasa")}</h2>
+        <Amount value={partial.balance} />
+        <p><time dateTime={partial.start}>{t("Mula pada {0}", displayDate(partial.start, t.locale))}</time></p>
+        <Link className="metric-link" href={planningHref("salary") + "&basis=balance"} aria-label={t("Semak baki permulaan")}>
+          <Icon name="outward" size={19} />
+        </Link>
+      </section>
+      <section className="flow-total flow-income">
+        <h2><Icon name="income" size={22} />{t("Pendapatan sejak mula")}</h2>
+        <Amount value={partial.income} />
+      </section>
+      <section className="flow-total flow-expense">
+        <h2><Icon name="expense" size={22} />{t("Belanja sejak mula")}</h2>
+        <Amount value={partial.spent} />
+      </section>
+    </div>
+    <details className="partial-records">
+      <summary><Icon name="calendar" size={16} />{t("Rekod separa bulan")}<Icon name="chevron" size={16} /></summary>
+      <p>{t("Jumlah bulan ini hanya meliputi transaksi yang direkodkan. Baki permulaan tidak dikira sebagai pendapatan.")}</p>
+      <dl>
+        {(["income", "expense"] as const).map(key => <div key={key}>
+          <dt><Link href={ledgerHref({ ...dates, type: key === "income" ? "INCOME" : "EXPENSE" })} prefetch={false}
+            aria-label={key === "income" ? t("Lihat rekod pendapatan") : t("Lihat rekod perbelanjaan")}>
+            {key === "income" ? t("Pendapatan") : t("Perbelanjaan")} <Icon name="outward" size={14} />
+          </Link></dt>
+          <dd><PrivateAmount>{formatMyr(totals[key])}</PrivateAmount></dd>
+        </div>)}
+        <div><dt>{t("Pendapatan bersih direkod")}</dt><dd><PrivateAmount>{formatMyr(totals.net)}</PrivateAmount></dd></div>
+      </dl>
+    </details>
+  </>;
 }
 
 async function MiniTrend({ values }: { values: string[] }) {

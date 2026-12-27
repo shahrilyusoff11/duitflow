@@ -71,10 +71,10 @@ export function Allocations({ initial }: { initial: { name: string; amount: stri
   const [rows, setRows] = useState(initial.length ? initial.map((_, i) => i) : [0]);
   const [next, setNext] = useState(initial.length + 1);
   return <div className="allocations">
-    {rows.map(i => <div className="plan-pair" key={i}>
+    {rows.map(i => <div className="allocation-row" key={i}>
       <input type="hidden" name="originalLabel" value={initial[i]?.name ?? ""} />
-      <label>{t("Peruntukan")}<input defaultValue={initial[i]?.name} name="label" placeholder={t("Contoh, minyak")} maxLength={60} /></label>
-      <label>{t("Amaun (MYR)")}<AmountInput defaultValue={initial[i]?.amount} name="reserve" inputMode="decimal" maxLength={80} /></label>
+      <label className="allocation-name">{t("Peruntukan")}<input defaultValue={initial[i]?.name} name="label" placeholder={t("Contoh, minyak")} maxLength={60} /></label>
+      <label className="allocation-amount">{t("Amaun (MYR)")}<AmountInput defaultValue={initial[i]?.amount} name="reserve" inputMode="decimal" maxLength={80} /></label>
       <WalletSelect field="allocationWallet" optional initial={initial[i]?.walletId} />
       <button type="button" aria-label={t("Buang peruntukan")} onClick={() => setRows(rows.filter(v => v !== i))}><Icon name="close" /></button>
     </div>)}

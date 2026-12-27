@@ -1,5 +1,44 @@
 # Decisions
 
+## 2026-12-27 — Starting from today's balance
+
+Keep one optional balance per owner with a Malaysian start date, a next
+payday chosen by the user and an optional reserve. A missing money value
+represents zero. The opening amount is a planning input. It creates no
+ledger entry and leaves the monthly salary plan, goals and wallets intact.
+This also works when Multi-Wallet is off.
+
+Count new money in and out, including debt principal and repayments. Use
+the date of each record through today. On the starting date only, count
+records created after the balance was saved. The database supplies both
+timestamps. Earlier dates stay excluded even when added later. Future
+entries start counting on their recorded day. Transfers and wallet
+corrections are separate. A new balance can reconcile missing activity.
+
+Deduct unresolved scheduled occurrences before payday, including arrears.
+Use a single explicit reserve for other commitments because a mid-cycle
+balance may already exclude some monthly savings or allocations. Divide
+the result over today through the day before payday, rounding down to sen.
+Show a shortfall with a zero daily amount when commitments exceed funds.
+
+Use the explicit balance start date to decide whether the current month is
+partial. A first transaction late in the month alone does not tell us the
+user's balance or whether earlier activity is missing. From day two through
+month end, show the current balance first, with income and expenses since
+the start. Loans and repayments affect cash only. The expandable monthly
+totals retain all calendar-month entries and their ledger links.
+
+Keep the dashboard period and payday independent. The regular summary
+returns on the first in Malaysia, or immediately when the user removes the
+starting balance. An estimate can continue below the regular summary until
+payday. When payday comes first, keep the balance visible and removable
+until the end of the start month. Only an active estimate replaces the
+salary allowance and private Telegram daily and purchase forecasts.
+Replacing or deleting checks the Malaysian day and revision under the
+owner lock. Once both windows close the row has no effect. The next start
+replaces it. An open dashboard requests fresh server data at midnight,
+deferring while hidden or a quick-entry dialog is open.
+
 ## 2026-12-26 — Current planning on the dashboard
 
 Only the current Malaysian month shows the saved salary plan, active goals

@@ -77,6 +77,14 @@ Before writing auth code, check the current status and recommended usage of Auth
 - For the selected month: total income, total expenses, net (`income − expense`), budget progress, expense breakdown by category, recent transactions, monthly trend chart.
 - MYR formatting is consistent; empty/loading/error states are sensible.
 - Label "net" accurately as **recorded net income minus recorded expenses for the period**, not an account balance.
+- A one-off plan can start with the money available today and a future payday.
+  When starting after the first, lead with the current balance, start date
+  and income and spending since the start. Keep recorded monthly net under
+  **Rekod separa bulan**. Restore the regular dashboard at the start of the
+  next Malaysian month independently of payday. For the daily estimate,
+  include subsequent cash flows, deduct unpaid bills due before payday
+  and an optional reserve, and leave monthly reporting unchanged. Use the same
+  estimate for Telegram daily forecasts until payday.
 - All aggregates are computed on the server from DB data.
 
 ### 4.3 Dates and time (important)
@@ -400,6 +408,7 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] Local checks cover starting on the first, second, fifteenth and last day of a leap month, including payday before and after the calendar boundary. Current balances stay separate from recorded net. Checks also cover same-day entries, payments, daily rounding, shortfalls, corrections and private Telegram forecasts. See [local evidence](docs/STATUS.md).
 - [x] The local landing page and read-only demo illustrate planning with synthetic amounts. Current-month dashboard checks cover a saved pay cycle, active goals, open debts and repayments, owner isolation, hiding amounts and compact mobile alerts. See [local evidence](docs/STATUS.md).
 - [x] The 26 December local Telegram assistant handles private wallet and category choices, tagged drafts, scope changes, read-only planning checks and explicit budget confirmation. Both the synthetic multi-turn live model check and the standalone DeepSeek checks passed. See [local evidence](docs/STATUS.md).
 - [x] The owner approved the assistant release. The canonical webhook and a real linked private chat passed the production smoke checks recorded in [STATUS.md](docs/STATUS.md).

@@ -895,6 +895,29 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     expect((await db.prisma.transaction.findFirstOrThrow()).amount.toFixed(2)).toBe("90.00");
   });
 
+  it("uses the web starting balance for private daily forecasts and updates only after approval", async () => {
+    await connect();
+    const { savePlanning, getSalary } = await import("../../src/lib/finance/planning");
+    const today = todayInMalaysia();
+    const next = parseDate(today);
+    next.setUTCDate(next.getUTCDate() + 10);
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ operation: "paydayBalance", today, opening: "800.09",
+      reserved: "100", nextPayday: next.toISOString().slice(0, 10) })) form.set(key, value);
+    await savePlanning(alice, form);
+    await db.prisma.transaction.create({ data: { categoryId: foreignCategory, userId: bob,
+      type: "EXPENSE", amount: "500", description: "Synthetic", occurredOn: parseDate(today) } });
+    expect(await send("/ramal")).toContain("Tinggal RM 700.09 · sehingga RM 70.00 sehari");
+    expect(await send("Kalau beli RM50 sampai gaji?")).toContain("RM 70.00 → RM 65.00");
+    expect(await db.prisma.transaction.count({ where: { userId: alice } })).toBe(0);
+    await send("Makan RM12");
+    expect((await getSalary(alice)).paydayBalance?.daily).toBe("70.00");
+    await press((await pending()).id);
+    expect((await getSalary(alice)).paydayBalance?.daily).toBe("68.80");
+    expect(await send("/ramal")).toContain("Tinggal RM 688.09 · sehingga RM 68.80 sehari");
+    expect(await send("Kalau beli RM689 sampai gaji?")).toContain("Kekurangan RM 0.91");
+  });
+
   it("uses only the linked owner's pay cycle and scheduled occurrences without posting a purchase", async () => {
     await connect();
     const today = parseDate(todayInMalaysia());

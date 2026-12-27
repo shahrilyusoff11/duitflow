@@ -7,6 +7,8 @@ import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { Icon } from "@/components/icon";
 import { Amount, Figures, Money } from "./common";
 import { Allocations, PlanForm } from "./forms";
+import { PaydayBalance } from "./payday-balance";
+import { planningHref } from "@/components/finance/planning-links";
 
 type Goals = Awaited<ReturnType<typeof getGoals>>;
 type Goal = Goals["rows"][number];
@@ -89,9 +91,25 @@ export async function Savings({ userId }: { userId: string }) {
   </>;
 }
 
-export async function Salary({ userId }: { userId: string }) {
+export async function Salary({ userId, year, basis }: { userId: string; year: string; basis: unknown }) {
   const t = await getTranslations();
   const data = await getSalary(userId);
+  const useBalance = basis === "balance" || (!!data.paydayBalance && basis !== "salary");
+  const href = planningHref("salary", year);
+  return <>
+    <div className="salary-basis">
+      <Link href={href + "&basis=balance"} aria-current={useBalance ? "page" : undefined}>{t("Baki hari ini")}</Link>
+      <Link href={href + "&basis=salary"} aria-current={!useBalance ? "page" : undefined}>{t("Gaji bulanan")}</Link>
+    </div>
+    {useBalance ? <PaydayBalance data={data} /> : <>
+      {data.paydayBalance && <p className="salary-notice">{t("Anggaran harian menggunakan baki permulaan hingga {0}. Pelan bulanan anda kekal.", displayDate(data.paydayBalance.end, t.locale))}</p>}
+      <MonthlySalary data={data} />
+    </>}
+  </>;
+}
+
+async function MonthlySalary({ data }: { data: Awaited<ReturnType<typeof getSalary>> }) {
+  const t = await getTranslations();
   const values = [
     [t("Belanja direkod"), data.spent, "/transactions?type=EXPENSE&from=" + data.start + "&to=" + data.today],
     [t("Bil belum dibayar"), data.due, "/bills"],
