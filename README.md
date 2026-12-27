@@ -39,6 +39,37 @@ an illustration. It makes no requests to the bot or an AI service.
 - [Deployment plan and approval checklist](docs/DEPLOYMENT.md)
 - [Specification](DUITFLOW_CODEX_SPEC.md) and [technical decisions](docs/DECISIONS.md)
 
+## System administration
+
+Sign in with GitHub and choose **Profil → Pentadbir sistem** to open
+`/admin`. The personal dashboard stays the default. Only the single linked
+GitHub account matching the server variable `SYSTEM_ADMIN_GITHUB_ID` gets
+this menu and permission. Use a numeric GitHub ID in ignored `.env.local`.
+An empty, invalid or unmatched value grants nobody access.
+
+- **Ringkasan** shows account and session counts, new registrations today
+  in Malaysia, linked chats, webhook activity, failed updates, AI quota
+  reservations and failures. **Semak webhook** checks the configured URL
+  and pending count on demand. Opening the page never calls DeepSeek.
+- **AI Telegram** defaults to **Super Admin sahaja**. Only the administrator's
+  linked Telegram chat is eligible. **OFF** blocks everyone, including the
+  administrator. **Semua pengguna** allows any eligible linked user who
+  has opted in. The bot must be active, the server configured and the user
+  within quota. Each user, including the owner, must give individual consent
+  in **Tetapan**. Switching modes preserves preferences and local commands.
+  Previously authorized requests can incur charges. Counts are not invoices.
+- Separate controls pause the bot, suspend new registrations, publish or
+  withdraw a plain-text notice, or restrict the workspace to the administrator
+  during maintenance. Maintenance pauses the bot and registration. Paused
+  updates are acknowledged and skipped. The public demo stays read-only.
+- **Pengguna** lists account names, email addresses, registration dates,
+  suspension status and active web session counts. End sessions or
+  suspend and restore other accounts. Super Admin retains ordinary access
+  to their own finances only. The panel cannot inspect other people's
+  transactions, balances, tokens or conversations.
+- **Log audit** lists administrative actions and service error categories.
+  See [decisions](docs/DECISIONS.md) for authorization and retention details.
+
 ## Language options
 
 The web app starts in Bahasa Melayu. Choose **EN** for English or **BM** for
@@ -266,6 +297,15 @@ it in batches. See [the design decisions](docs/DECISIONS.md).
 ## Run locally
 
 Use Node 24 LTS and npm. Node 26 is also supported for local development.
+
+For this checkout's **isolated manual check** with the existing localhost
+GitHub OAuth configuration, run `npm run build`, then `npm run start:local`
+and open [localhost:3000](http://localhost:3000). This uses a fresh in-memory
+database and a temporary session secret. It disables Telegram and DeepSeek
+network access, even if a key is configured in `.env`. **All local records
+and settings disappear when the process exits.** Use synthetic examples.
+The regular development and migration commands below use the configured
+database, which can be a live deployment.
 
 ```sh
 npm ci

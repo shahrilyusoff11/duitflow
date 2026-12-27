@@ -8,10 +8,12 @@ export class TelegramAccessError extends Error {
   constructor() { super("TELEGRAM_NOT_LINKED"); }
 }
 
-export async function lockUser(tx: Prisma.TransactionClient, userId: string) {
+export async function lockUser(tx: Prisma.TransactionClient, userId: string, unlink = false) {
   idSchema.parse(userId);
   const users = await tx.$queryRaw<Array<{ isDemo: boolean }>>`
-    SELECT "isDemo" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+    SELECT u."isDemo" FROM "User" u CROSS JOIN "SystemSettings" s
+    WHERE u."id" = ${userId} AND NOT u."suspended" AND s."id" = 1
+      AND (${unlink} OR (s."telegramEnabled" AND NOT s."maintenance")) FOR UPDATE OF u`;
   return users[0];
 }
 

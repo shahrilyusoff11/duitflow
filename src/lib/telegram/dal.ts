@@ -2,10 +2,11 @@ import "server-only";
 import { sameSnapshot, snapshot, walletBook } from "@/lib/finance/wallet-core";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { Prisma } from "@/generated/prisma/client";
+import { Prisma, type TelegramAiMode } from "@/generated/prisma/client";
+import { allowsTelegramAi, superAdminMatch } from "@/lib/auth/access";
 import { requireUser, AccessError } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
-import { dialogueLimits } from "@/lib/config/ai";
+import { dialogueLimits, interpretationLimits } from "@/lib/config/ai";
 import { getTelegramConfig } from "@/lib/config/telegram";
 import { matchedMonthRanges, monthRange, parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { literalMatch, transactionKey } from "@/lib/finance/duplicates";
@@ -103,7 +104,7 @@ export async function confirmTelegramLink(userId: string, input: unknown): Promi
 export async function unlinkTelegram(userId: string) {
   await authorizeBrowser(userId);
   await getDatabase().$transaction(async (tx) => {
-    if (!await lockUser(tx, userId)) throw new AccessError("UNAUTHENTICATED");
+    if (!await lockUser(tx, userId, true)) throw new AccessError("UNAUTHENTICATED");
     await tx.pendingTelegramAction.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: new Date(), payload: Prisma.JsonNull } });
     await tx.telegramLinkToken.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: new Date(), pendingTelegramUserId: null } });
     await tx.debt.updateMany({ where: { userId, reminderConnectionId: { not: null } },
@@ -119,12 +120,31 @@ export async function resolveTelegramUser(sender: string) {
   // Project just the language preference, never the financial planning profile.
   const [connection] = await getDatabase().$queryRaw<Array<{
     id: string; connectionId: string; language: string | null; assistant: boolean; freeChat: boolean; walletsEnabled: boolean;
+    aiMode: TelegramAiMode; admin: boolean;
   }>>`
     SELECT c."userId" AS "id", c."id" AS "connectionId", c."planningMemory"->>'language' AS "language",
-      u."deepseekAssistantEnabled" AS "assistant", u."deepseekFreeChatEnabled" AS "freeChat", u."walletsEnabled"
+      s."aiMode", ${superAdminMatch()} AS "admin", u."deepseekAssistantEnabled" AS "assistant",
+      u."deepseekFreeChatEnabled" AS "freeChat", u."walletsEnabled"
     FROM "TelegramConnection" c JOIN "User" u ON u."id" = c."userId"
-    WHERE c."telegramUserId" = ${sender} AND NOT u."isDemo"`;
-  return connection ? { ...connection, language: readLanguage(connection.language) } : null;
+    CROSS JOIN "SystemSettings" s
+    WHERE c."telegramUserId" = ${sender} AND NOT u."isDemo" AND NOT u."suspended"
+      AND s."id" = 1 AND s."telegramEnabled" AND NOT s."maintenance"`;
+  if (!connection) return null;
+  const { admin, aiMode, assistant, freeChat, language, ...identity } = connection;
+  const aiEnabled = allowsTelegramAi(aiMode, admin);
+  return { ...identity, language: readLanguage(language), aiEnabled, assistant: aiEnabled && assistant, freeChat: aiEnabled && freeChat };
+}
+
+// Called only after authorizeTelegram locks the live user and connection.
+// Order quota reservations against mode changes without holding a lock over HTTP.
+async function aiAllowedForLinkedUser(tx: Tx, userId: string) {
+  const [policy] = await tx.$queryRaw<{ aiMode: TelegramAiMode; admin: boolean }[]>`
+    SELECT s."aiMode", ${superAdminMatch()} AS "admin"
+    FROM "SystemSettings" s CROSS JOIN "User" u
+    WHERE s."id" = 1 AND s."telegramEnabled" AND NOT s."maintenance"
+      AND u."id" = ${userId} AND NOT u."isDemo" AND NOT u."suspended"
+    FOR SHARE OF s`;
+  return !!policy && allowsTelegramAi(policy.aiMode, policy.admin);
 }
 
 export async function getTelegramCategories(userId: string, sender: string) {
@@ -143,6 +163,7 @@ export async function consumeTelegramAiAttempt(userId: string, sender: string, m
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('duitflow:ai:quota'))`;
     const connection = await authorizeTelegram(tx, userId, sender);
     if (connectionId && connection.id !== connectionId) throw new TelegramAccessError();
+    if (!await aiAllowedForLinkedUser(tx, userId)) return false;
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { deepseekChatEnabled: true, deepseekAssistantEnabled: true, deepseekFreeChatEnabled: true } });
     if (!user.deepseekChatEnabled || (assistant && !user.deepseekAssistantEnabled)) return false;
     if (freeChat && (!assistant || !connectionId || !user.deepseekFreeChatEnabled)) return false;
@@ -153,7 +174,7 @@ export async function consumeTelegramAiAttempt(userId: string, sender: string, m
     const day = new Date(now.getTime() - 86_400_000), minute = new Date(now.getTime() - 60_000);
     const limits = freeChat
       ? [[key, dialogueLimits.minute, dialogueLimits.day], [projectKey, dialogueLimits.projectMinute, dialogueLimits.projectDay]] as const
-      : [[key, minuteLimit, dailyLimit], [projectKey, 4, 30]] as const;
+      : [[key, minuteLimit, dailyLimit], [projectKey, interpretationLimits.projectMinute, interpretationLimits.projectDay]] as const;
     for (const [identity, perMinute, perDay] of limits) {
       if (await tx.rateLimitEvent.count({ where: { key: identity, bucket, createdAt: { gte: minute } } }) >= perMinute) {
         onLimit?.("minute");
@@ -194,6 +215,7 @@ export async function canUseAiResult(userId: string, sender: string, turn: Pendi
   return getDatabase().$transaction(async (tx) => {
     const link = await authorizeTelegram(tx, userId, sender);
     if (link.id !== turn.connectionId) return false;
+    if (!await aiAllowedForLinkedUser(tx, userId)) return false;
     const row = await tx.telegramConnection.findFirst({
       where: { userId, id: link.id, user: {
         deepseekChatEnabled: true,

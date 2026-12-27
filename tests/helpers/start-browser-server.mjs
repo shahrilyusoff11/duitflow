@@ -19,6 +19,7 @@ const environment = {
   BETTER_AUTH_SECRET: "synthetic-browser-test-secret-at-least-32-characters",
   GITHUB_CLIENT_ID: "synthetic-browser-client",
   GITHUB_CLIENT_SECRET: "synthetic-browser-client-secret",
+  SYSTEM_ADMIN_GITHUB_ID: "740000001",
   TELEGRAM_BOT_TOKEN: "123456:synthetic-telegram-token-longer-than-twenty",
   TELEGRAM_WEBHOOK_SECRET: "synthetic-telegram-webhook-secret-longer-than32",
   TELEGRAM_BOT_USERNAME: "DuitFlowTestBot",
@@ -61,6 +62,16 @@ try {
     await embedded.query(`INSERT INTO "Session" ("id", "token", "userId", "expiresAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '1 hour', now())`,
       [`browser-session-${project}`, `browser-token-${project}`, `browser-${project}`]);
   }
+  for (const project of ["admin", "managed-desktop", "managed-mobile", "member"]) {
+    await embedded.query(`INSERT INTO "User" ("id","name","email","updatedAt") VALUES ($1,$2,$3,now())`,
+      [`browser-${project}`, project === "admin" ? "Aina" : "Synthetic member", `${project}@example.test`]);
+    await embedded.query(`INSERT INTO "Session" ("id","token","userId","expiresAt","updatedAt")
+      VALUES ($1,$2,$3,now()+interval '1 hour',now())`,
+      [`browser-session-${project}`, `browser-token-${project}`, `browser-${project}`]);
+  }
+  await embedded.exec(`INSERT INTO "Account" (id,"accountId","providerId","userId","updatedAt") VALUES
+    ('synthetic-owner','740000001','github','browser-admin',now()),
+    ('synthetic-member','740000002','github','browser-member',now())`);
   // Dedicated read-only browser fixture with all the optional dashboard sections.
   await embedded.exec(`
     UPDATE "User" SET "name" = 'Aina', "walletsEnabled" = true WHERE "id" = 'browser-overview';

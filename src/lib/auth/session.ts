@@ -4,6 +4,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionCookie } from "better-auth/cookies";
 import { getAuth } from "@/lib/auth";
+import { getDatabase } from "@/lib/db";
+import { sessionAccess } from "./access";
 import { isAuthConfigured } from "@/lib/config/auth";
 
 export class AccessError extends Error {
@@ -21,7 +23,9 @@ export async function userFromHeaders(requestHeaders: Headers) {
     query: { disableCookieCache: true },
   });
   if (!result) return null;
-  return { id: result.user.id, name: result.user.name, email: result.user.email };
+  const access = await sessionAccess(getDatabase(), result.user.id);
+  if (!access) return null;
+  return { id: result.user.id, name: result.user.name, email: result.user.email, ...access };
 }
 
 // Memoized strictly per server request so layout, page, and DAL checks share
@@ -42,4 +46,19 @@ export async function requirePageUser() {
     if (error instanceof AccessError && error.code === "UNAUTHENTICATED") redirect("/sign-in");
     throw error;
   }
+}
+
+export async function requireAdmin(userId?: string) {
+  const user = await requireUser(userId);
+  if (!user.admin) throw new AccessError("FORBIDDEN");
+  return user;
+}
+
+export async function signInPolicy() {
+  if (!isAuthConfigured(process.env)) return null;
+  try {
+    return await getDatabase().systemSettings.findUnique({
+      where: { id: 1 }, select: { signupEnabled: true, maintenance: true },
+    });
+  } catch { return null; }
 }

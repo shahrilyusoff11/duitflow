@@ -47,6 +47,8 @@ model User {
   deepseekAssistantEnabled Boolean @default(false)
   deepseekFreeChatEnabled Boolean @default(false)
   isDemo           Boolean  @default(false)
+  suspended        Boolean  @default(false)
+  accessVersion    Int      @default(0)
   walletsEnabled   Boolean  @default(false)
   walletVersion    Int      @default(0)
   financialAccounts FinancialAccount[]
@@ -445,4 +447,51 @@ model RateLimitEvent {
 
   @@index([key, bucket, createdAt])
   @@index([createdAt])
+}
+
+enum TelegramAiMode {
+  OFF
+  SUPER_ADMIN_ONLY
+  ALL_USERS
+}
+
+// Exactly one row, initialized by migration. No user can assign a role.
+model SystemSettings {
+  id               Int     @id @default(1)
+  version          Int     @default(0)
+  aiMode           TelegramAiMode @default(SUPER_ADMIN_ONLY)
+  telegramEnabled  Boolean @default(true)
+  signupEnabled    Boolean @default(true)
+  maintenance      Boolean @default(false)
+  announcement     String  @default("") @db.VarChar(400)
+}
+
+enum SystemEventKind {
+  AI
+  TELEGRAM
+  SIGNUP
+  MAINTENANCE
+  ANNOUNCEMENT
+  SUSPEND
+  RESTORE
+  REVOKE
+  AI_TIMEOUT
+  AI_UNAVAILABLE
+  AI_INVALID
+  WEBHOOK_FAILED
+  DELIVERY_FAILED
+  AUTH_FAILED
+}
+
+// Only fixed codes and internal references. Never store exception messages or payloads.
+model SystemEvent {
+  id        String          @id @default(cuid())
+  kind      SystemEventKind
+  actorId   String?
+  targetId  String?
+  enabled   Boolean?
+  aiMode    TelegramAiMode?
+  createdAt DateTime        @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt, id])
 }

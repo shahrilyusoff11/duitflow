@@ -1,4 +1,5 @@
 export const botMessages = {
+  "AI Telegram tidak tersedia untuk akaun ini. Cuba /report, /bills atau /balance.": "Telegram AI is unavailable for this account. Try /report, /bills or /balance.",
   "Baki semasa daripada pelan sekali guna · {0}": "Current balance from your one-off plan · {0}",
   "Wang diasingkan · {0}": "Money set aside · {0}",
   "Dompet mana? Pilih satu sahaja untuk setiap draf atau semakan. {0}": "Which wallet? Choose one for each draft or check. {0}",

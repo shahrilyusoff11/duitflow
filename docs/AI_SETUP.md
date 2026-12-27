@@ -8,6 +8,23 @@ Flash model and API contract were checked on 18 November 2026.
 
 ## Activation with an API key
 
+Open **Profil → Pentadbir sistem → AI Telegram** from the Super Admin account.
+Choose a mode and confirm the change. The audit log records the new mode.
+
+| Mode | Who can use DeepSeek in Telegram |
+| --- | --- |
+| OFF | Nobody, including the owner |
+| Super Admin sahaja (default) | The linked owner matching the configured GitHub account |
+| Semua pengguna | All eligible linked users |
+
+These modes cover interpretation, conversation and free chat. Each still
+requires the corresponding individual permission under **Tetapan**, including
+for the owner. An unconfigured or invalid `SYSTEM_ADMIN_GITHUB_ID` grants
+no owner access. The bot must be active, DeepSeek configured, maintenance
+off and quota available. Mode changes preserve saved preferences and
+local commands. Previously authorized calls may still incur charges.
+`npm run start:local` deliberately disconnects both providers.
+
 The DeepSeek API bills by token, deducting granted balance before topped-up
 balance. On 18 November 2026 the owner approved metered inference on the existing
 API account. The owner manages any balance top-up or payment changes.

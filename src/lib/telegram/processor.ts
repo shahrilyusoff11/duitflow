@@ -1229,6 +1229,8 @@ async function processMessage(update: TelegramUpdate) {
     else if (freeText && (financeLanguage || freeText.includes("[AMOUNT]"))) {
       await reply(chatId, botText("Saya perlukan maklumat lanjut untuk menyemak rekod. Cuba /balance, /bills atau /ramal."), undefined, user);
     }
+    else if (user.aiEnabled === false && !financeLanguage && questionOrRequest.test(request))
+      await reply(chatId, botText("AI Telegram tidak tersedia untuk akaun ini. Cuba /report, /bills atau /balance."));
     else if (!user.freeChat && !financeLanguage && questionOrRequest.test(request))
       await reply(chatId, botText("Untuk soalan umum, anda boleh pilih Sembang bebas di Tetapan DuitFlow. Mod ini berkongsi teks sembang dengan DeepSeek. Untuk semak rekod tanpa AI, cuba /report atau /bills."));
     else await reply(chatId, local.message);

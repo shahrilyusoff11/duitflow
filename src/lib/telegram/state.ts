@@ -30,15 +30,21 @@ export async function claimTelegramUpdate(updateId: number, now = new Date(), in
   return getDatabase().$transaction(async (tx) => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`telegram-update:${id}`}, 0))::text`;
     const row = await tx.telegramUpdate.findUnique({ where: { telegramUpdateId: id } });
+    if (row?.status === "DONE") return null;
+    if (row?.status === "PROCESSING" && row.lockedAt && row.lockedAt.getTime() > now.getTime() - TELEGRAM_LEASE_MS) throw new TelegramUpdateBusyError();
+    if (!row && ingress && !await reserveIngress(tx, ingress, now)) return null;
+    const stopped = !await tx.systemSettings.count({ where: { id: 1, telegramEnabled: true, maintenance: false } })
+      || (ingress && await tx.telegramConnection.count({ where: { telegramUserId: ingress.sender, user: { suspended: true } } }));
+    if (stopped) {
+      // Acknowledge without queuing messages for execution when service resumes.
+      await tx.telegramUpdate.upsert({ where: { telegramUpdateId: id },
+        create: { telegramUpdateId: id, status: "DONE" }, update: { status: "DONE", lockedAt: null } });
+      return null;
+    }
     if (!row) {
-      if (ingress && !await reserveIngress(tx, ingress, now)) return null;
       await tx.telegramUpdate.create({ data: { telegramUpdateId: id, status: "PROCESSING", attempts: 1, lockedAt: now } });
       return { updateId: id, attempt: 1, lockedAt: now };
     }
-    if (row.status === "DONE") return null;
-    // Do not process a live lease twice. Keep delivery retryable as well: a200
-    // here could permanently acknowledge an update whose original worker dies.
-    if (row.status === "PROCESSING" && row.lockedAt && row.lockedAt.getTime() > now.getTime() - TELEGRAM_LEASE_MS) throw new TelegramUpdateBusyError();
     const attempt = row.attempts + 1;
     await tx.telegramUpdate.update({ where: { telegramUpdateId: id }, data: { status: "PROCESSING", attempts: attempt, lockedAt: now } });
     return { updateId: id, attempt, lockedAt: now };

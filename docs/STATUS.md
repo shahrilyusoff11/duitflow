@@ -1,4 +1,4 @@
-# Implementation status — 27 December 2026
+# Implementation status — 28 December 2026
 
 **Phases 1–5 are complete.** The approved Vercel Hobby release and public demo
 are live. Local/CI tests, automated hosted readiness and official Telegram
@@ -7,6 +7,44 @@ requested real OAuth, synthetic web CRUD, Telegram link/approval and replay
 smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
+
+## Single Super Admin and Telegram cost controls — local only, 28 December 2026
+
+- [x] Matched the connected GitHub owner's numeric ID to the value loaded
+  from ignored local configuration. The same session can open the personal
+  dashboard and **Profil → Pentadbir sistem**. Missing, invalid, non-owner,
+  demo and revoked identities fail the admin checks. An admin cannot
+  suspend their own account or access another person's ledger.
+- [x] The additive migration `20261228000000_system_admin` passed on
+  disposable PostgreSQL. New registration, maintenance, suspension and
+  restoration, session revocation, bot access, notices and audit history
+  were exercised with synthetic accounts. The two-browser test verified
+  that the administrator can restore service during maintenance.
+- [x] Migration `20261228000001_telegram_ai_modes` defaults to
+  **Super Admin sahaja** and preserves an explicit OFF. Tests covered
+  the GitHub identity of the linked owner, missing configuration, a wrong
+  provider and individual consent. Mocked Telegram and DeepSeek checks
+  verified denial before quota reservation across interpretation,
+  conversation and free chat, local commands and proposals, rejection of
+  a result after access changed, preservation of voluntary preferences
+  and a single project count for a failed AI request.
+  Two browser sessions verified all three modes, the settings shown to a
+  member, persistence on reload, the owner's consent link and audit entries.
+  A mocked Telegram status check verified URL matching and pending counts.
+- [x] Node 26.11.1 passed schema validation, lint with zero warnings,
+  typecheck, `npm test -- --reporter=dot --maxWorkers=3` (723 tests in
+  24 files), `npm run build`, `npm run test:e2e -- --workers=3
+  --reporter=dot` (79 passed) and `git diff --check`. Chromium covered
+  desktop and phone, Malay and English, light and dark including 320px.
+  [Synthetic desktop overview](screenshots/admin-desktop.png)
+- [x] The isolated localhost launcher returned a connected health check,
+  the GitHub sign-in screen, an anonymous redirect from `/admin`, 401 for
+  an anonymous profile and 503 for the intentionally disconnected webhook.
+  Restarting that launcher discards the temporary database and sessions.
+
+No real account sign-in was performed for this change. Tests used synthetic
+database sessions and mocked provider responses. No live Neon migration,
+real Telegram or DeepSeek call, hosted configuration, push or deployment.
 
 ## Desktop workspace — local only, 27 December 2026
 

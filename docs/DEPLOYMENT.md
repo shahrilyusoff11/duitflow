@@ -1,5 +1,18 @@
 # Phase 5 deployment runbook — complete
 
+**Super Admin release, 28 December 2026.** The owner authorized the
+GitHub push and production deployment after local testing. Verify
+the linked owner account, set the single numeric `SYSTEM_ADMIN_GITHUB_ID`
+server variable in Production only and apply the reviewed migrations
+`20261228000000_system_admin` and `20261228000001_telegram_ai_modes`
+before promotion. Confirm ordinary and admin access separately. The new
+app starts with Telegram AI restricted to the Super Admin. An existing
+explicit OFF choice stays OFF. The local two-state build expects the
+earlier column name and is incompatible with the second migration. Older builds
+do not enforce the database switches, including suspension and maintenance.
+Account for this when planning a rollback. Use the deterministic provider
+setting for an independent stop on AI dispatch across builds.
+
 Updated on 15 November 2026. The approved Vercel Hobby web release is live at
 [DuitFlow](https://duitflow-lyart.vercel.app), including
 [the read-only synthetic demo](https://duitflow-lyart.vercel.app/demo).
@@ -142,6 +155,7 @@ each value. Env changes require a new deployment.
 | `BETTER_AUTH_SECRET` | Existing strong secret when sharing the existing auth DB; preserve encrypted provider-token compatibility | Omit |
 | `BETTER_AUTH_URL` | `https://duitflow-lyart.vercel.app` | Omit unless separate preview auth approved |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Existing approved GitHub OAuth credentials, scoped to Production | Omit |
+| `SYSTEM_ADMIN_GITHUB_ID` | Numeric ID of the sole GitHub owner | Omit |
 | `NEXT_PUBLIC_APP_URL` | Same canonical origin | Preview's own origin if needed |
 | `APP_TIMEZONE` | `Asia/Kuala_Lumpur` | Same |
 | `APP_CURRENCY` | `MYR` | Same |

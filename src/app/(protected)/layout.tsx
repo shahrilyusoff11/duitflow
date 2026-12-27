@@ -32,11 +32,15 @@ export default async function ProtectedLayout({ children }: { children: React.Re
             <PrivacyToggle />
             <LanguageToggle />
             <ThemeToggle />
-            <ProfileMenu name={user.name} />
+            <ProfileMenu name={user.name} admin={user.admin} />
           </div>
         </div>
       </header>
-      <main id="kandungan" tabIndex={-1} className="account-main workspace-main">{children}</main>
+      <main id="kandungan" tabIndex={-1} className="account-main workspace-main">
+        {user.maintenance && <p className="system-banner">{t("Mod penyelenggaraan aktif. Hanya anda boleh masuk.")}</p>}
+        {user.announcement && <aside className="system-banner"><strong>{t("Pengumuman")}</strong>{user.announcement}</aside>}
+        {children}
+      </main>
     </div>
   </WalletProvider></PrivacyProvider>;
 }

@@ -105,7 +105,7 @@ function MoreMenu({ categories }: { categories: string }) {
   </>;
 }
 
-export function ProfileMenu({ name }: { name: string }) {
+export function ProfileMenu({ name, admin }: { name: string; admin: boolean }) {
   const t = useTranslations();
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -133,6 +133,9 @@ export function ProfileMenu({ name }: { name: string }) {
     </summary>
     <div className="profile-panel">
       <strong>{name}</strong>
+      {admin && <Link className="profile-admin" href="/admin" prefetch={false} onNavigate={dismissMenu}>
+        <Icon name="lock" size={16} />{t("Pentadbir sistem")}
+      </Link>}
       <div className="mobile-only" onClick={dismissMenu}>
         <LanguageToggle />
         <ThemeToggle />

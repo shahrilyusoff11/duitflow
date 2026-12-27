@@ -8,6 +8,7 @@ import { getAiConfig, DEEPSEEK_MODEL, AI_TIMEOUT_MS, readAiEnvironment } from ".
 
 const mocks = vi.hoisted(() => ({ consume: vi.fn(), parse: vi.fn() }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/admin/events", () => ({ recordSystemError: vi.fn() }));
 vi.mock("@/lib/telegram/dal", () => ({ consumeTelegramAiAttempt: mocks.consume }));
 vi.mock("@/lib/ai/provider", () => ({ deepseekProvider: () => ({ parse: mocks.parse }) }));
 import { interpretTelegramWithAi } from "../../src/lib/ai/parser";

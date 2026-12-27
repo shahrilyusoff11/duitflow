@@ -14,6 +14,10 @@ Read `DUITFLOW_CODEX_SPEC.md`, `docs/DECISIONS.md`, and `docs/STATUS.md` first.
 
 ## Current scope and approval gates
 
+- On 28 December 2026 the owner requested one GitHub Super Admin, system
+  monitoring and controls, including three Telegram AI access modes.
+  Local only. No release, live database migration or provider changes for
+  this feature. See docs/STATUS.md and docs/DECISIONS.md.
 - Phase 1 is complete: live OAuth/Neon checks and GitHub CI passed on commit
   108874011e8af3f8fe733297b650ef3ee20749ba (run 43630396318). The owner requested
   Phase 2 web finance on 15 November 2026; its implementation and local evidence
@@ -74,6 +78,7 @@ Use npm and Node 24 LTS (Node 26 is supported for local development).
 | Unit + migration tests | `npm test` |
 | Production build | `npm run build` |
 | Start production | `npm start` |
+| Try the build on localhost with a disposable database and no Telegram or AI | `npm run start:local` |
 | Browser tests | `npx playwright install chromium`, then `npm run test:e2e` after build |
 | Generate Prisma | `npm run db:generate` |
 | Validate schema | `npm run db:validate` |
@@ -100,6 +105,12 @@ is required for lint, tests, typecheck, generate, or build.
   browser cookie and the Telegram language from the linked chat. Localise
   display labels only. Preserve stored user text, category IDs and amounts.
 - `src/lib/config/`: validation that does not log values or secrets.
+- `src/lib/admin/`: administrative operations and fixed event codes only.
+  Derive the actor from a live session and match the single numeric
+  `SYSTEM_ADMIN_GITHUB_ID` against the linked GitHub account on the server.
+  The narrow exception for account administration permits metadata, suspension,
+  session revocation, proposal invalidation and operational counts. Never
+  grant cross-user finance or chat access. No client role assignment.
 - `src/lib/db/`: server-only low-level connection; import only in auth or DAL.
 - `src/lib/finance/`: scoped finance DAL, money/date validation and aggregates.
 - `src/lib/telegram/`: private-chat validation, deterministic parser, scoped
@@ -150,7 +161,10 @@ is required for lint, tests, typecheck, generate, or build.
   production credentials. Run live Neon checks only when explicitly authorized.
 - No runtime SQL from AI/parser output, live AI calls in CI, or AI without user opt-in.
 - Use the reviewed `deepseek-flash` model ID. On failure, use the local parser.
-  Five-second AI deadline; Postgres caps reserve before dispatch.
+  Five-second AI deadline. Check the Telegram AI mode and individual consent
+  while reserving Postgres quota before dispatch and recheck before reply.
+  Default to SUPER_ADMIN_ONLY. Match the linked owner's GitHub provider ID.
+  OFF excludes everyone. ALL_USERS still requires per-user opt-in.
 - No Stretch features or empty placeholder navigation before Core passes.
 - The public /demo is an immutable synthetic snapshot, separate from user data.
   Never turn it into a session bypass, add write controls, or enable Telegram/AI.

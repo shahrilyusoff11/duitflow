@@ -6,6 +6,7 @@ const mock = vi.hoisted(() => ({
   process: vi.fn(), claim: vi.fn(), finish: vi.fn(), cleanup: vi.fn(), send: vi.fn(), answer: vi.fn(), after: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/admin/events", () => ({ recordSystemError: vi.fn() }));
 vi.mock("next/server", () => ({ after: mock.after }));
 vi.mock("@/lib/telegram/processor", () => ({ processTelegramUpdate: mock.process }));
 vi.mock("@/lib/telegram/state", () => ({ claimTelegramUpdate: mock.claim, finishTelegramUpdate: mock.finish, cleanupTelegramState: mock.cleanup }));

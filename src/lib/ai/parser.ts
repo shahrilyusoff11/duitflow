@@ -1,6 +1,7 @@
 import "server-only";
 import { AI_TIMEOUT_MS, getAiConfig } from "@/lib/config/ai";
 import { consumeTelegramAiAttempt } from "@/lib/telegram/dal";
+import { recordSystemError } from "@/lib/admin/events";
 import type { ParseResult, TelegramCategory } from "@/lib/telegram/parser";
 import { normalizeQuestion } from "@/lib/telegram/questions";
 import { interpretChat } from "./chat";
@@ -64,6 +65,10 @@ export async function interpretTelegramWithAi(
     }, () => failed(controller.signal.aborted ? "timeout" : "unavailable"))
       .catch(() => failed("unresolved"));
     await onDispatch?.();
-    return await result;
+    const outcome = await result;
+    if (outcome?.kind === "AI_FAILURE") {
+      await recordSystemError(outcome.reason === "timeout" ? "AI_TIMEOUT" : outcome.reason === "unavailable" ? "AI_UNAVAILABLE" : "AI_INVALID");
+    }
+    return outcome;
   } finally { if (timer) clearTimeout(timer); controller.abort(); }
 }

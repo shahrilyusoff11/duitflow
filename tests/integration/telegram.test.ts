@@ -83,6 +83,26 @@ const callbackUpdate = (updateId: number, id: string, identity = Number(sender),
 const deliver = (body: unknown) => POST(new Request("http://localhost/api/telegram/webhook", { method: "POST", headers: { "x-telegram-bot-api-secret-token": environment.TELEGRAM_WEBHOOK_SECRET }, body: JSON.stringify(body) }));
 
 describe("long-lived Telegram planning, drafts and safeguards", () => {
+  it("pauses ingress, linking and reminders, preserves unlink and never runs a paused message on replay", async () => {
+    await connect();
+    await db.prisma.telegramConnection.update({ where: { userId: alice }, data: { weeklyDigestDay: 1 } });
+    const update = messageUpdate(56703, "Makan RM12");
+    await db.prisma.systemSettings.update({ where: { id: 1 }, data: { telegramEnabled: false } });
+    try {
+      expect((await deliver(update)).status).toBe(200);
+      expect(await telegram.resolveTelegramUser(sender)).toBeNull();
+      expect(await runTelegramNotifications()).toMatchObject({ sent: 0 });
+      expect(sendMessage).not.toHaveBeenCalled();
+      await signIn(bob);
+      await expect(telegram.createLinkToken(bob)).rejects.toThrow("FORBIDDEN");
+      await signIn(alice);
+      await telegram.unlinkTelegram(alice);
+    } finally { await db.prisma.systemSettings.update({ where: { id: 1 }, data: { telegramEnabled: true } }); }
+    await connect();
+    expect((await deliver(update)).status).toBe(200);
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(await telegram.getPendingAction(alice, sender)).toBeNull();
+  });
   let sequence = 6200;
   const send = async (text: string, identity = sender) => {
     const response = await deliver(messageUpdate(++sequence, text, Number(identity)));
@@ -514,7 +534,10 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     await send("batal");
     expect(await pending()).toBeNull();
     expect(await db.prisma.transaction.count()).toBe(0);
-    expect(await send("Kenapa langit biru?")).toContain("Sembang bebas");
+    expect(await send("Kenapa langit biru?")).toContain("AI Telegram tidak tersedia");
+    await db.prisma.systemSettings.update({ where: { id: 1 }, data: { aiMode: "ALL_USERS" } });
+    try { expect(await send("Kenapa langit biru?")).toContain("Sembang bebas"); }
+    finally { await db.prisma.systemSettings.update({ where: { id: 1 }, data: { aiMode: "SUPER_ADMIN_ONLY" } }); }
   });
 
   it("requires confirmation and isolates language across senders, replays and unlinking", async () => {

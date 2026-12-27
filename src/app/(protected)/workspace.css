@@ -56,6 +56,10 @@
   box-shadow: var(--shadow);
 }
 .profile-panel > strong { display: none; }
+.profile-admin { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; min-height: 44px; padding: 6px 9px; border-radius: 12px; }
+.profile-admin:hover { background: var(--iris); }
+.system-banner { padding: 14px 18px; background: var(--sun); border: var(--outline); border-radius: 16px; margin-bottom: 18px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
+.system-banner strong { display: block; }
 @media (min-width: 1025px) {
   .workspace .mobile-only { display: none; }
   .workspace-nav .nav-add { order: 1; width: 100%; padding: 9px; margin-top: 14px; border-radius: 14px; }

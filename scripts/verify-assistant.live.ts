@@ -60,6 +60,7 @@ it("replays synthetic private conversations through the real planner and a dispo
   const db = await createTestDatabase();
   try {
     fixture.db = db.prisma;
+    await db.prisma.systemSettings.update({ where: { id: 1 }, data: { aiMode: "ALL_USERS" } });
     for (const key of ["DATABASE_URL", "DATABASE_URL_UNPOOLED", "DIRECT_URL"]) vi.stubEnv(key, db.connectionString);
     vi.stubEnv("AI_PROVIDER", "deepseek");
     vi.stubEnv("DEEPSEEK_API_KEY", config.DEEPSEEK_API_KEY);

@@ -17,7 +17,7 @@ export class TelegramTransportError extends Error {
   constructor(public readonly retryable: boolean, public readonly retryAfterSeconds?: number) { super("TELEGRAM_DELIVERY_FAILED"); }
 }
 
-async function callTelegram(method: "sendMessage" | "sendPhoto" | "answerCallbackQuery" | "sendChatAction", payload: unknown): Promise<void> {
+async function callTelegram(method: "sendMessage" | "sendPhoto" | "answerCallbackQuery" | "sendChatAction" | "getWebhookInfo", payload: unknown) {
   const { botToken } = getTelegramConfig(process.env);
   try {
     const multipart = payload instanceof FormData ? new Response(payload) : null;
@@ -48,7 +48,7 @@ async function callTelegram(method: "sendMessage" | "sendPhoto" | "answerCallbac
       chunks.push(buffer);
     }
     const result = z.object({
-      ok: z.boolean(), error_code: z.number().int().optional(),
+      ok: z.boolean(), error_code: z.number().int().optional(), result: z.unknown().optional(),
       parameters: z.object({ retry_after: z.number().int().positive().max(86_400_000).optional() }).optional(),
     }).safeParse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
     if (!result.success) throw new TelegramTransportError(true);
@@ -60,10 +60,18 @@ async function callTelegram(method: "sendMessage" | "sendPhoto" | "answerCallbac
       const retryAfter = status === 429 && !result.data.ok && code === 429 ? result.data.parameters?.retry_after ?? 60 : undefined;
       throw new TelegramTransportError(code !== 400 && code !== 403, retryAfter);
     }
+    if (method === "getWebhookInfo") {
+      const info = z.object({ url: z.string(), pending_update_count: z.number().int().nonnegative() }).parse(result.data.result);
+      return { matches: info.url === `${process.env.BETTER_AUTH_URL}/api/telegram/webhook`, pending: info.pending_update_count };
+    }
   } catch (error) {
     if (error instanceof TelegramTransportError) throw error;
     throw new TelegramTransportError(true);
   }
+}
+
+export async function webhookStatus() {
+  return callTelegram("getWebhookInfo", {});
 }
 
 export async function showTyping(chatId: string) {

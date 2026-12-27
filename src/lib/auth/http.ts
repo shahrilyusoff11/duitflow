@@ -4,6 +4,7 @@ import type { DuitFlowAuth } from "./create-auth";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { AuthEnvironment } from "@/lib/config/auth";
 import { authRateLimitKey, consumeAuthAttempt } from "./rate-limit";
+import { sessionAccess } from "./access";
 
 const signInInput = z.object({
   provider: z.literal("github"),
@@ -45,6 +46,10 @@ export function createAuthHttpHandler(auth: DuitFlowAuth, database: PrismaClient
     }
 
     let forwarded = request;
+    if (path === "/get-session") {
+      const session = await auth.api.getSession({ headers: request.headers, query: { disableCookieCache: true } });
+      if (!session || !await sessionAccess(database, session.user.id)) return authJson(null, 200);
+    }
     if (path === "/sign-in/social" || path === "/callback/github") {
       const key = authRateLimitKey(request.headers, environment.BETTER_AUTH_SECRET, process.env.VERCEL === "1");
       const bucket = path === "/sign-in/social" ? "oauth-start" : "oauth-callback";

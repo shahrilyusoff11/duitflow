@@ -408,6 +408,7 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] Single-owner GitHub administration, ordinary finance isolation, account access management, maintenance, signup, Telegram controls, announcements and audit history pass local checks. Telegram AI defaults to Super Admin only. The owner can also turn it off for everyone or allow all opted-in users. See [the release and test record](docs/STATUS.md).
 - [x] Local desktop checks cover recent transactions beside the category chart, sidebar controls, wallet links and the ledger entry form. The 390 × 844 dashboard matches its previous phone rendering. See [verification evidence](docs/STATUS.md).
 - [x] Local checks cover starting on the first, second, fifteenth and last day of a leap month, including payday before and after the calendar boundary. Current balances stay separate from recorded net. Checks also cover same-day entries, payments, daily rounding, shortfalls, corrections and private Telegram forecasts. See [local evidence](docs/STATUS.md).
 - [x] The local landing page and read-only demo illustrate planning with synthetic amounts. Current-month dashboard checks cover a saved pay cycle, active goals, open debts and repayments, owner isolation, hiding amounts and compact mobile alerts. See [local evidence](docs/STATUS.md).
@@ -488,6 +489,8 @@ AUTH_SECRET="replace-with-strong-generated-secret"
 AUTH_URL="http://localhost:3000"
 AUTH_GITHUB_ID=""
 AUTH_GITHUB_SECRET=""
+# Single GitHub numeric ID for administration and owner-only Telegram AI
+SYSTEM_ADMIN_GITHUB_ID=""
 
 # Telegram Bot API (server-side only)
 TELEGRAM_BOT_TOKEN="replace-with-bot-token"

@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 const transport = vi.hoisted(() => ({ request: vi.fn(), end: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("node:https", () => ({ request: transport.request }));
-import { answerCallbackQuery, sendMessage, sendPhoto, showTyping, TelegramTransportError, TELEGRAM_FETCH_TIMEOUT_MS } from "../../src/lib/telegram/transport";
+import { answerCallbackQuery, sendMessage, sendPhoto, showTyping, TelegramTransportError, TELEGRAM_FETCH_TIMEOUT_MS, webhookStatus } from "../../src/lib/telegram/transport";
 
 function upstream(body: unknown, status = 200, error?: Error) {
   transport.request.mockImplementation((_options, respond) => {
@@ -28,6 +28,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("Telegram transport", () => {
+  it("only exposes the webhook match and pending count to the administrator", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://example.test");
+    upstream({ ok: true, result: { url: "https://example.test/api/telegram/webhook", pending_update_count: 2, last_error_message: "private" } });
+    expect(await webhookStatus()).toEqual({ matches: true, pending: 2 });
+    expect(transport.request.mock.calls[0][0].path.endsWith("/getWebhookInfo")).toBe(true);
+    upstream({ ok: true, result: { url: "https://different.example/api/telegram/webhook", pending_update_count: 0 } });
+    expect(await webhookStatus()).toEqual({ matches: false, pending: 0 });
+  });
   it("shows a transient typing indicator and tolerates an unavailable status endpoint", async () => {
     await showTyping("12345");
     expect(transport.request.mock.calls[0][0].path.endsWith("/sendChatAction")).toBe(true);

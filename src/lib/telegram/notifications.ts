@@ -1,5 +1,6 @@
 import "server-only";
 import { balance } from "@/lib/finance/debts";
+import { recordSystemError } from "@/lib/admin/events";
 import { planningSchema } from "./schemas";
 import { botCategory, botText, withBotLanguage } from "@/lib/i18n/bot";
 import type { Prisma } from "@/generated/prisma/client";
@@ -203,9 +204,9 @@ async function claimDelivery(connection: Connection, version: number, event: Eve
 
 async function sendClaimedEvent(connection: Connection, version: number, event: Event, now: Date, attempt: number) {
   const current = await getDatabase().telegramConnection.findFirst({
-    where: { ...connection, notificationVersion: version, user: { isDemo: false } }, select: { id: true },
+    where: { ...connection, notificationVersion: version, user: { isDemo: false, suspended: false } }, select: { id: true },
   });
-  if (!current) return "skipped";
+  if (!current || !await getDatabase().systemSettings.count({ where: { id: 1, telegramEnabled: true, maintenance: false } })) return "skipped";
   try {
     await sendMessage(connection.telegramUserId, event.text);
     return "sent";
@@ -218,6 +219,7 @@ async function sendClaimedEvent(connection: Connection, version: number, event: 
         data: { retryAt: new Date(now.getTime() + error.retryAfterSeconds * 1000) },
       });
     }
+    await recordSystemError("DELIVERY_FAILED");
     return "failed";
   }
 }
@@ -237,10 +239,11 @@ export async function runTelegramNotifications(now = new Date()) {
   )`;
   let cursor = "";
   while (hasTime()) {
+    if (!await db.systemSettings.count({ where: { id: 1, telegramEnabled: true, maintenance: false } })) return summary;
     // This scan discovers opted-in identities only. Each account's data and
     // delivery claims are read under the same connection authorization as chat.
     const connections = await db.telegramConnection.findMany({
-      where: { id: { gt: cursor }, user: { isDemo: false }, OR: [
+      where: { id: { gt: cursor }, user: { isDemo: false, suspended: false }, OR: [
         { billReminderDays: { not: null } }, { budgetReminderPercent: { not: null } }, { weeklyDigestDay: { not: null } }, { spendingAlerts: true },
         { user: { debts: { some: { dueOn: today, reminderConnectionId: { not: null } } } } },
       ] },

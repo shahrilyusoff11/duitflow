@@ -1,5 +1,61 @@
 # Decisions
 
+## 2026-12-28 — Single GitHub Super Admin
+
+Keep the existing Better Auth database session and the ordinary dashboard.
+After verification, match the user to the unique GitHub provider and
+account ID from the server-only `SYSTEM_ADMIN_GITHUB_ID`. A GitHub
+[numeric ID](https://docs.github.com/en/rest/users/users#get-a-user-using-their-id)
+survives renames. Reject lists, missing IDs, demo accounts, other providers
+and suspended users. There is no editable role, implicit first-user grant,
+impersonation or second sign-in. Each page, server action and admin DAL
+entry verifies its caller, following the
+[OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
+The session check is shared only within the request.
+
+The management layer reads operational counts and paginated account
+metadata. A target ID selects one non-demo account other than the caller.
+The caller always comes from the verified session. Guard changes by
+settings or account version and commit the audit event atomically. End
+sessions without suspending, or suspend and invalidate outstanding web
+sessions, Telegram approvals and link tokens. Restoration preserves
+financial data, the linked chat and user consent. The normal finance DAL
+continues to require the caller's own ID for all reads and writes.
+
+An additive migration seeds one settings row. Database triggers serialize
+signup and session insertion against policy changes while preserving the
+existing category trigger. Maintenance closes registration, restricts the
+web workspace to the owner and pauses Telegram including scheduled delivery.
+Existing sessions remain valid after maintenance. The bot switch also blocks
+linking, while users can still unlink. Skipped inbound updates retain DONE
+tombstones for the usual dedupe window. Announcements render as escaped
+text when the signed-in workspace loads.
+
+Telegram AI defaults to `SUPER_ADMIN_ONLY`. The bot uses the linked
+account's GitHub identity and the same server-side check as the web app.
+`OFF` excludes everyone, including the owner. `ALL_USERS` makes all linked
+users eligible. Personal consent, provider setup and quota still apply.
+Preserve consent when switching modes. The migration restricts an old
+global ON or untouched default to the owner, keeps an explicit OFF and
+retains the original audience for historical audit entries.
+
+Check eligibility on chat resolution, at quota reservation and before
+consuming results. A shared lock on the settings row orders reservations
+against mode changes. Once a change commits, excluded users cannot reserve
+more quota. Requests already authorized can incur charges. Never hold a
+database lock over the provider call. Count only project quota
+events to avoid double counting the matching user rows. Use the rolling
+24-hour window for quota and failures and Malaysian midnight for today.
+Read provider configuration locally. An explicit webhook check calls
+[getWebhookInfo](https://core.telegram.org/bots/api#getwebhookinfo) and
+returns only an address match and the pending count.
+
+Audit rows keep internal actor and target references, a fixed action code,
+the selected AI mode or switch state when applicable and a timestamp. Keep administrative
+history. Operational diagnostics store a fixed error code and timestamp
+without user identifiers and expire lazily in batches after 30 days.
+Reporting errors is best effort and cannot cause a second paid call.
+
 ## 2026-12-27 — Desktop workspace
 
 Keep the desktop breakpoint at 1025 CSS pixels. Use the existing summary,

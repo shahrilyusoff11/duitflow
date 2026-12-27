@@ -9,12 +9,17 @@ import type { PrismaClient } from "../../src/generated/prisma/client";
 
 const context = vi.hoisted(() => ({ requestHeaders: new Headers(), auth: undefined as DuitFlowAuth | undefined, database: undefined as PrismaClient | undefined }));
 vi.mock("server-only", () => ({}));
-vi.mock("next/headers", () => ({ headers: async () => context.requestHeaders }));
+vi.mock("next/headers", () => ({ headers: async () => context.requestHeaders, cookies: async () => new Map() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
 vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));
 
 import { getUserProfile } from "../../src/lib/auth/profile";
-import { requireUser } from "../../src/lib/auth/session";
+import { requireUser, requireAdmin } from "../../src/lib/auth/session";
+import { adminAccounts, adminEvents, adminOverview, changeSystem } from "@/lib/admin/dal";
+import { applyAdminChange, inspectWebhook } from "@/app/(protected)/admin/actions";
+import { listCategories, createCategory } from "@/lib/finance/dal";
+import { getTelegramCategories, resolveTelegramUser } from "@/lib/telegram/dal";
 
 const environment = {
   BETTER_AUTH_URL: "http://localhost:3000",
@@ -35,6 +40,11 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   context.requestHeaders = new Headers();
+  vi.stubEnv("SYSTEM_ADMIN_GITHUB_ID", "12345");
+  await database.prisma.systemSettings.update({ where: { id: 1 }, data: {
+    signupEnabled: true, maintenance: false, aiMode: "SUPER_ADMIN_ONLY", telegramEnabled: true, version: 0, announcement: "",
+  } });
+  await database.prisma.systemEvent.deleteMany();
   await database.prisma.$executeRaw`TRUNCATE "User", "RateLimitEvent", "Verification" CASCADE`;
 });
 
@@ -189,9 +199,128 @@ describe("OAuth HTTP boundary", () => {
       expect(account.accessToken).not.toBe("synthetic-provider-token");
       const activeSession = await handle(request("/get-session", "GET", undefined, responseCookies(callback)));
       expect((await activeSession.json()).user.email).toBe("oauth@example.test");
+      context.requestHeaders = new Headers({ cookie: responseCookies(callback) });
+      expect((await requireAdmin()).id).toBe(account.userId);
       const replay = await handle(request(callbackPath, "GET", undefined, responseCookies(start)));
       expect(replay.headers.get("location")).toContain("/sign-in?error=oauth");
       expect(await database.prisma.user.count()).toBe(1);
     } finally { fetchMock.mockRestore(); }
+  });
+});
+
+describe("single GitHub owner with the regular finance boundary", () => {
+  async function ownerFixture() {
+    const owner = await createUser();
+    await database.prisma.account.create({ data: { providerId: "github", accountId: "12345", userId: owner.id } });
+    const cookie = await sessionFor(owner.id);
+    context.requestHeaders = new Headers({ cookie });
+    return { id: owner.id, cookie };
+  }
+  const turnOn = { operation: "AI", version: 0, mode: "ALL_USERS" };
+
+  it("denies unverified, wrong provider, demo, revoked and malformed identity checks", async () => {
+    await expect(requireAdmin()).rejects.toThrow("UNAUTHENTICATED");
+    const { id } = await ownerFixture();
+    for (const setting of ["", "12345,12346", "Alice", "012345", "12346"]) {
+      vi.stubEnv("SYSTEM_ADMIN_GITHUB_ID", setting);
+      await expect(adminOverview(id)).rejects.toThrow("FORBIDDEN");
+    }
+    vi.stubEnv("SYSTEM_ADMIN_GITHUB_ID", "12345");
+    await database.prisma.user.update({ where: { id }, data: { isDemo: true } });
+    await expect(changeSystem(id, turnOn)).rejects.toThrow("FORBIDDEN");
+    await database.prisma.user.update({ where: { id }, data: { isDemo: false } });
+    await database.prisma.account.updateMany({ where: { userId: id }, data: { providerId: "different" } });
+    await expect(requireAdmin()).rejects.toThrow("FORBIDDEN");
+    await database.prisma.session.deleteMany({ where: { userId: id } });
+    await expect(adminAccounts(id, 1)).rejects.toThrow("UNAUTHENTICATED");
+    expect((await applyAdminChange(turnOn)).ok).toBe(false);
+  });
+
+  it("rechecks actor for each action, restricts user metadata and keeps money private", async () => {
+    const { id } = await ownerFixture();
+    const bob = await createUser("Bob");
+    await createCategory(id, { name: "A private category", transactionType: "INCOME" });
+    expect(await listCategories(id)).toHaveLength(11);
+    await expect(listCategories(bob.id)).rejects.toThrow("FORBIDDEN");
+    await expect(getUserProfile(bob.id)).rejects.toThrow("FORBIDDEN");
+    const result = await adminAccounts(id, 1);
+    expect(result.rows).toHaveLength(2);
+    expect(JSON.stringify(result)).not.toMatch(/private category|token|github|deepseek/i);
+    await expect(changeSystem(id, { operation: "SUSPEND", target: id, version: 0 })).rejects.toThrow("FORBIDDEN");
+    await expect(changeSystem(id, { operation: "REVOKE", target: id, version: 0 })).rejects.toThrow("FORBIDDEN");
+    await expect(changeSystem(id, { ...turnOn, role: "admin" })).rejects.toThrow();
+    await expect(changeSystem(id, { ...turnOn, mode: "PUBLIC" })).rejects.toThrow();
+    await expect(changeSystem(id, { operation: "AI", enabled: true, version: 0 })).rejects.toThrow();
+    await expect(changeSystem(id, { operation: "ANNOUNCEMENT", text: "x".repeat(401), version: 0 })).rejects.toThrow();
+    context.requestHeaders = new Headers({ cookie: await sessionFor(bob.id) });
+    await expect(adminOverview(id)).rejects.toThrow("FORBIDDEN");
+    await expect(adminAccounts(bob.id, 1)).rejects.toThrow("FORBIDDEN");
+    await expect(adminEvents(bob.id, 1)).rejects.toThrow("FORBIDDEN");
+    await expect(changeSystem(bob.id, turnOn)).rejects.toThrow("FORBIDDEN");
+    expect((await applyAdminChange({ ...turnOn, actorId: id })).ok).toBe(false);
+    expect(await inspectWebhook()).toBe("Semakan webhook gagal.");
+    expect(await database.prisma.systemEvent.count()).toBe(0);
+  });
+
+  it("rejects stale changes, keeps plain announcements out of audit logs and blocks registration at insert", async () => {
+    const { id } = await ownerFixture();
+    const bob = await createUser("Bob");
+    expect((await adminOverview(id)).settings.aiMode).toBe("SUPER_ADMIN_ONLY");
+    expect((await applyAdminChange({ operation: "SIGNUP", enabled: false, version: 0 })).ok).toBe(true);
+    expect((await applyAdminChange(turnOn)).ok).toBe(false);
+    expect((await adminOverview(id)).settings.aiMode).toBe("SUPER_ADMIN_ONLY");
+    await expect(createUser("Closed")).rejects.toThrow();
+    await changeSystem(id, { operation: "ANNOUNCEMENT", text: "  <b>Test</b>  ", version: 1 });
+    const { rows } = await adminEvents(id, 1);
+    expect(rows).toHaveLength(2);
+    expect(JSON.stringify(rows)).not.toContain("Test");
+    const member = await sessionFor(bob.id);
+    context.requestHeaders = new Headers({ cookie: member });
+    expect((await requireUser()).announcement).toBe("<b>Test</b>");
+    expect(await listCategories(bob.id)).toHaveLength(10);
+  });
+
+  it("pauses pages, actions, get-session, new signups and bot access while keeping the owner in control", async () => {
+    const { id, cookie } = await ownerFixture();
+    const bob = await createUser("Bob");
+    const member = await sessionFor(bob.id);
+    await database.prisma.telegramConnection.create({ data: { userId: bob.id, telegramUserId: "77777" } });
+    await changeSystem(id, { operation: "MAINTENANCE", enabled: true, version: 0 });
+    expect((await requireUser(id)).maintenance).toBe(true);
+    await expect(createUser("Closed")).rejects.toThrow();
+    context.requestHeaders = new Headers({ cookie: member });
+    await expect(listCategories(bob.id)).rejects.toThrow("UNAUTHENTICATED");
+    expect(await (await handle(request("/get-session", "GET", undefined, member))).json()).toBeNull();
+    expect(await resolveTelegramUser("77777")).toBeNull();
+    context.requestHeaders = new Headers({ cookie });
+    await changeSystem(id, { operation: "MAINTENANCE", enabled: false, version: 1 });
+    expect((await resolveTelegramUser("77777"))?.id).toBe(bob.id);
+    context.requestHeaders = new Headers({ cookie: member });
+    expect((await requireUser()).id).toBe(bob.id);
+  });
+
+  it("revokes all sessions, blocks suspended logins and bot calls and never restores obsolete proposals", async () => {
+    const { id } = await ownerFixture();
+    const bob = await createUser("Bob");
+    await sessionFor(bob.id);
+    await sessionFor(bob.id);
+    await changeSystem(id, { operation: "REVOKE", target: bob.id, version: 0 });
+    expect(await database.prisma.session.count({ where: { userId: bob.id } })).toBe(0);
+    const old = await sessionFor(bob.id);
+    const link = { userId: bob.id, telegramUserId: "1777" };
+    await database.prisma.telegramConnection.create({ data: link });
+    await database.prisma.pendingTelegramAction.create({ data: { ...link, kind: "PROPOSAL", payload: { synthetic: true }, expiresAt: new Date(Date.now() + 50000) } });
+    await changeSystem(id, { operation: "SUSPEND", target: bob.id, version: 1 });
+    await expect(sessionFor(bob.id)).rejects.toThrow();
+    expect(await resolveTelegramUser("1777")).toBeNull();
+    await expect(getTelegramCategories(bob.id, "1777")).rejects.toThrow("TELEGRAM_NOT_LINKED");
+    await changeSystem(id, { operation: "RESTORE", target: bob.id, version: 2 });
+    expect(await getTelegramCategories(bob.id, "1777")).toHaveLength(10);
+    expect(await database.prisma.pendingTelegramAction.count({ where: { userId: bob.id, consumedAt: null } })).toBe(0);
+    expect((await adminEvents(id, 1)).rows.map(row => row.kind)).toEqual(["RESTORE", "SUSPEND", "REVOKE"]);
+    context.requestHeaders = new Headers({ cookie: old });
+    await expect(requireUser()).rejects.toThrow("UNAUTHENTICATED");
+    context.requestHeaders = new Headers({ cookie: await sessionFor(bob.id) });
+    expect((await requireUser()).id).toBe(bob.id);
   });
 });

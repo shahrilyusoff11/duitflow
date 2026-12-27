@@ -38,6 +38,27 @@ beforeEach(async () => {
 
 afterAll(async () => { await database?.close(); });
 
+it("defaults Telegram AI to the Super Admin and migrates explicit decisions and historical audit rows safely", async () => {
+  const currentMode = async (db: PGlite) => (await db.query<{ aiMode: string }>('SELECT "aiMode" FROM "SystemSettings"')).rows[0].aiMode;
+  expect(await currentMode(database)).toBe("SUPER_ADMIN_ONLY");
+  const migration = "20261228000001_telegram_ai_modes";
+  const db = await PGlite.create();
+  try {
+    await applyMigrations(db, migration);
+    const sql = await readFile(join(migrationRoot, migration, "migration.sql"), "utf8");
+    await db.exec(`INSERT INTO "SystemEvent" ("id", "kind", "actorId", "enabled")
+      VALUES ('a', 'AI', 'synthetic-admin', true), ('b', 'AI', 'synthetic-admin', false)`);
+    await db.exec(sql);
+    expect(await currentMode(db)).toBe("OFF");
+    const modes = await db.query<{ aiMode: string }>('SELECT "aiMode" FROM "SystemEvent" ORDER BY "id"');
+    expect(modes.rows.map(row => row.aiMode)).toEqual(["ALL_USERS", "OFF"]);
+    await expect(db.exec(`INSERT INTO "SystemEvent" ("id", "kind", "actorId", "enabled", "aiMode")
+      VALUES ('c', 'AI', 'synthetic-admin', true, 'OFF')`)).rejects.toThrow();
+    await db.exec('TRUNCATE "SystemSettings"; INSERT INTO "SystemSettings" DEFAULT VALUES');
+    expect(await currentMode(db)).toBe("SUPER_ADMIN_ONLY");
+  } finally { await db.close(); }
+});
+
 function insertTransaction(amount: string, categoryId = "alice-food", type = "EXPENSE", date = "2026-11-01") {
   return database.query(`
     INSERT INTO "Transaction" ("id", "userId", "categoryId", "type", "amount", "description", "occurredOn", "updatedAt")

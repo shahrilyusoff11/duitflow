@@ -16,6 +16,7 @@ vi.mock("@/lib/ai/provider", () => ({ deepseekProvider: () => ({ parse: context.
 vi.mock("@/lib/telegram/transport", () => ({ showTyping: vi.fn(async () => undefined), sendMessage: vi.fn(async () => undefined), answerCallbackQuery: vi.fn(async () => undefined), TelegramTransportError: class extends Error { retryable = true; } }));
 
 import { dialogueMemory } from "../../src/lib/telegram/dialogue-memory";
+import { adminEvents, adminOverview, changeSystem } from "@/lib/admin/dal";
 import * as telegram from "../../src/lib/telegram/dal";
 import { getAiSettings, setAiConsent } from "../../src/lib/ai/dal";
 import { mutateAiConsent } from "../../src/app/(protected)/settings/actions";
@@ -57,6 +58,9 @@ beforeAll(async () => {
   context.database = db.prisma; context.auth = createAuth(db.prisma, environment);
 });
 beforeEach(async () => {
+  vi.stubEnv("SYSTEM_ADMIN_GITHUB_ID", "74123456");
+  await db.prisma.systemSettings.update({ where: { id: 1 }, data: { aiMode: "ALL_USERS", telegramEnabled: true, maintenance: false, version: 0 } });
+  await db.prisma.systemEvent.deleteMany();
   await db.prisma.$executeRaw`TRUNCATE "User" CASCADE`;
   await db.prisma.telegramUpdate.deleteMany(); await db.prisma.rateLimitEvent.deleteMany();
   alice = (await db.prisma.user.create({ data: { name: "Synthetic Alice", email: "alice@example.test" } })).id;
@@ -788,6 +792,104 @@ describe("opt-in Telegram conversations", () => {
 });
 
 describe("webhook -> mocked AI -> scoped approval -> real Prisma/PostgreSQL", () => {
+  it("limits all paid paths to the linked GitHub owner, still requires consent, and audits every audience", async () => {
+    await db.prisma.account.createMany({ data: [
+      { userId: alice, providerId: "github", accountId: "74123456" },
+      { userId: bob, providerId: "github", accountId: "74123457" },
+      { userId: bob, providerId: "other", accountId: "74123456" },
+    ] });
+    await connect();
+    // A Telegram sender ID equal to the configured GitHub ID grants nothing.
+    const other = "74123456";
+    await connect(bob, other);
+    await db.prisma.user.update({ where: { id: bob }, data: {
+      deepseekChatEnabled: true, deepseekAssistantEnabled: true, deepseekFreeChatEnabled: true,
+    } });
+    await changeSystem(alice, { operation: "AI", mode: "SUPER_ADMIN_ONLY", version: 0 });
+    const member = (await telegram.resolveTelegramUser(other))!;
+    const owner = (await telegram.resolveTelegramUser(sender))!;
+    expect(member).toMatchObject({ aiEnabled: false, assistant: false, freeChat: false });
+    expect(owner.aiEnabled).toBe(true);
+    expect(await telegram.consumeTelegramAiAttempt(alice, sender, 2, 30, owner.connectionId)).toBe(false);
+    for (const [assistant, free] of [[false, false], [true, false], [true, true]]) {
+      expect(await telegram.consumeTelegramAiAttempt(bob, other, 2, 30, member.connectionId, assistant, free)).toBe(false);
+    }
+    const question = "What is an emergency fund?";
+    expect((await deliver(message(5001, question, other))).status).toBe(200);
+    expect((await deliver(message(5002, "Makan RM12", other))).status).toBe(200);
+    expect((await telegram.getPendingAction(bob, other))?.kind).toBe("PROPOSAL");
+    expect(context.parse).not.toHaveBeenCalled();
+    expect(await db.prisma.rateLimitEvent.count({ where: { bucket: { startsWith: "ai:" } } })).toBe(0);
+    await setAiConsent(alice, true);
+    await setAiConsent(alice, true, "free");
+    context.parse.mockResolvedValue(JSON.stringify({ intent: "explain", text: "Synthetic answer" }));
+    expect((await deliver(message(5003, question))).status).toBe(200);
+    expect(context.parse).toHaveBeenCalledOnce();
+    expect(vi.mocked(sendMessage).mock.lastCall?.[1]).toBe("Synthetic answer");
+    expect((await adminOverview(alice)).dialogue).toBe(1);
+    await changeSystem(alice, { operation: "AI", mode: "OFF", version: 1 });
+    expect((await deliver(message(5004, question))).status).toBe(200);
+    expect(context.parse).toHaveBeenCalledOnce();
+    expect(await telegram.consumeTelegramAiAttempt(alice, sender, 2, 30, owner.connectionId, true, true)).toBe(false);
+    await changeSystem(alice, { operation: "AI", mode: "ALL_USERS", version: 2 });
+    expect((await telegram.resolveTelegramUser(other))?.freeChat).toBe(true);
+    expect((await deliver(message(5005, "/cancel", other))).status).toBe(200);
+    expect((await deliver(message(5006, question, other))).status).toBe(200);
+    expect(context.parse).toHaveBeenCalledTimes(2);
+    expect((await adminEvents(alice, 1)).rows.map(row => row.aiMode)).toEqual(["ALL_USERS", "OFF", "SUPER_ADMIN_ONLY"]);
+  });
+
+  it("rechecks an in-flight reply after narrowing access, and fails closed for missing or changed GitHub identity", async () => {
+    await db.prisma.account.create({ data: { userId: alice, providerId: "github", accountId: "74123456" } });
+    await connect();
+    await connect(bob, bobSender);
+    await db.prisma.user.updateMany({ data: { deepseekChatEnabled: true, deepseekAssistantEnabled: true, deepseekFreeChatEnabled: true } });
+    context.parse.mockImplementationOnce(async () => {
+      await changeSystem(alice, { operation: "AI", mode: "SUPER_ADMIN_ONLY", version: 0 });
+      return JSON.stringify({ intent: "answer", text: "Do not deliver this reply" });
+    });
+    expect((await deliver(message(5007, "What is an emergency fund?", bobSender))).status).toBe(200);
+    expect(context.parse).toHaveBeenCalledOnce();
+    expect(JSON.stringify(vi.mocked(sendMessage).mock.calls)).not.toContain("Do not deliver this reply");
+    const link = (await telegram.resolveTelegramUser(sender))!;
+    expect(link.aiEnabled).toBe(true);
+    for (const id of ["", "74123456,123", "912345"]) {
+      vi.stubEnv("SYSTEM_ADMIN_GITHUB_ID", id);
+      expect((await telegram.resolveTelegramUser(sender))?.aiEnabled).toBe(false);
+      expect(await telegram.consumeTelegramAiAttempt(alice, sender, 2, 30, link.connectionId)).toBe(false);
+      expect(await telegram.canUseAiResult(alice, sender, { connectionId: link.connectionId, updateId: 5008 }, "free")).toBe(false);
+    }
+  });
+
+  it("stops all paid modes at the shared quota gate, keeps local intake and preserves opt-in", async () => {
+    await db.prisma.account.create({ data: { userId: alice, providerId: "github", accountId: "74123456" } });
+    await connect(bob, bobSender);
+    await db.prisma.user.update({ where: { id: bob }, data: { deepseekChatEnabled: true, deepseekAssistantEnabled: true, deepseekFreeChatEnabled: true } });
+    const link = (await telegram.resolveTelegramUser(bobSender))!;
+    await changeSystem(alice, { operation: "AI", mode: "OFF", version: 0 });
+    for (const [assistant, free] of [[false, false], [true, false], [true, true]]) {
+      expect(await telegram.consumeTelegramAiAttempt(bob, bobSender, 2, 30, link.connectionId, assistant, free)).toBe(false);
+    }
+    expect(await telegram.canUseAiResult(bob, bobSender, { connectionId: link.connectionId, updateId: 1180 }, "free")).toBe(false);
+    const text = "What is an emergency fund?";
+    expect((await deliver(message(1181, text, bobSender))).status).toBe(200);
+    expect((await deliver(message(1182, "/balance", bobSender))).status).toBe(200);
+    expect(vi.mocked(sendMessage).mock.lastCall?.[1]).toContain("RM");
+    expect(context.parse).not.toHaveBeenCalled();
+    expect(await db.prisma.rateLimitEvent.count({ where: { bucket: { startsWith: "ai:" } } })).toBe(0);
+    await changeSystem(alice, { operation: "AI", mode: "ALL_USERS", version: 1 });
+    expect((await telegram.resolveTelegramUser(bobSender))?.freeChat).toBe(true);
+    context.parse.mockRejectedValueOnce(new Error("synthetic private error"));
+    expect((await deliver(message(1183, text, bobSender))).status).toBe(200);
+    expect(context.parse).toHaveBeenCalledTimes(1);
+    const overview = await adminOverview(alice);
+    expect(overview).toMatchObject({ users: 2, linked: 1, parse: 0, dialogue: 1, failures: 1 });
+    expect(JSON.stringify(await db.prisma.systemEvent.findMany())).not.toMatch(/synthetic private|emergency|987654321/);
+    await changeSystem(alice, { operation: "AI", mode: "OFF", version: 2 });
+    expect((await deliver(message(1184, "Makan RM12", bobSender))).status).toBe(200);
+    expect((await telegram.getPendingAction(bob, bobSender))?.kind).toBe("PROPOSAL");
+    expect(context.parse).toHaveBeenCalledTimes(1);
+  });
   it("uses deterministic intake with only legacy consent, with no API or quota event", async () => {
     await db.prisma.user.update({ where: { id: alice }, data: { aiParsingEnabled: true, deepseekParsingEnabled: true } });
     await connect();

@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
+import { recordSystemError } from "@/lib/admin/events";
 import { getTelegramConfig, isTelegramConfigured } from "@/lib/config/telegram";
 import { telegramUpdateSchema, isPrivateTelegramUpdate } from "@/lib/telegram/update";
 import { claimTelegramUpdate, cleanupTelegramState, finishTelegramUpdate } from "@/lib/telegram/state";
@@ -62,6 +63,7 @@ export async function POST(request: Request): Promise<Response> {
     await processTelegramUpdate(update);
     if (!await finishTelegramUpdate(lease, "DONE")) throw new Error("TELEGRAM_LEASE_LOST");
   } catch (error) {
+    if (lease) await recordSystemError(error instanceof TelegramTransportError ? "DELIVERY_FAILED" : "WEBHOOK_FAILED");
     if (lease && error instanceof TelegramTransportError && !error.retryable) {
       // For example, a user blocked the bot: retrying cannot deliver the reply.
       try { if (!await finishTelegramUpdate(lease, "DONE")) return new Response(null, { status: 503 }); } catch { return new Response(null, { status: 503 }); }

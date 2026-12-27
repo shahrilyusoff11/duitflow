@@ -8,7 +8,7 @@ import { Brand } from "@/components/brand";
 import { LanguageToggle } from "@/components/language";
 import { ThemeToggle } from "@/components/theme-toggle";
 import "./sign-in.css";
-import { userFromHeaders } from "@/lib/auth/session";
+import { signInPolicy, userFromHeaders } from "@/lib/auth/session";
 import { isAuthConfigured } from "@/lib/config/auth";
 
 export async function generateMetadata() {
@@ -20,6 +20,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const t = await getTranslations();
   if (await userFromHeaders(await headers())) redirect("/dashboard");
   const available = isAuthConfigured(process.env);
+  const policy = await signInPolicy();
   const { error } = await searchParams;
   return <main className="signin-page">
     <div className="site-header wrap">
@@ -39,7 +40,10 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     <section className="auth-card" aria-labelledby="signin-title">
       <p className="kicker">{t("Ruang peribadi")}</p>
       <h1 id="signin-title">{t("Log masuk ke")}<br /><span>DuitFlow.</span></h1>
-      <p className="auth-description">{t("Gunakan GitHub untuk log masuk atau cipta akaun DuitFlow anda.")}</p>
+      <p className="auth-description">{policy?.maintenance
+        ? t("DuitFlow sedang diselenggara. Hanya pentadbir boleh masuk buat sementara waktu.")
+        : policy?.signupEnabled === false ? t("Pendaftaran baharu ditutup. Akaun sedia ada boleh log masuk melalui GitHub.")
+        : t("Gunakan GitHub untuk log masuk atau cipta akaun DuitFlow anda.")}</p>
       {error && <p className="notice" role="alert">{t("Log masuk tidak berjaya. Sila cuba lagi.")}</p>}
       {!available && <p className="notice" role="status">{t("Log masuk belum tersedia. Sila cuba lagi sebentar.")}</p>}
       <SignInButton available={available} />

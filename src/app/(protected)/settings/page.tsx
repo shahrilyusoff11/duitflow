@@ -18,8 +18,9 @@ export default async function SettingsPage() {
   const t = await getTranslations();
   const user = await requirePageUser();
   const [connection, ai] = await Promise.all([getTelegramSettings(user.id), getAiSettings(user.id)]);
-  const aiAvailable = getAiConfig(process.env) !== null;
-  const configured = isTelegramConfigured(process.env);
+  const botEnabled = user.telegramEnabled && !user.maintenance;
+  const aiAvailable = botEnabled && user.aiEnabled && getAiConfig(process.env) !== null;
+  const configured = botEnabled && isTelegramConfigured(process.env);
   const linked = connection.telegramUserId !== null;
   return <>
     <header className="workspace-heading"><h1 className="account-title">{t("Tetapan")}</h1></header>
@@ -47,7 +48,8 @@ export default async function SettingsPage() {
           <strong data-enabled={linked}>{linked ? t("Disambungkan") : t("Belum disambungkan")}</strong>
         </header>
         {linked && connection.linkedAt && <p>{t("Dipautkan pada")} {new Intl.DateTimeFormat(t.locale, { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" }).format(new Date(connection.linkedAt))}.</p>}
-        {!configured && <p>{t("Telegram belum dikonfigurasi oleh pemilik aplikasi. Fungsi kewangan web kekal tersedia.")}</p>}
+        {!botEnabled ? <p>{t("Pentadbir menjeda bot Telegram. Anda masih boleh memutuskan sambungan.")}</p>
+          : !configured && <p>{t("Telegram belum dikonfigurasi oleh pemilik aplikasi. Fungsi kewangan web kekal tersedia.")}</p>}
         {!linked && <p>{t("Jana pautan dan buka bot dalam chat peribadi. Tekan")} <strong>{t("Mula")}</strong>{t(", kemudian masukkan kod daripada bot di sini.")}</p>}
         <p><strong>{t("Tetapan bahasa bot")}</strong></p>
         <p>{t("Dalam chat peribadi, taip")} <code>/language en</code> {t("untuk English atau")} <code>/bahasa ms</code> {t("untuk Bahasa Melayu. Sahkan perubahan dalam chat.")}</p>
@@ -74,7 +76,11 @@ export default async function SettingsPage() {
             <h3><Icon name="lock" />{t("Tafsiran mesej Telegram oleh DeepSeek")}</h3>
             <strong data-enabled={ai.deepseekChatEnabled}>{ai.deepseekChatEnabled ? t("Dihidupkan") : t("Dimatikan")}</strong>
           </header>
-          <p>AI {aiAvailable ? t("tersedia") : t("belum tersedia; peraturan tempatan digunakan")}.</p>
+          {user.aiMode === "SUPER_ADMIN_ONLY" && botEnabled
+            ? <p>{user.admin ? t("Mod Super Admin sahaja aktif. Semak pautan Telegram dan persetujuan anda di sini.")
+              : t("AI Telegram dihadkan kepada Super Admin. Pilihan anda disimpan dan arahan tempatan kekal tersedia.")}</p>
+            : (!user.aiEnabled || !botEnabled) && <p>{t("Pentadbir menjeda AI Telegram. Pilihan anda disimpan untuk digunakan apabila AI tersedia semula.")}</p>}
+          {botEnabled && <p>AI {aiAvailable ? t("tersedia") : t("belum tersedia; peraturan tempatan digunakan")}.</p>}
           <p><strong>{t("Data yang dikongsi.")}</strong> {t("Jika peraturan tempatan kurang pasti dan anda bersetuju, DeepSeek Flash menerima susunan perkataan BM dan Inggeris yang dikenali dalam mesej semasa serta senarai kategori umum. Amaun, tarikh, nama kategori tersuai dan bahagian lain diganti dengan penanda. Mesej dengan corak rahsia atau maklumat bank diproses secara tempatan.")}</p>
           <p><strong>{t("Data yang kekal di DuitFlow.")}</strong> {t("DuitFlow memadankan penanda dan menyimpan identiti akaun, konteks chat, rekod kewangan serta hasil carian. Persetujuan ini dimatikan secara lalai, termasuk untuk pengguna yang pernah menghidupkan cadangan kategori DeepSeek.")}</p>
           <p>{t("DeepSeek menggunakan cache untuk permintaan API. Mesej dan balasan juga disimpan dalam chat awan Telegram. Elakkan maklumat sensitif, termasuk butiran bank.")}</p>

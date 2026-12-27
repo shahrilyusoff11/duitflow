@@ -15,7 +15,7 @@ import { sensitiveInput } from "./text";
 
 type Topic = HistoryQuery | FinanceTopicQuery | null;
 type RouteInput = {
-  user: { id: string; connectionId: string; assistant: boolean; freeChat: boolean };
+  user: { id: string; connectionId: string; assistant: boolean; freeChat: boolean; aiEnabled?: boolean };
   sender: string; updateId: number; now: Date;
   message: string; original: string; categories: TelegramCategory[]; local: ParseResult | null;
   // These properties describe the current turn, not a model permission.
@@ -30,7 +30,7 @@ type RouteInput = {
 export async function routeTurn(input: RouteInput) {
   const { user, sender, message, original, categories, updateId, now, local } = input;
   const { id, connectionId } = user;
-  const enabled = getAiConfig(process.env);
+  const enabled = user.aiEnabled !== false && getAiConfig(process.env);
   const eligible = input.eligible && !sensitiveInput.test(original);
   const freeText = user.freeChat && eligible && !input.namedLookup
     ? prepareDialogue(original, categories, input.financial) : null;
