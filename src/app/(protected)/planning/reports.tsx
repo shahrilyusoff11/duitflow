@@ -23,6 +23,11 @@ export async function Annual({ userId, year }: { userId: string; year: string })
       </form>
     </header>
     <Figures items={[[t("Pendapatan"), data.income], [t("Perbelanjaan"), data.expense], [t("Bersih"), data.net]]} />
+    {data.plans.length > 0 && <nav className="plan-buttons" aria-label={t("Laporan bulanan")}>
+      <strong>{t("Laporan bulanan")}</strong>
+      {data.plans.map(period => <Link key={period} className="quiet-button" prefetch={false}
+        href={"/dashboard?month=" + period + "&report=monthly#monthly-report"}>{month(period)} <Icon name="arrow" size={14} /></Link>)}
+    </nav>}
     <div className="plan-columns">
       <section className="account-card">
         <div className="legend"><span>{t("Pendapatan")}</span><span>{t("Perbelanjaan")}</span></div>

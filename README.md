@@ -366,7 +366,7 @@ The public demo has no access to these tools.
 
 | Tool | How to use it |
 | --- | --- |
-| [Bajet Bulanan](#monthly-budget-notes) | Type or paste a plan, try different amounts, check off commitments and compare groups with recorded expenses. |
+| [Bajet Bulanan](#monthly-budget-notes) | Type or paste a plan. Keep a private checklist or link a month to dashboard estimates, payments, reports and Telegram. |
 | Hutang & piutang | Choose who owes whom, enter the original amount, and optionally set a due date and request a Telegram reminder. Record partial payments and review the remaining amount and history. |
 | Pecah bil | Enter a bill you paid and up to 20 other people. Review equal shares before saving. Each friend gets a receivable. Pick a category to record just your own share as an expense. If you already entered the full bill, edit that entry instead. |
 | Tabung | Set a target, amount saved and optional monthly contribution. Add contributions or edit the total. Web and Telegram goals with the same name count separately. Web goals survive unlinking. Choosing Telegram stores the goal in the linked profile, which is deleted on unlink. |
@@ -400,15 +400,50 @@ Check the month and preview. **Guna dalam draf** appends items and uses
 the pasted salary if supplied. Original notes stay in memory. Printed totals
 are ignored. Edit up to 40 groups and 200 items, then choose **Simpan bajet**
 to keep the changes or **Batal** to discard them. In an empty month, copying
-the previous month resets checkmarks and payment links.
+the previous month resets checkmarks and receipt links. Review the copied
+mode and source selections before saving. Pasting an existing item with the
+same group, name and amount asks for confirmation.
 
 Checkmarks track the planned amounts. They never move money or create
 ledger entries. Select a comparison category once per month to see its
 spending in a group. After saving, use **Rekod bayaran** to link a
 same-amount expense from that month or confirm a new expense. Linked
 expenses count in their own group only. Unlinking keeps the transaction.
-These notes are independent of recurring bills, category limits, savings
-goals and the salary planner's daily forecast.
+**Manual** is the default for existing and new notes. It leaves dashboard
+and Telegram forecasts alone. Switching back to Manual pauses source
+links and keeps all real transactions, repayments and goal balances.
+
+#### Integrated monthly plans
+
+Choose **Bersepadu** for the selected month. Accept **Cadangan** or select
+an expense category, recurring bill, outgoing debt or savings goal on an
+item. Confirm **Simpan bajet**. A suggestion has no effect on its own.
+Unlinked items can remain a checklist. For a recorded payment, select its
+source or link the receipt so it can be identified within the plan.
+
+- **Dashboard** shows planned salary, commitments, savings, paid and
+  outstanding amounts. Expand **Laporan bulanan** to compare groups.
+  **Laporan tahunan** links to each integrated month. An empty salary uses
+  the repeating salary or, if absent, recorded income for that month.
+- **Baki bebas dijangka** starts with salary less commitments and savings.
+  Only excess and unallocated outflows reduce it further. Spending RM 18
+  from an RM 75 food allocation leaves RM 57 for food. The free amount
+  stays the same. The daily estimate covers today through month-end in
+  Malaysia. An active **Baki hari ini** window takes priority for daily
+  guidance. Recorded net still comes from ledger entries.
+- Each receipt is allocated first, then linked bills, then remaining
+  category spending. Group categories fill unlinked items in order. An
+  explicit category budget takes priority in category views and alerts.
+  Without one the linked category allocation supplies a read-only limit.
+  Neither creates an extra salary deduction.
+- Confirm bill payments, partial debt payments or goal deposits only
+  once. A bill posts one expense and advances the schedule. A repayment
+  reduces the debt. A deposit increases the goal. No bank transfers occur.
+  Only confirmed contributions tracked since this release count for goals.
+  Opening balances and old deposits are excluded.
+- In the linked private chat try `/komitmen`, `/monthly YYYY-MM`,
+  `/budget`, `/report` and `/ramal`. Approved spending can show the
+  remaining allocation. Manual notes stay out of Telegram replies.
 
 ### CSV format
 

@@ -23,6 +23,7 @@ import { POST } from "../../src/app/api/telegram/webhook/route";
 import { GET as runCron } from "../../src/app/api/telegram/notifications/route";
 import { mutateTelegram } from "../../src/app/(protected)/settings/actions";
 import * as updateState from "../../src/lib/telegram/state";
+import { getMonthlyPlan, saveMonthlyPlan } from "../../src/lib/finance/monthly-plan";
 import { parseDate, shiftMonth, todayInMalaysia } from "../../src/lib/finance/dates";
 import { listBills, recordBillPayment } from "../../src/lib/finance/dal";
 import { runTelegramNotifications } from "../../src/lib/telegram/notifications";
@@ -119,6 +120,32 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
   const press = async (id: string, code = "a", identity = sender) => {
     expect((await deliver(callbackUpdate(++sequence, id, Number(identity), code))).status).toBe(200);
   };
+  it("answers integrated commitments and reports category remaining after a single approved expense", async () => {
+    await connect();
+    const month = todayInMalaysia().slice(0, 7);
+    const draft = { integrated: true, salary: "421.10", groups: [{ name: "Canteen", categoryId: null, saving: false, items: [
+      { id: crypto.randomUUID(), name: "Meals", amount: "111.10", paid: false, link: { kind: "category", id: food } },
+    ] }] };
+    await saveMonthlyPlan(alice, { month, revision: null, draft });
+    expect(await send("Berapa lagi komitmen aku belum bayar bulan ni?")).toContain("Belum dibayar RM 111.10");
+    await send("Makan RM10.10");
+    const action = await pending();
+    await press(action.id);
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Baki RM 101.00");
+    await press(action.id);
+    expect(await db.prisma.transaction.count({ where: { userId: alice } })).toBe(1);
+    expect(await send("/ramal")).toContain("Baki bebas dijangka RM 310.00");
+    expect(await send("/komitmen")).toContain("Meals · RM 101.00");
+    expect(await send("/report")).toContain("Sebenar RM 10.10");
+    expect(await telegram.getTelegramBudgets(alice, sender, month)).toMatchObject([{ remaining: "101.00" }]);
+    expect(await telegram.queryTelegramFinance(alice, sender, { operation: "budget_status", period: month }))
+      .toMatchObject({ rows: [{ spent: "10.10", remaining: "101.00" }] });
+    expect(await telegram.queryTelegramFinance(alice, sender, { operation: "purchase_check", period: month,
+      categoryName: "Makanan & Minuman", amount: "1.01" })).toMatchObject({ budget: { after: "99.99" } });
+    await saveMonthlyPlan(alice, { month, revision: (await getMonthlyPlan(alice, month)).revision,
+      draft: { ...draft, integrated: false } });
+    expect(await send("/monthly")).toContain("Tiada bajet bersepadu");
+  });
   const tap = async (label: string | RegExp) => {
     const options = vi.mocked(sendMessage).mock.lastCall![2]!.inline_keyboard.flat();
     const button = options.find(row => typeof label === "string" ? row.text === label : label.test(row.text));

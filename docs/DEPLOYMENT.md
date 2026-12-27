@@ -1,5 +1,14 @@
 # Phase 5 deployment runbook — complete
 
+**Integrated monthly plans, 28 December 2026.** Review and apply only
+`20261228000003_integrated_monthly` on top of the 21 existing migrations
+before the authorized push to main. No provider or environment changes.
+The previous deployment `dpl_32VLRNTUKffyDGuYDeweBPvUoaYF` at `4d16e25`
+can read the expanded schema. Leave the additive columns and deposits
+intact on rollback. Avoid rewriting integrated plans from the older editor
+because it cannot preserve source selections. Verify migration checksums,
+the canonical commit and protected routes after release.
+
 **Monthly plans, 28 December 2026.** For the owner-approved push and
 production release, apply the reviewed additive migration
 `20261228000002_monthly_plan` before pushing to the connected main branch.

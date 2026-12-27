@@ -1,0 +1,82 @@
+import Link from "next/link";
+import { Icon } from "@/components/icon";
+import { PrivateAmount } from "./privacy";
+import { getTranslations } from "@/lib/i18n/server";
+import { monthRange } from "@/lib/finance/dates";
+import { Decimal, formatMyr } from "@/lib/finance/money";
+import type { IntegratedReport } from "@/lib/finance/monthly-read";
+import { linkedLimits } from "@/lib/finance/monthly-projection";
+import "./monthly-overview.css";
+
+function Money({ value }: { value: string }) {
+  return <PrivateAmount>{formatMyr(value)}</PrivateAmount>;
+}
+
+export async function MonthlyOverview({ plan, showDaily = true, limits = false, openReport = false }: {
+  plan: IntegratedReport; showDaily?: boolean; limits?: boolean; openReport?: boolean;
+}) {
+  const t = await getTranslations();
+  const title = t("Bajet bersepadu") + " · " + t.month.format(monthRange(plan.month).start);
+  const href = "/planning?tab=monthly&month=" + plan.month;
+  const salary = new Decimal(plan.salary);
+  const base = Decimal.max(1, salary, new Decimal(plan.committed).plus(plan.savings));
+  const share = (v: string) => new Decimal(v).div(base).mul(100).toFixed(2) + "%";
+  const cuts = new Decimal(plan.outside).plus(plan.over);
+  const open = plan.groups.flatMap(g => g.saving ? [] : g.items.filter(i => !i.checked));
+  const categories = linkedLimits(plan);
+  const totals = [
+    ...plan.groups.map(g => ({ label: g.name, planned: g.planned, actual: g.actual, balance: g.difference })),
+    { label: t("Luar bajet"), planned: null, actual: plan.outside, balance: null },
+    { label: t("Pendapatan"), planned: plan.salary, actual: plan.income, balance: null },
+    { label: t("Baki"), planned: plan.free, actual: plan.recordedBalance, balance: null },
+  ];
+  return <section className="integrated-overview" aria-label={title}>
+    <header><strong><Icon name="calendar" /><span>{title}</span></strong>
+      <Link className="inline-link" prefetch={false} href={href}>{t("Lihat bajet penuh")}<Icon name="arrow" size={16} /></Link>
+    </header>
+    <div className="integrated-figures">
+      <div className="integrated-hero" data-low={plan.projected.startsWith("-")}>
+        <span>{t("Baki bebas dijangka")}</span>
+        <strong><Money value={plan.projected} /></strong>
+        {showDaily && plan.daily && <span><Money value={plan.daily} /> {t("sehari hingga akhir bulan")}</span>}
+      </div>
+      <div className="integrated-split">
+        <div><b>{t("Gaji dirancang")}</b><b><Money value={plan.salary} /></b></div>
+        <PrivateAmount><div className="integrated-meter" aria-hidden="true">
+          <i style={{ width: share(plan.committed) }} /><i style={{ width: share(plan.savings) }} />
+        </div></PrivateAmount>
+        <div><span>{t("Komitmen")}</span><b><Money value={plan.committed} /></b></div>
+        <div><span>{t("Simpanan")}</span><b><Money value={plan.savings} /></b></div>
+        <div><span>{t("Baki dirancang")}</span><b><Money value={plan.free} /></b></div>
+      </div>
+      <div className="integrated-split">
+        <div><span>{t("Sudah dibayar")}</span><b><Money value={plan.paid} /></b></div>
+        <div><span>{t("Belum dibayar")} ({open.length})</span><b><Money value={plan.unpaid} /></b></div>
+        <div data-low={cuts.gt(0)}><span>{t("Lebihan dan luar bajet")}</span><b><Money value={cuts.toFixed(2)} /></b></div>
+      </div>
+    </div>
+    {limits && categories.length > 0 && <div className="integrated-limits">
+      <strong>{t("Peruntukan kategori dalam pelan")}</strong>
+      {categories.map(c => <div key={c.id}><span>{c.name}</span><b><Money value={c.spent} /> / <Money value={c.limit} /></b></div>)}
+      <p>{t("Had kategori yang ditetapkan berasingan tidak ditolak lagi daripada gaji.")}</p>
+    </div>}
+    <details id="monthly-report" open={openReport}><summary>{t("Laporan bulanan")} · {t("Rancangan dan rekod sebenar")}</summary>
+      {open.length > 0 && <p><b>{t("Belum dibayar")}</b> · {open.map(i => i.name).join(" · ")}</p>}
+      <div className="integrated-table" tabIndex={0}>
+        <table>
+          <thead><tr><th>{t("Kumpulan")}</th><th>{t("Dirancang")}</th><th>{t("Sebenar")}</th><th>{t("Baki peruntukan")}</th></tr></thead>
+          <tbody>
+            {totals.map((g, i) => <tr key={i}><th scope="row">{g.label}</th>
+              <td data-label={t("Dirancang")}>{g.planned ? <Money value={g.planned} /> : "—"}</td>
+              <td data-label={t("Sebenar")}><Money value={g.actual} /></td>
+              <td data-label={t("Baki peruntukan")} data-low={g.balance?.startsWith("-")}>
+                {g.balance ? <Money value={g.balance} /> : "—"}
+              </td></tr>)}
+          </tbody>
+        </table>
+      </div>
+      <p>{t("Baki sebenar menggunakan pendapatan direkod selepas belanja, bayaran hutang dan caruman tabung. Tanda manual hanya mengubah senarai semak.")}</p>
+      <p>{t("Baki bebas mengekalkan peruntukan yang belum digunakan. Hanya lebihan dan item luar bajet mengurangkannya.")}</p>
+    </details>
+  </section>;
+}

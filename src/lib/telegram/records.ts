@@ -9,6 +9,8 @@ import { activeBillNameTaken, getBillRestoration, lockLedgerRecord, nextLedgerTi
 import { paymentDateSchema } from "@/lib/finance/validation";
 import { monthRange, parseDate } from "@/lib/finance/dates";
 import { Decimal, formatMyr } from "@/lib/finance/money";
+import { trackChatSaving } from "@/lib/finance/monthly-sources";
+import { planningSchema } from "./schemas";
 import { historySchema, type HistoryQuery } from "@/lib/ai/schemas";
 import type { Focus } from "@/lib/ai/assistant";
 import { renderRecordedNet } from "@/lib/ai/render";
@@ -305,11 +307,18 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
       result.person, formatMyr(result.payment.amount.toFixed(2)), formatMyr(result.remaining)) };
   }
   if (payload.operation === "planning_memory") {
+    const prior = await tx.telegramConnection.findFirst({ where: { id: connectionId, userId, planningVersion: payload.version },
+      select: { planningMemory: true } });
+    if (!prior) return stale;
     const changed = await tx.telegramConnection.updateMany({
       where: { id: connectionId, userId, planningVersion: payload.version },
       data: { planningMemory: Object.keys(payload.next).length ? payload.next : Prisma.DbNull, planningVersion: { increment: 1 },
         ...((payload.field === "extendedChat" || payload.field === "all") && !payload.next.extendedChat ? { dialogue: null } : {}) },
     });
+    if (changed.count) {
+      if (payload.field === "all") await tx.monthlySaving.deleteMany({ where: { userId, goalId: { startsWith: "tg:" } } });
+      else await trackChatSaving(tx, userId, connectionId, planningSchema.parse(prior.planningMemory ?? {}), payload.next);
+    }
     if (changed.count && payload.field === "language") {
       return { kind: "MANAGED" as const, language: payload.next.language, message: payload.next.language === "en"
         ? "Language set to English. Type /help for examples or /bahasa ms for Bahasa Melayu."

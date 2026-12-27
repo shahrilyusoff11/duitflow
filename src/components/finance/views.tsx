@@ -67,7 +67,7 @@ export async function MonthPicker({ period }: { period: string }) {
   </nav>;
 }
 
-export async function BudgetStatus({ budget, compact = false }: { budget: Omit<Awaited<ReturnType<typeof listBudgets>>[number], "version">; compact?: boolean }) {
+export async function BudgetStatus({ budget, compact = false }: { budget: Omit<Awaited<ReturnType<typeof listBudgets>>[number], "version" | "fromPlan">; compact?: boolean }) {
   const t = await getTranslations();
   return <div className="budget-status" data-status={budget.status}>
     <div className="budget-usage"><strong>{budget.percent}%</strong><span>{t("digunakan")}</span></div>

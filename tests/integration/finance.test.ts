@@ -162,6 +162,102 @@ describe("monthly manual plans", () => {
   });
 });
 
+describe("integrated plans", () => {
+  const day = "2024-03-14";
+  const month = "2024-03";
+  const now = new Date(day + "T00:00:00Z");
+  const view = () => getMonthlyPlan(alice, month);
+  const dashboard = () => finance.getDashboard(alice, month, now);
+  const row = (kind: string, id: string, amount: string) => ({
+    id: crypto.randomUUID(), name: "Test " + kind, amount, paid: false, link: { kind, id },
+  });
+  it("reserves only the unused portion, isolates excess per source and follows edits, wallet and mode changes", async () => {
+    await savePlanning(alice, plan("salary", { salary: "3000", payday: "21", label: "Duplicated reserve", reserve: "450" }));
+    await savePlanning(alice, plan("addDebt", { openedOn: day, direction: "out", person: "Creditor", amount: "140" }));
+    await savePlanning(alice, plan("addGoal", { name: "Bike", target: "500", saved: "250" }));
+    const debt = (await getDebts(alice)).debts[0];
+    const goal = (await getGoals(alice)).rows[0];
+    const scheduled = await finance.createBill(alice, bill(expense, day, "12"));
+    const loan = row("debt", debt.id, "40"), food = row("category", expense, "125.01");
+    const billItem = row("bill", scheduled.id, "12"), saving = row("goal", goal.id, "25");
+    const draft = { integrated: true, salary: "222.01", groups: [
+      { name: "Costs", categoryId: null, saving: false, items: [loan, food, billItem] },
+      { name: "Saving", categoryId: null, saving: true, items: [saving] },
+    ] };
+    await saveMonthlyPlan(alice, { draft, revision: null, month });
+    expect((await dashboard()).integrated).toMatchObject({ projected: "20.00", daily: "1.11", unpaid: "177.01", deposits: "0.00" });
+    await changeWallet(alice, plan("toggle", { version: "0", enabled: "on" }));
+    await changeWallet(alice, plan("create", { version: "1", name: "A", kind: "BANK", opening: "400" }));
+    const wallet = { walletId: (await getWalletOptions(alice)).choices[0].id, walletVersion: "2" };
+    const post = async (itemId: string, amount: string, sourceVersion = 0) => {
+      const data = { operation: "source", month, revision: (await view()).revision, itemId, sourceVersion,
+        occurredOn: day, amount, ...wallet };
+      await postMonthlyPayment(alice, data);
+      await expect(postMonthlyPayment(alice, data)).rejects.toThrow("STALE");
+    };
+    await post(loan.id, "15");
+    expect((await getDebts(alice)).debts[0].remaining).toBe("125.00");
+    await expect(post(loan.id, "25", 0)).rejects.toThrow("STALE");
+    await post(loan.id, "25", 1);
+    await post(billItem.id, "12");
+    expect((await finance.getBill(alice, scheduled.id))?.nextDueOn).toBe("2024-04-14");
+    await post(saving.id, "25");
+    expect((await getGoals(alice)).rows[0].saved).toBe("275.00");
+    expect((await getWalletBook(alice)).total).toBe("348.00");
+    expect((await finance.listTransactions(alice)).total).toBe(1);
+    const receipt = await finance.createTransaction(alice, { ...transaction(expense, "20", day), ...wallet });
+    expect((await dashboard()).integrated).toMatchObject({ actual: "97.00", paid: "72.00", projected: "20.00", outside: "0.00" });
+    await finance.updateTransaction(alice, receipt.id, receipt.updatedAt, { ...transaction(expense, "131", day), ...wallet });
+    const other = (await finance.createCategory(alice, { name: "Coffee", transactionType: "EXPENSE" })).id;
+    await finance.createTransaction(alice, { ...transaction(other, "3.21", day), ...wallet });
+    const report = (await dashboard()).integrated!;
+    expect(report).toMatchObject({ paid: "177.01", over: "5.99", projected: "10.80", outside: "3.21", actual: "211.21" });
+    expect((await getSalary(alice, day)).integrated).toEqual(report);
+    expect((await annualReport(alice, "2024")).plans).toEqual([month]);
+    const budgets = await finance.getBudgetPlan(alice, month);
+    expect(budgets.integrated?.projected).toBe(report.projected);
+    expect(budgets.budgets).toMatchObject([{ spent: "131.00", limitAmount: "125.01", fromPlan: true }]);
+    await finance.createBudget(alice, { categoryId: expense, period: month, limitAmount: "200", warningAt: 70 });
+    const override = await dashboard();
+    expect(override.budgets).toMatchObject([{ spent: "143.00", limitAmount: "200.00", fromPlan: false }]);
+    expect(override.integrated).toEqual(report);
+    const previous = await view();
+    await saveMonthlyPlan(alice, { month, revision: previous.revision, draft: { ...draft, integrated: false } });
+    expect((await dashboard()).integrated).toBeNull();
+    expect((await getWalletBook(alice)).total).toBe("213.79");
+    await saveMonthlyPlan(alice, { month, revision: (await view()).revision, draft });
+    expect((await dashboard()).integrated).toEqual(report);
+  });
+
+  it("rejects a second binding for a bill receipt even if the request skips the UI", async () => {
+    const scheduled = await finance.createBill(alice, bill(expense, day, "12"));
+    const item = row("bill", scheduled.id, "12");
+    const other = { id: crypto.randomUUID(), name: "Cash", amount: "12", paid: false };
+    const draft = { integrated: true, salary: "", groups: [{ name: "Test", categoryId: null, saving: false, items: [item, other] }] };
+    await saveMonthlyPlan(alice, { month, revision: null, draft });
+    await postMonthlyPayment(alice, { operation: "source", month, revision: (await view()).revision,
+      itemId: item.id, amount: "12", sourceVersion: 0, occurredOn: day });
+    const receipt = await db.prisma.transaction.findFirstOrThrow({ where: { userId: alice } });
+    const key = { month, revision: (await view()).revision, itemId: other.id };
+    expect(await monthlyMatches(alice, key)).toEqual([]);
+    await expect(postMonthlyPayment(alice, { ...key, operation: "link", transactionId: receipt.id,
+      updatedAt: receipt.updatedAt.toISOString() })).rejects.toThrow("LINK_CONFLICT");
+    expect((await dashboard()).integrated).toMatchObject({ paid: "12.00", unpaid: "12.00", actual: "12.00" });
+  });
+
+  it("rejects foreign links, duplicate source bindings", async () => {
+    const save = (items: ReturnType<typeof row>[]) => saveMonthlyPlan(alice, {
+      month, revision: null, draft: { salary: "", integrated: true, groups: [{ name: "Test", saving: false, categoryId: null, items }] },
+    });
+    await expect(save([row("category", foreignCategory, "12")])).rejects.toThrow("STALE");
+    await expect(save([row("category", expense, "10"), row("category", expense, "11")])).rejects.toThrow("LINK_CONFLICT");
+    const foreign = await db.prisma.debt.create({ data: { userId: bob, openedOn: parseDate(day),
+      amount: "200", person: "Synthetic", receivable: false, note: "" } });
+    await expect(save([row("debt", foreign.id, "100")])).rejects.toThrow("STALE");
+    expect((await view()).draft).toBeNull();
+  });
+});
+
 describe("optional manual wallets", () => {
   const change = (operation: string, version: number, fields: Record<string, string>) =>
     changeWallet(alice, plan(operation, { version: String(version), ...fields }));

@@ -7,6 +7,8 @@ import { funds, withFunds } from "@/lib/telegram/funds";
 import { fundSchema, planningSchema, type Fund } from "@/lib/telegram/schemas";
 import { sensitiveInput } from "@/lib/telegram/text";
 import { authorize } from "./dal";
+import { chatGoalId, trackSaving } from "./monthly-sources";
+import { readIntegrated } from "./monthly-read";
 import { parseDate, todayInMalaysia } from "./dates";
 import { balance, createDebt, debtInput, recordRepayment, shortName, splitShares } from "./debts";
 import { formWallet, selectWallet, WalletError, zeroOrMoney } from "./wallet-core";
@@ -54,6 +56,7 @@ export async function getSalary(userId: string, today = todayInMalaysia()) {
   return getDatabase().$transaction(async tx => {
     const { estimate, expiredRevision, partial } = await readBalanceWindow(tx, userId, today);
     return { ...await readSalary(tx, userId, today), paydayBalance: estimate,
+      integrated: await readIntegrated(tx, userId, today.slice(0, 7), today),
       afterPayday: expiredRevision && partial ? { revision: expiredRevision, ...partial } : null };
   }, { isolationLevel: "RepeatableRead" });
 }
@@ -69,6 +72,10 @@ async function editGoal(tx: Tx, userId: string, form: FormData, operation: strin
   const current = goals.find(g => g.id === id && g.telegram === telegram);
   if (operation !== "addGoal" && (!current || current.version !== billVersionSchema.parse(form.get("version")))) throw new Error("STALE");
   const optional = (key: string) => form.get(key) || undefined;
+  if (operation === "deposit" && current) {
+    const goalId = telegram ? chatGoalId(link!.id, current.name) : current.id;
+    await trackSaving(tx, userId, goalId, moneySchema.parse(form.get("amount")));
+  }
   const next: Fund | undefined = operation === "deleteGoal" ? undefined : operation === "deposit"
     ? parsedFund.parse({ name: current!.name, target: current!.target, monthly: current!.monthly,
       saved: new Decimal(current!.saved ?? 0).plus(moneySchema.parse(form.get("amount"))).toFixed(2) })

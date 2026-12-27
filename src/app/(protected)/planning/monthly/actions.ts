@@ -16,13 +16,15 @@ export async function monthlyAction(operation: "save" | "matches" | "pay" | "rem
     else if (operation === "remove") await removeMonthlyPlan(user.id, input);
     else if (operation === "pay") {
       await postMonthlyPayment(user.id, input);
-      for (const path of ["/dashboard", "/budgets", "/transactions", "/wallets"]) revalidatePath(path);
+      for (const path of ["/transactions", "/wallets", "/bills"]) revalidatePath(path);
+      revalidatePath("/bills/[id]/payment", "page");
     } else throw new Error("INVALID");
-    revalidatePath("/planning");
+    for (const path of ["/planning", "/dashboard", "/budgets"]) revalidatePath(path);
     return { saved: true };
   } catch (e) {
     if (e instanceof AccessError) return { error: t("Sesi tidak sah. Sila log masuk semula.") };
     if (e instanceof WalletError) return { error: t("Dompet berubah. Muat semula dan semak pilihan anda.") };
+    if (e instanceof Error && e.message === "LINK_CONFLICT") return { error: t("Pilih setiap pautan sekali sahaja dalam satu bulan.") };
     if (e instanceof Error && e.message === "DUPLICATE") return { error: t("Bayaran serupa sudah direkod. Semak transaksi sedia ada.") };
     if (e instanceof Error && e.message === "LINKED") return { error: t("Putuskan pautan transaksi sebelum membuang item ini.") };
     if ((e instanceof Error && e.message === "STALE") || e instanceof Prisma.PrismaClientKnownRequestError) {

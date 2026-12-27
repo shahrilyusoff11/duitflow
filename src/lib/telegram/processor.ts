@@ -16,6 +16,7 @@ import { purchaseQuestion, purchaseTurn } from "./purchase";
 import { purchaseSchema } from "./schemas";
 import { planRequest } from "./planning";
 import { getPlanningMemory, planAnswer } from "./forecast";
+import { telegramMonthly } from "./monthly";
 import { localReview, scenarioAmount, type Focus, type Review } from "@/lib/ai/assistant";
 import { budgetInstruction } from "@/lib/ai/chat";
 import { financialLanguage } from "@/lib/ai/dialogue";
@@ -110,7 +111,7 @@ Bil dan ansuran
 • Aktifkan bil internet
 • Padam bil internet
 
-/balance · /budget · /report · /bills · /kategori
+/balance · /budget · /komitmen · /report · /bills · /kategori
 /peringatan · /mingguan · /amaran · /carta · /link
 /cancel — batal cadangan dan kosongkan konteks
 
@@ -382,7 +383,8 @@ async function processCallback(update: TelegramUpdate) {
       return;
     }
     notification = botText("Transaksi disimpan.");
-    await replyWithRecords(chatId, botText("Disimpan:\n{0}", saved.map((item, index) => `${index + 1}. ${item.description}: ${formatMyr(item.amount)} · ${item.categoryName} · ${item.occurredOn}`).join("\n")),
+    const feedback = saved.find(item => item.feedback)?.feedback;
+    await replyWithRecords(chatId, botText("Disimpan:\n{0}", saved.map((item, index) => `${index + 1}. ${item.description}: ${formatMyr(item.amount)} · ${item.categoryName} · ${item.occurredOn}`).join("\n")) + (feedback ? "\n\n" + feedback : ""),
       user, update.update_id, "transaction", saved.map((item) => item.id));
   } catch (error) {
     processingFailed = true;
@@ -496,10 +498,15 @@ async function processMessage(update: TelegramUpdate) {
       await replyWithRecords(chatId, billList(bills, todayInMalaysia()), user, update.update_id, "bill", bills.slice(0, 10).map((bill) => bill.id));
       return;
     }
-    if (!["balance", "budget", "report", "carta", "chart"].includes(operation)) { await reply(chatId, help()); return; }
+    if (!["balance", "budget", "report", "carta", "chart", "monthly", "komitmen"].includes(operation)) { await reply(chatId, help()); return; }
     const periodResult = monthSchema.safeParse(command[2]?.trim() ?? todayInMalaysia().slice(0, 7));
     if (!periodResult.success) { await reply(chatId, botText("Bulan tidak sah. Cuba /balance atau /balance 2026-11 (YYYY-MM, tahun 2000–2100).")); return; }
     const period = periodResult.data;
+    if (operation === "monthly" || operation === "komitmen") {
+      const content = await telegramMonthly(user.id, telegramUserId, user.connectionId, period);
+      await reply(chatId, content ?? botText("Tiada bajet bersepadu untuk {0}.", period), undefined, user);
+      return;
+    }
     let delivered: boolean;
     const rememberCommand = () => setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, update.update_id,
       operation === "budget" ? { operation: "budget_status", period }
@@ -507,7 +514,9 @@ async function processMessage(update: TelegramUpdate) {
         : { operation: "report_for_period", period, view: "FULL" }, new Date());
     if (operation === "budget") {
       const budgets = await getTelegramBudgets(user.id, telegramUserId, period);
-      delivered = await reply(chatId, budgets.length ? botText("Bajet {0}:\n{1}", period, budgets.map((row) => botText("{0}: belanja {1} / {2}; baki {3}", row.categoryName, formatMyr(row.spent), formatMyr(row.limitAmount), formatMyr(row.remaining))).join("\n")) : botText("Tiada bajet untuk {0}. Cuba ‘Bajet makan {1} RM400’.", period, period), undefined, user);
+      const integrated = await telegramMonthly(user.id, telegramUserId, user.connectionId, period, true);
+      const limits = budgets.length ? botText("Bajet {0}:\n{1}", period, budgets.map((row) => botText("{0}: belanja {1} / {2}; baki {3}", row.categoryName, formatMyr(row.spent), formatMyr(row.limitAmount), formatMyr(row.remaining))).join("\n")) : "";
+      delivered = await reply(chatId, [limits, integrated].filter(Boolean).join("\n\n") || botText("Tiada bajet untuk {0}. Cuba ‘Bajet makan {1} RM400’.", period, period), undefined, user);
     } else {
       const report = await getTelegramReport(user.id, telegramUserId, period);
       if (operation === "carta" || operation === "chart") {
@@ -525,7 +534,8 @@ async function processMessage(update: TelegramUpdate) {
         if (await reply(chatId, renderMonthlyReport(report, period, "FULL"), undefined, user)) await rememberCommand();
         return;
       }
-      const content = renderMonthlyReport(report, period, operation === "balance" ? "BALANCE" : "FULL");
+      const extra = operation === "report" && await telegramMonthly(user.id, telegramUserId, user.connectionId, period, true);
+      const content = renderMonthlyReport(report, period, operation === "balance" ? "BALANCE" : "FULL") + (extra ? "\n\n" + extra : "");
       delivered = operation === "report"
         ? await replyWithRecords(chatId, content, user, update.update_id, "transaction", report.recent.map((row) => row.id))
         : await reply(chatId, content, undefined, user);
@@ -868,6 +878,10 @@ async function processMessage(update: TelegramUpdate) {
       await setTelegramFinanceTopic(user.id, telegramUserId, user.connectionId, updateId,
         { operation: "account_view", period: result.period, tools, walletId }, now);
   };
+  if (!account && !mention.tag && !clarification && localTools(questionText)?.[0] === "monthly_plan") {
+    await answerAccount(["monthly_plan"]);
+    return;
+  }
   const next = !account && !mention.tag && !clarification && historyFollowup(questionText, now);
   const namedCategory = !account && !mention.tag && !clarification && !next && categoryFollowup(questionText, categories);
   // A price alone can answer a hypothetical check. Never steal a pending

@@ -19,6 +19,7 @@ import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { DailyAllowance, PaydayLink, PlanningOverview } from "@/components/finance/planning-overview";
 import { planningHref } from "@/components/finance/planning-links";
 import { BalanceRollover } from "./balance-rollover";
+import { MonthlyOverview } from "@/components/finance/monthly-overview";
 import "./activity.css";
 import "./overview.css";
 
@@ -27,7 +28,7 @@ export const metadata = { title: "Dashboard — DuitFlow" };
 export default async function DashboardPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getTranslations();
   const user = await requirePageUser();
-  const { month } = await searchParams;
+  const { month, report } = await searchParams;
   const now = new Date();
   const today = todayInMalaysia(now);
   const period = selectedMonth(month ?? today.slice(0, 7));
@@ -82,8 +83,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         ? <StartingSummary partial={planning.partialMonth} totals={dashboard} period={period} />
         : <Summary totals={dashboard} period={period} linkRecords />}
       {planning?.paydayBalance && <PaydayLink plan={planning.paydayBalance} />}
-      {planning?.salary && <DailyAllowance salary={planning.salary} />}
-      {planning && !planning.salary && !planning.paydayBalance && !planning.partialMonth && <PaydayLink plan={null} />}
+      {dashboard.integrated && <MonthlyOverview plan={dashboard.integrated} openReport={report === "monthly"} showDaily={!planning?.paydayBalance} />}
+      {!dashboard.integrated && planning?.salary && <DailyAllowance salary={planning.salary} />}
+      {!dashboard.integrated && planning && !planning.salary && !planning.paydayBalance && !planning.partialMonth && <PaydayLink plan={null} />}
       {wallets.enabled && <section className="overview-wallets" aria-label={t("Dompet")}>
         {wallets.rows.length <= 2 && <div className="wallet-strip desktop-only">
           <Link href="/wallets">{walletTotal}</Link>{walletLinks}

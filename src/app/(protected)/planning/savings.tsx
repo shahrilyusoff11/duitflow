@@ -1,4 +1,5 @@
 import { WalletSelect, WalletName } from "@/components/finance/wallet-select";
+import { MonthlyOverview } from "@/components/finance/monthly-overview";
 import Link from "next/link";
 import { getTranslations } from "@/lib/i18n/server";
 import { displayDate } from "@/lib/finance/dates";
@@ -103,7 +104,11 @@ export async function Salary({ userId, year, basis }: { userId: string; year: st
     </div>
     {useBalance ? <PaydayBalance data={data} /> : <>
       {data.paydayBalance && <p className="salary-notice">{t("Anggaran harian menggunakan baki permulaan hingga {0}. Pelan bulanan anda kekal.", displayDate(data.paydayBalance.end, t.locale))}</p>}
-      <MonthlySalary data={data} />
+      {data.integrated ? <>
+        <MonthlyOverview plan={data.integrated} showDaily={!data.paydayBalance} />
+        <p className="salary-notice">{t("Bajet bersepadu digunakan bulan ini. Pelan gaji biasa disimpan berasingan.")}</p>
+        <details><summary>{t("Pelan gaji biasa")}</summary><MonthlySalary data={data} /></details>
+      </> : <MonthlySalary data={data} />}
     </>}
   </>;
 }

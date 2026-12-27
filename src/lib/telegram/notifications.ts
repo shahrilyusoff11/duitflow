@@ -1,4 +1,5 @@
 import "server-only";
+import { readBotLimits } from "./monthly";
 import { balance } from "@/lib/finance/debts";
 import { recordSystemError } from "@/lib/admin/events";
 import { planningSchema } from "./schemas";
@@ -28,21 +29,6 @@ function plusDays(date: Date, count: number) {
   return result;
 }
 
-async function readBudgetRows(tx: Tx, userId: string, month: string, today: Date) {
-  const { start } = monthRange(month);
-  const budgets = await tx.budget.findMany({
-    where: { userId, year: start.getUTCFullYear(), month: start.getUTCMonth() + 1 },
-    select: { id: true, categoryId: true, limitAmount: true, category: { select: { name: true } } },
-    orderBy: { id: "asc" },
-  });
-  const totals = await tx.transaction.groupBy({
-    by: ["categoryId"],
-    where: { ...expenses(userId, start, plusDays(today, 1)), categoryId: { in: budgets.map((row) => row.categoryId) } },
-    _sum: { amount: true },
-  });
-  const spent = new Map(totals.map((row) => [row.categoryId, row._sum.amount ?? new Decimal(0)]));
-  return budgets.map((row) => ({ ...row, spent: spent.get(row.categoryId) ?? new Decimal(0) }));
-}
 
 async function readUpcomingBills(tx: Tx, userId: string, start: Date, end: Date) {
   const schedules = await tx.recurringBill.findMany({
@@ -126,7 +112,7 @@ async function collectEvents(tx: Tx, userId: string, settings: NotificationSetti
   const month = isoDate(today).slice(0, 7);
   const day = today.getUTCDay() || 7;
   const wantsDigest = settings.weeklyDigestDay !== null && day >= settings.weeklyDigestDay;
-  const budgets = wantsDigest || settings.budgetReminderPercent !== null ? await readBudgetRows(tx, userId, month, today) : [];
+  const budgets = wantsDigest || settings.budgetReminderPercent !== null ? await readBotLimits(tx, userId, month, undefined, plusDays(today, 1)) : [];
   const reminderDays = settings.billReminderDays === null ? 0 : settings.billReminderDays + 1;
   const horizon = Math.max(reminderDays, wantsDigest ? 7 : 0);
   const occurrences = horizon ? await readUpcomingBills(tx, userId, today, plusDays(today, horizon)) : [];

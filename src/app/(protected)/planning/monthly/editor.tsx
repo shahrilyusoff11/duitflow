@@ -12,6 +12,7 @@ import { ledgerHref, monthDates } from "@/lib/finance/ledger-links";
 import { Decimal } from "@/lib/finance/money";
 import { maxGroups, maxItems, summarizePlan, amountValue, type MonthlyDraft, type PlanGroup, type PlanItem } from "@/lib/finance/monthly-draft";
 import type { MonthlyView } from "@/lib/finance/monthly-plan";
+import { linkKey, projectMonth, suggestLink, type Target } from "@/lib/finance/monthly-projection";
 import { monthlyAction } from "./actions";
 import { Money, PasteDialog, PaymentDialog, type Payment } from "./dialogs";
 import "./monthly.css";
@@ -75,6 +76,18 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
   const [paste, setPaste] = useState(!!initial);
   const [payment, setPayment] = useState<Payment>();
   const summary = !dirty && data.summary ? data.summary : summarizePlan(draft, data);
+  const report = draft.integrated ? (!dirty && data.projection ? data.projection : projectMonth(draft, data.activity)) : null;
+  const free = report && !summary.invalid ? report.projected : summary.remaining;
+  const targets: Target[] = [...data.targets, ...categories.map(c => ({ ...c, kind: "category" as const, version: 0 }))];
+  const used = new Set(draft.groups.flatMap(g => [
+    ...(g.categoryId ? ["category:" + g.categoryId] : []),
+    ...g.items.flatMap(i => i.link ? [linkKey(i.link)] : []),
+  ]));
+  const targetName = (target: Target) => {
+    const label = target.kind === "category" ? t("Kategori") : target.kind === "debt" ? t("Hutang")
+      : target.kind === "bill" ? t("Bil") : t("Tabung") + (target.telegram ? " Telegram" : " Web");
+    return label + " · " + (target.kind === "category" ? t.category(target.name, target.id) : target.name);
+  };
   const warning = t("Tinggalkan draf tanpa menyimpan perubahan?");
   useDraftGuard(dirty, warning);
   useEffect(() => {
@@ -112,6 +125,11 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
   }
   function apply(note: MonthlyDraft, target: string, text: string) {
     if (month !== target) return go(target, text);
+    const same = note.groups.some(g => draft.groups.some(existing => existing.saving === g.saving &&
+      existing.name.trim().toLowerCase() === g.name.trim().toLowerCase() &&
+      g.items.some(item => existing.items.some(line => line.name.trim().toLowerCase() === item.name.trim().toLowerCase()
+        && amountValue(line.amount)?.eq(item.amount)))));
+    if (same && !window.confirm(t("Nama dan amaun yang sama sudah ada dalam kumpulan ini. Tambah juga sebagai item berasingan?"))) return;
     const groups = [...draft.groups.filter(g => g.items.some(filled)), ...note.groups];
     setPaste(false);
     clear();
@@ -119,7 +137,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
       setError(t("Had nota ialah 24,000 aksara, 40 kumpulan dan 200 item."));
       return;
     }
-    change({ salary: note.salary || draft.salary, groups });
+    change({ ...draft, salary: note.salary || draft.salary, groups });
   }
   function send(action: "save" | "matches" | "pay" | "remove", fields: object, selected?: Omit<Payment, "matches">) {
     if (busy) return;
@@ -162,9 +180,19 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
           <button className="quiet-button" onClick={() => setPaste(true)}><Icon name="book" size={17} />{t("Tampal dari Notes")}</button>
         </div>
       </div>
-      <div className="monthly-compact" data-negative={summary.remaining?.startsWith("-")}>
-        <a href="#monthly-summary"><span>{t("Baki gaji")}{dirty && " *"}</span>
-          <b><Money value={summary.remaining} /></b><Icon name="down" size={14} /></a>
+      <div className="monthly-mode">
+        <div role="group" aria-label={t("Mod bajet")}>
+          <button aria-pressed={!draft.integrated} onClick={() => { if (draft.integrated) change({ ...draft, integrated: false }); }}>
+            <Icon name="book" size={16} />{t("Manual")}</button>
+          <button aria-pressed={!!draft.integrated} onClick={() => { if (!draft.integrated) change({ ...draft, integrated: true }); }}>
+            <Icon name="net" size={16} />{t("Bersepadu")}</button>
+        </div>
+        <p>{report ? t("Pilih pautan untuk setiap item. Selepas disimpan, Dashboard dan Telegram menggunakan pelan ini untuk bulan ini.")
+          : t("Catatan peribadi. Pelan ini tidak mengubah anggaran Dashboard atau Telegram.")}</p>
+      </div>
+      <div className="monthly-compact" data-negative={free?.startsWith("-")}>
+        <a href="#monthly-summary"><span>{report ? t("Baki bebas dijangka") : t("Baki gaji")}{dirty && " *"}</span>
+          <b><Money value={free} /></b><Icon name="down" size={14} /></a>
         <button className="button" disabled={!dirty} onClick={save}>{t("Simpan")}</button>
       </div>
       <div className="plan-columns">
@@ -173,12 +201,15 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
             <label>{t("Gaji bersih")} <span>RM <AmountInput aria-label={t("Gaji bersih (MYR)")} inputMode="decimal" maxLength={80} value={draft.salary}
               aria-invalid={!!draft.salary.trim() && !amountValue(draft.salary)} placeholder="0.00" onChange={e => change({ ...draft, salary: e.target.value })} /></span></label>
             <p>{t("Taip terus dalam senarai. Tekan Enter selepas amaun untuk baris baharu.")}</p>
+            {report && !draft.salary && <p>{t("Tanpa gaji di sini, anggaran menggunakan Pelan gaji atau pendapatan direkod.")} <Money value={report.salary} /></p>}
           </div>
           {draft.groups.map((g, index) => {
             const lines = g.items.map(item => receipts.find(r => r.itemId === item.id));
             const linked = lines.some(Boolean);
             const category = categories.find(c => c.id === g.categoryId);
-            const { actual, remaining } = summary.comparisons[index];
+            const progress = report?.groups[index];
+            const actual = progress?.actual ?? summary.comparisons[index].actual;
+            const remaining = progress?.difference ?? summary.comparisons[index].remaining;
             function edit(id: string, patch: Partial<PlanItem>) {
               update(index, { items: g.items.map(i => i.id === id ? { ...i, ...patch } : i) });
             }
@@ -195,21 +226,33 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
               </header>
               <div className="monthly-options">
                 <select aria-label={t("Jenis kumpulan {0}", index + 1)} value={g.saving ? "saving" : "expense"} disabled={linked}
-                  onChange={e => update(index, { saving: e.target.value === "saving", categoryId: null })}>
+                  onChange={e => update(index, { saving: e.target.value === "saving", categoryId: null,
+                    items: g.items.map(i => ({ ...i, link: undefined })) })}>
                   <option value="expense">{t("Komitmen")}</option><option value="saving">{t("Simpanan")}</option>
                 </select>
                 {!g.saving && <select aria-label={t("Banding dengan kategori {0}", index + 1)} value={g.categoryId ?? ""}
                   onChange={e => update(index, { categoryId: e.target.value || null })}>
                   <option value="">{t("Banding dengan kategori…")}</option>
-                  {categories.map(c => <option key={c.id} value={c.id} disabled={draft.groups.some(other => other !== g && other.categoryId === c.id)}>{t.category(c.name, c.id)}</option>)}
+                  {categories.map(c => <option key={c.id} value={c.id} disabled={g.categoryId !== c.id && used.has("category:" + c.id)}>{t.category(c.name, c.id)}</option>)}
                 </select>}
               </div>
               {g.items.map((item, j) => {
                 const receipt = lines[j];
                 const name = item.name || String(j + 1);
                 const recordLabel = receipt ? t("Urus pautan {0}", name) : t("Rekod bayaran {0}", name);
-                return <div key={item.id} className="monthly-line" data-paid={item.paid}>
-                  <input type="checkbox" checked={item.paid} disabled={!!receipt}
+                const line = progress?.items[j];
+                const checked = line?.checked ?? item.paid;
+                const selected = item.link && linkKey(item.link);
+                const target = targets.find(o => linkKey(o) === selected);
+                const native = item.link && item.link.kind !== "category";
+                const choices = targets.filter(o => (o.kind === "goal") === g.saving &&
+                  (linkKey(o) === selected || !used.has(linkKey(o))));
+                const suggested = report && !item.link && !g.categoryId && !receipt && filled(item)
+                  ? suggestLink(item, g.saving, choices.filter(o => (o.kind !== "bill" || o.due?.startsWith(month)) && o.available !== "0.00"))
+                  : undefined;
+                const choose = (option?: Target) => edit(item.id, { link: option ? { kind: option.kind, id: option.id } : undefined });
+                return <div key={item.id} className="monthly-line" data-paid={checked}>
+                  <input type="checkbox" checked={checked} disabled={!!receipt || line?.tracked}
                     aria-label={g.saving ? t("Sudah disimpan {0}", name) : t("Sudah dibayar {0}", name)}
                     onChange={e => edit(item.id, { paid: e.target.checked })} />
                   <input id={"monthly-item-" + item.id} value={item.name} maxLength={120} placeholder={t("Nama item")}
@@ -225,7 +268,24 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
                     }} /></span>
                   <button className="monthly-icon" aria-label={t("Buang item {0}", name)} disabled={!!receipt}
                     onClick={() => update(index, { items: g.items.filter(i => i.id !== item.id) })}><Icon name="close" size={16} /></button>
-                  {revision && !g.saving && (receipt || month <= today.slice(0, 7)) && <div className="monthly-record">
+                  {!report && native && <div className="monthly-source"><span>{t("Pautan dijeda dalam mod Manual.")}</span></div>}
+                  {report && !receipt && <div className="monthly-source">
+                    <select aria-label={t("Pautan {0}", name)} value={selected ?? ""}
+                      onChange={e => choose(choices.find(o => linkKey(o) === e.target.value))}>
+                      <option value="">{g.categoryId ? t("Ikut kategori kumpulan") : t("Pilih pautan…")}</option>
+                      {selected && !target && <option value={selected}>{t("Pautan tidak tersedia")}</option>}
+                      {choices.map(o => <option key={linkKey(o)} value={linkKey(o)}>{targetName(o)}</option>)}
+                    </select>
+                    {suggested && <button type="button" onClick={() => choose(suggested)}>
+                      <Icon name="sparkle" size={14} />{t("Cadangan")} · {targetName(suggested)}</button>}
+                    {line?.tracked && !line.shared && <span>{t("Sebenar")} <b><Money value={line.actual} /></b></span>}
+                    {native && target && !checked && month <= today.slice(0, 7) && (target.kind === "bill" && !target.due?.startsWith(month)
+                      ? <Link className="text-link" href="/bills">{t("Semak jadual bil")}</Link>
+                      : target.available !== "0.00" && <button type="button" disabled={dirty} onClick={() =>
+                        setPayment({ item, categoryId: null, matches: [], source: target, left: line?.left })}>
+                        <Icon name="plus" size={14} />{g.saving ? t("Tambah simpanan") : t("Rekod bayaran")}</button>)}
+                  </div>}
+                  {revision && !g.saving && !native && (receipt || (!line?.tracked && month <= today.slice(0, 7))) && <div className="monthly-record">
                     {receipt && (receipt.amount ? <Link href={"/transactions/" + receipt.id} className="text-link">
                       <Money value={receipt.amount} /></Link> : <span>{t("Tiada dalam belanja bulan ini.")}</span>)}
                     <button aria-label={recordLabel} disabled={dirty} onClick={() => receipt ? setPayment({ item, categoryId: g.categoryId, matches: [] })
@@ -238,27 +298,29 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
                 <button disabled={count >= maxItems} onClick={() => add(index)}><Icon name="plus" size={16} />{t("Tambah item")}</button>
                 <strong>{t("Subtotal")} <Money value={summary.subtotals[index]} /></strong>
               </footer>
-              {(category || linked) && <div className="monthly-actual">
-                <span>{t("Belanja direkod")} <b><Money value={actual} /></b></span>
+              {(category || linked || report) && <div className="monthly-actual">
+                <span>{report ? t("Sebenar") : t("Belanja direkod")} <b><Money value={actual} /></b></span>
                 <span data-negative={remaining.startsWith("-")}>{t("Baki bajet")} <b><Money value={remaining} /></b></span>
               </div>}
             </section>;
           })}
           <button className="quiet-button monthly-add" disabled={draft.groups.length >= maxGroups || count >= maxItems}
             onClick={() => add()}><Icon name="plus" />{t("Tambah kumpulan")}</button>
-          <small>{t("Tanda semak hanya mengemas kini senarai. Simpan bajet untuk merekod atau memautkan bayaran.")}</small>
+          <small>{report ? t("Tanda item berpaut ikut rekod sebenar. Belanja kategori kumpulan mengisi item tanpa pautan mengikut turutan.")
+            : t("Tanda semak hanya mengemas kini senarai. Simpan bajet untuk merekod atau memautkan bayaran.")}</small>
         </div>
         <aside className="monthly-aside">
           <section className="account-card monthly-summary" id="monthly-summary">
-            <div className="monthly-balance" data-negative={summary.remaining?.startsWith("-")}>
-              <h2>{t("Baki gaji")}</h2>
-              <strong aria-live="polite"><Money value={summary.remaining} /></strong>
+            <div className="monthly-balance" data-negative={free?.startsWith("-")}>
+              <h2>{report ? t("Baki bebas dijangka") : t("Baki gaji")}</h2>
+              <strong aria-live="polite"><Money value={free} /></strong>
+              {report && <div>{t("Baki dirancang")} · <Money value={report.free} /></div>}
               {summary.percent && !hidden && <>
                 <div className="monthly-meter"><div style={{ width: new Decimal(summary.percent).clamp(0, 100).toFixed(2) + "%" }} /></div>
-                <div>{t("{0}% diperuntukkan", summary.percent)} · {summary.remaining?.startsWith("-") ? t("Bajet defisit")
-                  : summary.remaining === "0.00" ? t("Bajet seimbang") : t("Bajet positif")}</div>
+                <div>{t("{0}% diperuntukkan", summary.percent)} · {free?.startsWith("-") ? t("Bajet defisit")
+                  : free === "0.00" ? t("Bajet seimbang") : t("Bajet positif")}</div>
               </>}
-              {!summary.percent && <div>{summary.invalid ? t("Semak amaun yang ditanda.") : t("Isi gaji untuk melihat baki.")}</div>}
+              {!summary.percent && (!report || summary.invalid) && <div>{summary.invalid ? t("Semak amaun yang ditanda.") : t("Isi gaji untuk melihat baki.")}</div>}
             </div>
             <dl className="plan-list">
               <div><dt>{t("Komitmen")}</dt><dd><Money value={summary.commitments} /></dd></div>
@@ -267,9 +329,14 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
             </dl>
             <h3>{t("Senarai semak")}</h3>
             <dl className="plan-list">
-              <div><dt>{t("Sudah dibayar")}</dt><dd><Money value={summary.paid} /></dd></div>
-              <div><dt>{t("Belum dibayar")}</dt><dd><Money value={summary.outstanding} /></dd></div>
+              <div><dt>{t("Sudah dibayar")}</dt><dd><Money value={report?.paid ?? summary.paid} /></dd></div>
+              <div><dt>{t("Belum dibayar")}</dt><dd><Money value={report?.unpaid ?? summary.outstanding} /></dd></div>
+              {report && <>
+                <div><dt>{t("Lebihan belanja")}</dt><dd><Money value={report.over} /></dd></div>
+                <div><dt>{t("Luar bajet")}</dt><dd><Money value={report.outside} /></dd></div>
+              </>}
             </dl>
+            {report && !dirty && <Link className="monthly-ledger" href={"/dashboard?month=" + month + "&report=monthly#monthly-report"}>{t("Laporan bulanan")}<Icon name="arrow" size={16} /></Link>}
             <Link className="monthly-ledger" prefetch={false} href={ledgerHref({ ...monthDates(month), type: "EXPENSE" })}>
               {t("Belanja direkod")} <b><Money value={data.totalSpent} /></b><Icon name="arrow" size={16} /></Link>
           </section>

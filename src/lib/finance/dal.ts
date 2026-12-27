@@ -9,6 +9,8 @@ import {
 } from "./validation";
 import { matchedMonthRanges, monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
 import { readDashboardPlanning } from "./insights";
+import { readIntegrated, type IntegratedReport } from "./monthly-read";
+import { linkedLimits } from "./monthly-projection";
 import { budgetPercent, budgetProgress, Decimal } from "./money";
 import { billAfterPayment, billDueDate, billForecastWindow, billsDueBetween } from "./bill-schedule";
 import { activeBillNameTaken, lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment, saveBillPayment } from "./bill-payments";
@@ -408,15 +410,24 @@ async function categoryExpenses(tx: Prisma.TransactionClient, userId: string, st
   return new Map(groups.map((row) => [row.categoryId, row._sum.amount!.toFixed(2)]));
 }
 
-async function readBudgetProgress(tx: Prisma.TransactionClient, userId: string, period: string, categoryTotals?: Map<string, string>, categoryNames?: Map<string, string>) {
+async function readBudgetProgress(tx: Prisma.TransactionClient, userId: string, period: string, categoryTotals?: Map<string, string>,
+  categoryNames?: Map<string, string>, integrated?: IntegratedReport | null) {
   const { start, end } = monthRange(period);
   const budgets = await readBudgetLimits(tx, userId, period, categoryNames);
   const spent = categoryTotals ?? await categoryExpenses(tx, userId, start, end);
   const rank = (status: string) => status === "EXCEEDED" ? 2 : status === "WARNING" ? 1 : 0;
-  return budgets.map((row) => {
+  const explicit = budgets.map((row) => {
     const amount = spent.get(row.categoryId) ?? "0.00";
-    return { ...row, period, spent: amount, ...budgetProgress(amount, row.limitAmount, row.warningAt) };
-  }).sort((a, b) => rank(b.status) - rank(a.status) || new Decimal(b.percent).cmp(a.percent));
+    return { ...row, period, fromPlan: false, spent: amount, ...budgetProgress(amount, row.limitAmount, row.warningAt) };
+  });
+  // Category overrides are independent. Never create, copy or sum two limits for a category.
+  const fallback = integrated ? linkedLimits(integrated).flatMap(row => {
+    const categoryName = categoryNames?.get(row.id);
+    if (!categoryName || budgets.some(b => b.categoryId === row.id)) return [];
+    return [{ id: "monthly-" + row.id, categoryId: row.id, categoryName, limitAmount: row.limit, period, warningAt: 80,
+      version: "", fromPlan: true, spent: row.spent, ...budgetProgress(row.spent, row.limit, 80) }];
+  }) : [];
+  return [...explicit, ...fallback].sort((a, b) => rank(b.status) - rank(a.status) || new Decimal(b.percent).cmp(a.percent));
 }
 
 export async function listBudgets(userId: string, month: string) {
@@ -436,7 +447,8 @@ export async function getBudgetPlan(userId: string, month: string) {
     });
     const totals = await categoryExpenses(tx, userId, start, end);
     const names = new Map(categories.map((row) => [row.id, row.name]));
-    const budgets = await readBudgetProgress(tx, userId, period, totals, names);
+    const integrated = await readIntegrated(tx, userId, period);
+    const budgets = await readBudgetProgress(tx, userId, period, totals, names, integrated);
     const covered = new Set(budgets.map((row) => row.categoryId));
     const available = (await previousBudgets(tx, userId, period)).filter((row) => !covered.has(row.categoryId));
     const unbudgeted = Array.from(totals, ([categoryId, amount]) => ({ categoryId, name: names.get(categoryId)!, amount }))
@@ -449,7 +461,7 @@ export async function getBudgetPlan(userId: string, month: string) {
       outside: outside.toFixed(2), warnings: budgets.filter((row) => row.status !== "OK").length,
       percent: limit.isZero() ? null : budgetPercent(spent.div(limit).mul(100)),
     };
-    return { categories, budgets, available, unbudgeted, summary };
+    return { categories, budgets, available, unbudgeted, summary, integrated };
   }, { isolationLevel: "RepeatableRead", timeout: 15000 });
 }
 
@@ -497,10 +509,11 @@ export async function getDashboard(userId: string, month: string, now = new Date
       .sort((a, b) => a.date.localeCompare(b.date));
     const recent = await tx.transaction.findMany({ where: { userId, occurredOn: { gte: start, lt: end } }, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], take: 5 });
     const recordCount = daily.reduce((count, row) => row.occurredOn >= start ? count + row._count._all : count, 0);
+    const integrated = await readIntegrated(tx, userId, period, today);
     return { income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays, categories, recordCount, change,
-      reachedGoal: planning?.reachedGoal ?? false, planning,
+      reachedGoal: planning?.reachedGoal ?? false, planning, integrated,
       breakdown: Array.from(spent, ([categoryId, amount]) => ({ categoryId, name: categoryNames.get(categoryId)!, amount })),
       trend, recent: recent.map((row) => serializeTransaction({ ...row, category: { name: categoryNames.get(row.categoryId)! } })),
-      budgets: await readBudgetProgress(tx, userId, period, spent, categoryNames) };
+      budgets: await readBudgetProgress(tx, userId, period, spent, categoryNames, integrated) };
   }, { isolationLevel: "RepeatableRead", timeout: 15000 });
 }

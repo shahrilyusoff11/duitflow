@@ -24,7 +24,7 @@ export const financeQuerySchema = z.discriminatedUnion("operation", [
 ]);
 export type FinanceQuery = z.infer<typeof financeQuerySchema>;
 export const reviewTool = z.enum(["summary", "changes", "budgets", "trend", "commitments", "plan", "scenario"]);
-export const accountTool = z.enum(["wallets", "wallet_scenario", "debts", "payables", "receivables", "goals", "salary_plan",
+export const accountTool = z.enum(["wallets", "wallet_scenario", "debts", "payables", "receivables", "goals", "salary_plan", "monthly_plan",
   "daily", "projects", "annual", "categories", "notifications", "memory", "split", "csv", "bills", "budgets", "net", "income", "spending"]);
 export type AccountTool = z.infer<typeof accountTool>;
 export const previousTopic = z.enum(["none", "history", "month", "category", "purchase", ...reviewTool.options, ...accountTool.options]);

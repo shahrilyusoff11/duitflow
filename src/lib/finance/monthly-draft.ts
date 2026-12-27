@@ -1,8 +1,9 @@
 import { budgetPercent, Decimal, parseMoney } from "./money";
 
-export type PlanItem = { id: string; name: string; amount: string; paid: boolean };
+export type PlanLink = { kind: "category" | "debt" | "bill" | "goal"; id: string };
+export type PlanItem = { id: string; name: string; amount: string; paid: boolean; link?: PlanLink };
 export type PlanGroup = { name: string; saving: boolean; categoryId: string | null; items: PlanItem[] };
-export type MonthlyDraft = { salary: string; groups: PlanGroup[] };
+export type MonthlyDraft = { salary: string; groups: PlanGroup[]; integrated?: boolean };
 type Spending = {
   categories: { id: string; spent: string }[];
   receipts: { itemId: string; amount: string | null }[];

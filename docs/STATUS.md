@@ -8,6 +8,27 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Integrated monthly budgets — 28 December 2026
+
+- [x] Added a per-month Manual / Bersepadu switch, optional item links,
+  suggestion review, duplicate paste warnings, native payments and shared
+  projections across Dashboard, category budgets, salary planning, annual
+  report links and private Telegram queries. See [usage](../README.md#integrated-monthly-plans).
+- [x] Node 26.11.1 passed schema validation, lint, type checking, all
+  737 unit and integration tests in 26 files, production build and all 83
+  Playwright tests. Reviewed synthetic desktop and 320px screens. Tests
+  include switching modes, duplicate confirmations, partial payments, user
+  isolation, wallet totals, independent category overrides, Telegram
+  approvals and linked category balances.
+- [x] Verified the baseline production deployment and GitHub CI at
+  `4d16e25`. Verified the direct and pooled hosts against the existing
+  production branch and six-hour history retention. Checked all 21 prior
+  migration checksums and applied only `20261228000003_integrated_monthly`
+  via Prisma. Pre-migration WAL position was `0/43FFD30`. All 22 checksums
+  match, expected columns are present and no migrations are pending.
+- [ ] Verify the integrated month and chat reply with a real signed-in
+  account. Local tests used synthetic fixtures and mocked chat transport.
+
 ## Monthly budget notes — 28 December 2026
 
 - [x] Added **Perancangan → Bajet Bulanan** and a shortcut from the

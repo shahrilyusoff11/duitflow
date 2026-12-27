@@ -414,6 +414,9 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] Integrated months use a shared projection for dashboard, salary, reports, category limits and private Telegram replies. Synthetic tests cover partial payments, source ownership, repeated confirmations, allocation overlap, excess spend and switching back to Manual. See [usage](README.md#integrated-monthly-plans).
+- [ ] Confirm a saved integrated month and linked Telegram reply in an owner-authenticated production session.
+
 - [x] Monthly budget notes pass synthetic desktop and mobile tests for paste review, edits, salary simulations, checklist persistence, actual expenses and copying into a new year. Local integration tests cover authorization, stale changes, payment replay and ledger restoration.
 - [ ] Confirm the monthly plan through an owner-authenticated production session.
 

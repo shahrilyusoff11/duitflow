@@ -15,6 +15,8 @@ import { getTelegramBills, queryTelegramFinance } from "./dal";
 import { disabledWallet, missingWallet } from "./entities";
 import { categoryList, describeNotifications } from "./finance-tools";
 import { getPlanningMemory, planAnswer } from "./forecast";
+import { readIntegrated } from "@/lib/finance/monthly-read";
+import { monthlyMessage } from "./monthly";
 import { progress } from "./funds";
 import { describeMemory } from "./planning";
 import type { TelegramCategory } from "./parser";
@@ -96,7 +98,13 @@ async function accountSection(userId: string, sender: string, connectionId: stri
           (goal.telegram ? "Telegram · " : "Web · ") + progress(goal)),
           rows.length > 12 && botText("Lihat senarai penuh di DuitFlow.")].filter(Boolean).join("\n\n");
       }
+      case "monthly_plan": {
+        const report = await readIntegrated(tx, userId, period, today);
+        return report ? monthlyMessage(report, input.brief) : botText("Tiada bajet bersepadu untuk {0}.", period);
+      }
       case "salary_plan": {
+        const integrated = await readIntegrated(tx, userId, today.slice(0, 7), today);
+        if (integrated) return monthlyMessage(integrated, true);
         const plan = await readSalary(tx, userId, today);
         return [botText("Pelan gaji") + " · " + plan.start + " → " + today,
           !input.brief && botText("Gaji untuk kiraan {0} · Belanja {1} · Bil {2} · Simpanan {3} · Peruntukan {4}",
@@ -151,7 +159,7 @@ export async function readAccount(userId: string, sender: string, connectionId: 
   const year = annual && reportYear(question, now);
   if (annual && (!year || tools.some(tool => ["income", "spending", "net", "budgets"].includes(tool)))) return { error: botText("Saya perlukan satu tahun, contohnya 2025.") };
   const range = historyRange(question, now);
-  const monthly = tools.every(t => ["net", "income", "spending", "budgets"].includes(t));
+  const monthly = tools.every(t => ["net", "income", "spending", "budgets", "monthly_plan"].includes(t));
   const month = range?.from.slice(0, 7);
   if (!annual && hasHistoryPeriod(question) && (!monthly || !month || range?.from !== month + "-01" || range.to !== monthDates(month).to)) {
     return { error: tools.includes("wallets") ? botText("Baki dompet ini setakat hari ini. Untuk tempoh tertentu saya boleh semak pendapatan atau belanja.") : botText("Perlu satu tempoh yang jelas sebelum saya boleh semak.") };

@@ -5,6 +5,7 @@ import { parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { literalMatch } from "@/lib/finance/duplicates";
 import { billsDueBetween } from "@/lib/finance/bill-schedule";
 import { billsBefore, dailyAmount, readBalanceWindow } from "@/lib/finance/payday-balance";
+import { readIntegrated } from "@/lib/finance/monthly-read";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { authorizeTelegram, TelegramAccessError } from "./access";
 import { planningSchema, type PlanningMemory } from "./schemas";
@@ -123,6 +124,14 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
         ? botText("Tidak cukup mengikut rekod ini. Kekurangan {0} sebelum belanja harian.", money(after.abs()))
         : botText("Tinggal {0} · sehingga {1} sehari.", money(after), daily));
       return lines.join("\n");
+    }
+    const integrated = await readIntegrated(tx, userId, date.slice(0, 7), date);
+    if (integrated) {
+      const after = new Decimal(integrated.projected).minus(purchase ?? 0);
+      return [botText("Bajet bersepadu · {0}", integrated.month),
+        purchase && botText("Simulasi belian di luar bajet · {0}", formatMyr(purchase)),
+        botText("Baki bebas dijangka {0}", money(after)),
+        botText("Sehingga {0} sehari hingga akhir bulan.", formatMyr(dailyAmount(after, integrated.days)))].filter(Boolean).join("\n");
     }
     const { start, end, days } = payWindow(date, memory.payday ?? 1);
     const totals = await tx.transaction.groupBy({

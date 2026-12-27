@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "@/components/language";
 import { Icon } from "@/components/icon";
-import { PrivateAmount, useAmountsHidden } from "@/components/finance/privacy";
+import { AmountInput, PrivateAmount, useAmountsHidden } from "@/components/finance/privacy";
 import { WalletSelect } from "@/components/finance/wallet-select";
 import { displayDate, monthRange } from "@/lib/finance/dates";
 import { monthDates } from "@/lib/finance/ledger-links";
-import { formatMyr } from "@/lib/finance/money";
+import { Decimal, formatMyr } from "@/lib/finance/money";
+import type { Target } from "@/lib/finance/monthly-projection";
 import { maxPaste, parseBudgetNote, summarizePlan, type MonthlyDraft, type PlanItem } from "@/lib/finance/monthly-draft";
 import type { MonthlyView, monthlyMatches } from "@/lib/finance/monthly-plan";
 
@@ -75,7 +76,8 @@ export function PasteDialog({ month, close, apply, hasEntries, initial }: {
   </Dialog>;
 }
 
-export type Payment = { item: PlanItem; categoryId: string | null; matches: Awaited<ReturnType<typeof monthlyMatches>> };
+export type Payment = { item: PlanItem; categoryId: string | null; matches: Awaited<ReturnType<typeof monthlyMatches>>;
+  source?: Target; left?: string };
 export function PaymentDialog({ data, today, payment, close, submit, busy, error }: {
   data: MonthlyView; today: string; payment: Payment; close: () => void;
   submit: (fields: object) => void; busy: boolean; error: string;
@@ -86,6 +88,30 @@ export function PaymentDialog({ data, today, payment, close, submit, busy, error
   const receipt = data.receipts.find(r => r.itemId === item.id);
   const { from, to } = monthDates(data.month);
   const latest = today < to ? today : to;
+  const source = payment.source;
+  if (source) {
+    const left = payment.left ?? item.amount;
+    const amount = source.kind === "bill" && source.expected ? source.expected : Decimal.min(left, source.available ?? left).toFixed(2);
+    const title = source.kind === "goal" ? t("Tambah simpanan") : source.kind === "debt" ? t("Bayar hutang") : t("Bayar bil");
+    return <Dialog title={title} close={close} busy={busy}>
+      <p><strong>{source.name} · <Money value={left} /></strong></p>
+      <form method="post" className="finance-form" onSubmit={e => {
+        e.preventDefault();
+        submit({ operation: "source", sourceVersion: source.version, ...Object.fromEntries(new FormData(e.currentTarget)) });
+      }}>
+        <fieldset disabled={busy}>
+          <label>{t("Amaun (MYR)")}<AmountInput inputMode="decimal" name="amount" required maxLength={80} defaultValue={amount} /></label>
+          <label>{t("Tarikh")}<input type="date" name="occurredOn" required min={from} max={latest} defaultValue={latest} /></label>
+          {source.kind !== "goal" && <WalletSelect initial={source.wallet} />}
+          <p>{source.kind === "goal" ? t("Caruman ini menambah baki tabung tanpa transaksi belanja.")
+            : source.kind === "debt" ? t("Bayaran ini mengurangkan hutang dan direkod sekali dalam dompet yang dipilih.")
+            : t("Semak amaun dan tarikh bayaran sebenar. Pengesahan ini menambah satu perbelanjaan dan mengemas kini jadual bil.")}</p>
+          <button type="submit" className="button">{t("Sahkan")}</button>
+        </fieldset>
+      </form>
+      {error && <p role="alert">{error}</p>}
+    </Dialog>;
+  }
   return <Dialog title={t("Rekod bayaran")} close={close} busy={busy}>
     <p><strong>{item.name} · <Money value={item.amount} /></strong></p>
     {receipt ? <>

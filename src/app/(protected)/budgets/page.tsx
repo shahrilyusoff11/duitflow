@@ -14,6 +14,7 @@ import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { Icon } from "@/components/icon";
 import { categoryHref } from "@/lib/finance/ledger-links";
 import { CopyBudgets } from "./copy-budgets";
+import { MonthlyOverview } from "@/components/finance/monthly-overview";
 import "./budgets.css";
 
 export async function generateMetadata() {
@@ -117,9 +118,9 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
         <a className="button" href="#tambah-bajet"><Icon name="plus" size={17} />{t("Tambah bajet")}</a>
       </div>
     </header>
-    <Link className="inline-link monthly-shortcut" href={`/planning?tab=monthly&month=${period}`} prefetch={false}>
+    {plan.integrated ? <MonthlyOverview plan={plan.integrated} limits showDaily={false} /> : <Link className="inline-link monthly-shortcut" href={`/planning?tab=monthly&month=${period}`} prefetch={false}>
       <Icon name="calendar" />{t("Rancang gaji dan komitmen")} <Icon name="arrow" />
-    </Link>
+    </Link>}
     <BudgetOverview key={period} plan={plan} />
     <div className="manage-layout">
       <div className="manage-records">
@@ -139,17 +140,19 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
                 </Link>
               </header>
               <BudgetStatus budget={budget} />
-              <div className="budget-tools" key={budget.version}>
+              {budget.fromPlan ? <Link className="inline-link" prefetch={false} href={"/planning?tab=monthly&month=" + period}>
+                {t("Ubah dalam Bajet Bulanan")} <Icon name="arrow" size={16} />
+              </Link> : <div className="budget-tools" key={budget.version}>
                 <details><summary>{t("Ubah bajet")}</summary>
                   <MutationForm operation="updateBudget" id={budget.id} version={budget.version}><Fields categories={categories} period={period} value={budget} /></MutationForm>
                 </details>
                 <MutationForm operation="deleteBudget" id={budget.id} version={budget.version} label={t("Padam bajet")} destructive />
-              </div>
+              </div>}
             </section>
           ))}
         </div>}
         <Unbudgeted key={period} plan={plan} period={period} />
-        {!budgets.length && !plan.unbudgeted.length && !available.length && <section className="account-card empty-card">
+        {!plan.integrated && !budgets.length && !plan.unbudgeted.length && !available.length && <section className="account-card empty-card">
           <WalletMascot mood="planning" />
           <h2>{t("Belum ada bajet bulan ini")}</h2>
           <p>{t("Tetapkan had untuk satu kategori dahulu. Bulan depan, anda boleh salin had dan ambang amaran yang sama.")}</p>

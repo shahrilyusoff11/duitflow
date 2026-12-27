@@ -1,5 +1,29 @@
 # Decisions
 
+## 2026-12-28 — Integrated monthly plans
+
+The owner requested keeping Manual mode, integrating selected months with
+the rest of DuitFlow and publishing the change. Existing plans default to
+Manual. Editing and accepting suggestions stay local until save. Switching
+mode preserves source choices and leaves ledger history intact.
+
+Use one projection for the editor, dashboard, salary planning, reports and
+authorized Telegram reads. Allocate receipts, bill payments and remaining
+category expenses in that order. Limit each source to one assignment per
+user and month. Recheck ownership on save. Group limits consume category
+spending in row order. Read-only category limits yield to explicit budgets.
+Count outgoing debt repayments and new goal deposits separately. Keep
+recorded net, planned free amounts and projected free amounts distinct.
+Preserve the active payday window for daily advice.
+
+Native payments require the saved plan revision and the reviewed source
+version. Apply the claim and source mutation in one transaction. Preserve
+the normal wallet and bill schedule checks. No budget or salary row is
+written by saving a plan. Deposit totals start at release. The stable key
+for a Telegram goal depends on connection and name. A rename needs a new
+link. Clearing all chat planning data or unlinking removes its deposit
+totals. Never infer prior contributions from an opening balance.
+
 ## 2026-12-28 — Monthly budget notes
 
 The owner approved manual monthly planning, pasted notes and production
