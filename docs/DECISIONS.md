@@ -1,5 +1,19 @@
 # Decisions
 
+## 2026-12-27 — Desktop workspace
+
+Keep the desktop breakpoint at 1025 CSS pixels. Use the existing summary,
+category chart and ledger links in two activity columns. Put the category
+breakdown beside recent records and keep the six-month chart independent
+of bill expansion. Give multiple budgets the full width below both columns.
+Keep phone warnings and recent records ahead of the charts.
+
+Show the daily estimate and wallets together. With three or more wallets
+reuse the phone disclosure so every link is reachable without horizontal
+scrolling. Keep amount visibility, language and theme directly accessible
+above the desktop profile. The ledger and quick dialog both start with
+the amount. All screens use the existing server calculations and actions.
+
 ## 2026-12-27 — Starting from today's balance
 
 Keep one optional balance per owner with a Malaysian start date, a next

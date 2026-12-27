@@ -45,7 +45,7 @@ export async function RecentActivity({ hasCategories, rows, period, spendingDays
   const t = await getTranslations();
   return <section id="terkini" tabIndex={-1} className="dashboard-card activity-ledger" aria-labelledby="recent-title">
     <header className="activity-heading">
-      <h2 id="recent-title">{t("Transaksi terkini")}</h2>
+      <h2 id="recent-title"><Icon name="net" />{t("Transaksi terkini")}</h2>
       <Link className="activity-link" href={ledgerHref(monthDates(period))}>{t("Semua transaksi")} <Icon name="arrow" size={16} /></Link>
     </header>
     {rows.length ? <TransactionLedger rows={rows} query={ledgerQuery(monthDates(period))} /> :

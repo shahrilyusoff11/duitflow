@@ -121,6 +121,22 @@ test("current overview groups alerts, wallets and plans without crowding phone s
       await page.screenshot({ path: info.outputPath(`current-${width}.png`), scale: "css", animations: "disabled" });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
+  } else {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const [width, height] of [[1025, 720], [1366, 768], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator(".profile-menu summary")).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("link", { name: "Urus dompet" })).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(".activity-ledger .ledger-row").last()).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(".category-ring")).toBeInViewport({ ratio: 1 });
+      const recent = (await page.locator("#terkini").boundingBox())!;
+      const categories = (await page.locator("#kategori").boundingBox())!;
+      expect(categories.x).toBeGreaterThan(recent.x + recent.width);
+      expect(categories.y).toBeCloseTo(recent.y);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: info.outputPath(`current-${width}.png`), scale: "css" });
+    }
+    await page.setViewportSize({ width: 1366, height: 768 });
   }
   await changeAppearance(page, "English");
   await changeAppearance(page, "Dark mode");

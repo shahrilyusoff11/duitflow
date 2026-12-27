@@ -25,6 +25,7 @@
 .metric-amount small { font-size: .64em; letter-spacing: -.04em; }
 .metric-amount[data-long="true"] { font-size: clamp(21px, 2.5cqi, 34px); }
 .mini-trend { position: absolute; width: 24%; right: 6%; bottom: 25%; }
+.mini-trend polygon { display: none; }
 .summary-grid section:has(.metric-amount[data-long="true"]) .mini-trend { display: none; }
 .metric-link { position: absolute; inset: 0; border-radius: inherit; transition: background .18s; }
 .metric-link svg { position: absolute; right: 6%; top: clamp(17px, 2cqi, 28px); }

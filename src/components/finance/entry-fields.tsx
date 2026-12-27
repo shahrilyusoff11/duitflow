@@ -73,10 +73,9 @@ export function EntryFields({ categories, initialDate, quick = false }: {
     <Fragment key={parsed?.revision}>
       {draft && <p className="draft-note" role="status">{!draft.amount ? t("Masukkan amaun dan semak butiran.") :
         !draft.categoryId ? t("Pilih kategori dan semak butiran.") : t("Draf tersedia. Semak sebelum simpan.")}</p>}
-      {!quick && direction}
       <label className="entry-amount">{t("Amaun (MYR)")}<AmountInput name="amount" inputMode="decimal" defaultValue={draft?.amount}
         placeholder={quick ? "0.00" : "RM12.50"} maxLength={80} required title={t("Amaun positif, maksimum dua tempat perpuluhan. Contoh: RM12.50 atau 12 ringgit 50 sen.")} /></label>
-      {quick && direction}
+      {direction}
       <label>{t("Keterangan")}<input name="description" value={description ?? suggestion}
         onChange={event => setDescription(event.target.value)}
         onFocus={event => { if (description === undefined && suggestion) event.target.select(); }}

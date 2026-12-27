@@ -33,7 +33,7 @@ export async function UpcomingBills({ bills, today }: { bills: BillForecast; tod
   const remaining = bills.occurrences.slice(preview.length);
   return <section id="bil" tabIndex={-1} className="dashboard-card" aria-labelledby="upcoming-bills-heading">
     <header className="activity-heading">
-      <h2 id="upcoming-bills-heading">{t("Bil akan datang")}</h2>
+      <h2 id="upcoming-bills-heading"><Icon name="receipt" />{t("Bil akan datang")}</h2>
       <Link className="activity-link" href="/bills">{t("Urus bil")} <Icon name="arrow" size={16} /></Link>
     </header>
     {preview.length > 0 && <div className="bill-forecast">

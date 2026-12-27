@@ -8,6 +8,29 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Desktop workspace — local only, 27 December 2026
+
+- [x] On a 1366 × 768 laptop, the overview fixture shows all four recent
+  records, the spending chart and the profile without scrolling. The
+  previous layout showed two complete records. The same visibility checks
+  passed at 1025 × 720 and 1920 × 1080. The 390 × 844 phone dashboard
+  screenshots matched byte for byte before and after the change.
+- [x] The desktop ledger keeps the submit button in view with Multi-Wallet
+  enabled. A third wallet switches the dashboard to an expandable list.
+  The keyboard test opens it and checks the link to the filtered ledger.
+- [x] Local Chromium checks covered 14 signed-in views at seven desktop
+  widths from 1025 to 1920px in Malay light mode and English dark mode.
+  The pages fit horizontally and the sidebar fit the window in all 196
+  cases. All records were synthetic. No hosted or physical device test.
+- [x] Node 26.11.1 passed `npm run lint`, `npm run typecheck`, `npm test
+  -- --reporter=dot` (712 tests across 24 files), `npm run build` and
+  `npm run test:e2e -- --workers=3 --reporter=dot` (74 tests).
+
+[Laptop dashboard](screenshots/dashboard-laptop.png) ·
+[Full dashboard](screenshots/dashboard-desktop.png) ·
+[Dark mode](screenshots/dashboard-dark-desktop.png) ·
+[Ledger and entry form](screenshots/transactions-desktop.png)
+
 ## Starting mid-month and salary allocation layout — 27 December 2026
 
 - [x] The current dashboard links to **Mula dengan baki hari ini** when

@@ -10,8 +10,6 @@
 .transaction-entry .finance-form, .entry-no-categories { padding: 20px var(--activity-inset) 24px; margin: 0; }
 .transaction-entry .entry-form fieldset { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 16px 10px; }
 .transaction-entry fieldset > :is(label, p, button) { grid-column: 1 / -1; }
-.transaction-entry fieldset > label:has(select) { grid-column: auto; }
-.transaction-entry fieldset:has(.category-shortcuts) > label:has(select) { grid-column: 1 / -1; }
 .transaction-entry fieldset > button { width: 100%; margin-top: 2px; }
 .transaction-entry input[name="amount"] { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .category-help { grid-column: 1 / -1; font-size: 14px; }
@@ -59,8 +57,40 @@
 @media (max-width: 1024px) {
   .transactions-layout { grid-template-columns: minmax(0, 1fr); }
 }
-@media (min-width: 1025px) and (max-width: 1320px) {
-  .transaction-entry fieldset > label:has(select) { grid-column: 1 / -1; }
+@media (min-width: 1025px) {
+  .transactions-layout {
+    --activity-inset: clamp(16px, 1.5vw, 24px);
+    grid-template-columns: minmax(0, 1.6fr) minmax(350px, 1fr);
+  }
+  .transaction-entry > header { padding-block: 12px; }
+  .transaction-entry .finance-form { padding-block: 16px 20px; }
+  .transaction-entry .entry-form fieldset { gap: 12px; }
+  .transaction-entry fieldset > label:has([name="amount"], [name="type"], [name="occurredOn"], [name="walletId"]),
+  .transaction-entry fieldset:not(:has([name="walletId"])) > label:has([name="tags"]) { grid-column: auto; }
+  .transaction-entry .entry-form label { gap: 4px; }
+  .transaction-entry .entry-form :is(input,select) { padding: 6px 9px; height: 44px; min-height: 44px; }
+  .transaction-entry .entry-form select { font-size: 15px; }
+  .transaction-entry .category-shortcuts button[type="button"] { align-content: center; }
+  .records-heading { justify-content: start; padding-block: 14px; }
+  .record-filters summary { background: var(--sand); padding: 0 14px; border-radius: 12px; }
+  .record-filters summary:hover, .record-filters[open] summary { background: var(--lilac); }
+  .record-filters .date-presets { margin-top: 10px; }
+  .ledger-totals { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+  .transaction-records { container-type: inline-size; }
+  @container (max-width: 510px) {
+    .ledger-totals dd { font-size: 16px; }
+  }
+  @container (min-width: 636px) {
+    .transaction-ledger[data-grouped="true"] .ledger-row { grid-template-columns: 36px minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(108px, 1fr); }
+  }
+  .ledger-totals div:first-child:not(:only-child) dd { color: #a7f1cd; }
+  .ledger-totals div:nth-child(2):not(:last-child) dd { color: #ded5ff; }
+}
+@media (min-width: 1025px) and (max-height: 820px) {
+  .transaction-entry .entry-form fieldset { row-gap: 9px; }
+  .transaction-entry .entry-form label { font-size: 13px; gap: 3px; }
+  .transaction-entry .entry-form :is(input,select) { height: 40px; min-height: 40px; }
+  .transaction-entry .finance-form { padding-block: 12px 16px; }
 }
 @media (max-width: 380px) {
   .record-filters .filter-form > label { grid-column: 1 / -1; }

@@ -408,6 +408,7 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] Local desktop checks cover recent transactions beside the category chart, sidebar controls, wallet links and the ledger entry form. The 390 × 844 dashboard matches its previous phone rendering. See [verification evidence](docs/STATUS.md).
 - [x] Local checks cover starting on the first, second, fifteenth and last day of a leap month, including payday before and after the calendar boundary. Current balances stay separate from recorded net. Checks also cover same-day entries, payments, daily rounding, shortfalls, corrections and private Telegram forecasts. See [local evidence](docs/STATUS.md).
 - [x] The local landing page and read-only demo illustrate planning with synthetic amounts. Current-month dashboard checks cover a saved pay cycle, active goals, open debts and repayments, owner isolation, hiding amounts and compact mobile alerts. See [local evidence](docs/STATUS.md).
 - [x] The 26 December local Telegram assistant handles private wallet and category choices, tagged drafts, scope changes, read-only planning checks and explicit budget confirmation. Both the synthetic multi-turn live model check and the standalone DeepSeek checks passed. See [local evidence](docs/STATUS.md).

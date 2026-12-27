@@ -28,6 +28,7 @@ export function FinanceNavigation({ entryCategories, today }: { entryCategories:
   const current = (href: string) => matches(pathname, href) ? "page" : undefined;
   const categories = t.language === "en" ? "Categories" : "Kategori";
   return <nav className="workspace-nav" aria-label={t("Navigasi kewangan")}>
+    <span className="nav-group desktop-only">{t("Menu utama")}</span>
     <Link href="/dashboard" aria-current={current("/dashboard")}>
       <Icon name="overview" size={20} />
       <span className="desktop-only">Dashboard</span><span className="mobile-only">{t("Utama")}</span>
@@ -37,6 +38,7 @@ export function FinanceNavigation({ entryCategories, today }: { entryCategories:
     <Link className="desktop-only" href="/bills" aria-current={current("/bills")}><Icon name="receipt" size={20} />{t("Bil")}</Link>
     <Link href="/budgets" aria-current={current("/budgets")}><Icon name="chart" size={20} />{t("Bajet")}</Link>
     {enabled && <Link className="desktop-only" href="/wallets" aria-current={current("/wallets")}><Icon name="wallet" size={20} />{t("Dompet")}</Link>}
+    <span className="nav-group desktop-only">{t("Pengurusan")}</span>
     <Link className="desktop-only" href="/planning" aria-current={current("/planning")}><Icon name="briefcase" size={20} />{t("Perancangan")}</Link>
     <Link className="desktop-only" href="/categories" aria-current={current("/categories")}><Icon name="tag" size={20} />{categories}</Link>
     <Link className="desktop-only" href="/settings" aria-current={current("/settings")}><Icon name="settings" size={20} />{t("Tetapan")}</Link>

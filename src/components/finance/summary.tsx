@@ -70,6 +70,7 @@ async function MiniTrend({ values }: { values: string[] }) {
   const line = points.map(({ x, y }) => `${x},${y}`).join(" ");
   return <svg className="mini-trend" viewBox="0 0 110 50" aria-hidden="true">
     <title>{t("Trend {0} bulan", values.length)}</title>
+    <polygon points={`4,48 ${line} 104,48`} fill="currentColor" opacity=".1" />
     <polyline points={line} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
     <circle cx="104" cy={points.at(-1)?.y} r="4.5" stroke="currentColor" strokeWidth="2.5" fill="var(--surface)" />
   </svg>;

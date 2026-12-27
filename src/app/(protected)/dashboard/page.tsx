@@ -50,7 +50,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     {wallets.rows.map(w => <Link key={w.id} href={`/transactions?walletId=${encodeURIComponent(w.id)}`} prefetch={false}>
       <span>{w.name}</span><strong><PrivateAmount>{formatMyr(w.balance)}</PrivateAmount></strong>
     </Link>)}
-    <Link href="/wallets" className="inline-link">{t("Urus dompet")} <Icon name="arrow" /></Link>
+    <Link href="/wallets" className="inline-link" aria-label={t("Urus dompet")} title={t("Urus dompet")}>
+      <span>{t("Urus dompet")}</span> <Icon name="arrow" />
+    </Link>
   </>;
   const walletTotal = <>
     <span><Icon name="wallet" />{t("Baki hari ini")}</span>
@@ -66,7 +68,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     {(planning?.partialMonth || planning?.paydayBalance) && <BalanceRollover today={today} />}
     <header className="workspace-heading dashboard-heading">
       <div className="dashboard-title">
-        <p>{t("Selamat datang,")} {user.name}.</p>
+        <p><Icon name="sparkle" size={17} />{t("Selamat datang,")} {user.name}.</p>
         <h1 className="account-title">Dashboard</h1>
       </div>
       <div className="workspace-tools">
@@ -83,10 +85,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       {planning?.salary && <DailyAllowance salary={planning.salary} />}
       {planning && !planning.salary && !planning.paydayBalance && !planning.partialMonth && <PaydayLink plan={null} />}
       {wallets.enabled && <section className="overview-wallets" aria-label={t("Dompet")}>
-        <div className="wallet-strip desktop-only">
+        {wallets.rows.length <= 2 && <div className="wallet-strip desktop-only">
           <Link href="/wallets">{walletTotal}</Link>{walletLinks}
-        </div>
-        {wallets.rows.length ? <details className="mobile-only">
+        </div>}
+        {wallets.rows.length ? <details className={wallets.rows.length <= 2 ? "mobile-only" : undefined}>
           <summary>{walletTotal}<Icon name="chevron" size={16} /></summary>
           {walletLinks}
         </details> : <Link className="mobile-only" href="/wallets">{walletTotal}</Link>}
@@ -115,7 +117,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         </div>}
         {planning && <PlanningOverview data={planning} />}
         <section id="trend" tabIndex={-1} className="dashboard-card" aria-labelledby="trend-title">
-          <header className="activity-heading"><h2 id="trend-title">{t("Trend enam bulan")}</h2></header>
+          <header className="activity-heading"><h2 id="trend-title"><Icon name="chart" />{t("Trend enam bulan")}</h2></header>
           <div className="dashboard-card-body">
             {change && compared && <div className="spending-insight">
               <Icon name="sparkle" />
@@ -129,10 +131,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         </section>
       </div>
       <div className="dashboard-column">
-        <UpcomingBills bills={bills} today={today} />
+        <div className="dashboard-review">
+          {hasSpending && <section id="kategori" tabIndex={-1} className="dashboard-card" aria-labelledby="breakdown-title">
+            <header className="activity-heading"><h2 id="breakdown-title"><Icon name="pie" />{t("Perbelanjaan mengikut kategori")}</h2></header>
+            <div className="dashboard-card-body"><ExpenseBreakdown rows={dashboard.breakdown} total={dashboard.expense} period={period} /></div>
+          </section>}
+          <UpcomingBills bills={bills} today={today} />
+        </div>
         <section id="bajet" tabIndex={-1} className="dashboard-card" aria-labelledby="budget-title">
           <header className="activity-heading">
-            <h2 id="budget-title">{t("Bajet bulanan")}</h2>
+            <h2 id="budget-title"><Icon name="wallet" />{t("Bajet bulanan")}</h2>
             <Link className="activity-link" href={`/budgets?month=${period}`}>
               {dashboard.budgets.length ? t("Urus bajet") : t("Tetapkan bajet")} <Icon name="arrow" size={16} />
             </Link>
@@ -151,10 +159,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           </div>}
         </section>
       </div>
-      {hasSpending && <section id="kategori" tabIndex={-1} className="dashboard-card" aria-labelledby="breakdown-title">
-        <header className="activity-heading"><h2 id="breakdown-title">{t("Perbelanjaan mengikut kategori")}</h2></header>
-        <div className="dashboard-card-body"><ExpenseBreakdown rows={dashboard.breakdown} total={dashboard.expense} period={period} /></div>
-      </section>}
     </div>
   </div>;
 }

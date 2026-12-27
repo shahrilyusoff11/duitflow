@@ -82,6 +82,10 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   }
   await strip.getByRole("link", { name: /TNG/ }).click();
   await expect(main.getByLabel("Buang penapis TNG")).toBeVisible();
+  if (device === "desktop") {
+    await expect(page.locator(".profile-menu summary")).toBeInViewport({ ratio: 1 });
+    await expect(main.locator("#tambah button[type=submit]")).toBeInViewport({ ratio: 1 });
+  }
   await expect(main).toContainText("Makan");
   await main.locator(".ledger-row").click();
   await expect(dialog.locator(".record-summary")).toContainText("TNG");
@@ -139,15 +143,25 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   await expect(tng).toContainText("RM 118.00 → RM 120.00");
   await press("Sahkan rekod");
   await expect(main.locator(".wallet-total")).toContainText("RM 520.00");
+  if (device === "desktop") {
+    await add("Tunai", "CASH", "20");
+    await page.goto("/dashboard");
+    await expect(strip.locator("summary")).toContainText("RM 540.00");
+    await strip.locator("summary").press("Enter");
+    await expect(strip.getByRole("link", { name: /Tunai/ })).toHaveAttribute("href", /walletId=/);
+    await strip.getByRole("link", { name: "Urus dompet" }).click();
+    await expect(main.locator(".wallet-total")).toContainText("RM 540.00");
+  }
   await changeAppearance(page, "English");
   await expect(main.getByRole("heading", { name: "Wallet", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Hide amounts" }).click();
   await changeAppearance(page, "Dark mode");
   await page.setViewportSize({ width: device === "mobile" ? 320 : 1080, height: 780 });
-  await expect(main).not.toContainText("RM 520.00");
+  const expectedTotal = device === "desktop" ? "RM 540.00" : "RM 520.00";
+  await expect(main).not.toContainText(expectedTotal);
   await capture("wallet-dark");
   await page.getByRole("button", { name: "Show amounts" }).click();
-  await expect(main).toContainText("RM 520.00");
+  await expect(main).toContainText(expectedTotal);
   await page.goto("/planning?tab=salary");
   await expect(main.locator(".plan-list")).toContainText("Lunch");
   await expect(main.locator("select[name=allocationWallet] option:checked")).toHaveText("Maybank");

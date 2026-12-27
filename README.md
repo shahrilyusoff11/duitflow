@@ -104,6 +104,11 @@ chart includes an expandable table of exact MYR values.
 ## Review a month in the signed-in app
 
 The desktop sidebar has seven destinations, or eight with **Dompet** enabled.
+In the local desktop layout, the eye, language and theme controls share
+one row above your profile. Compare recent transactions with the category
+breakdown beside them. When Multi-Wallet is on, up to two wallets appear
+beside the daily estimate. With more wallets, open **Baki hari ini** to
+see the individual links.
 At widths up to 1024px, the bottom bar shows **Utama**, **Transaksi**,
 **+**, **Bajet** and **Lagi**. Tap **+** from any signed-in page to add
 income or spending. **Lagi** opens recurring bills, planning tools,
@@ -217,7 +222,8 @@ date or use the arrow keys, then choose **Lihat rekod** to inspect that day's
 expenses.
 
 On **Transaksi**, review the records and filters. The desktop form is next
-to the list. On mobile, **+** opens the same dialog as on the dashboard
+to the list, with the amount and transaction type side by side. On mobile,
+**+** opens the same dialog as on the dashboard
 without leaving the filtered list. A validation error keeps the draft
 in place so you can correct it.
 Totals cover all matching pages. **Cari dan tapis** offers
@@ -237,6 +243,9 @@ it in batches. See [the design decisions](docs/DECISIONS.md).
 <summary>Signed-in previews with synthetic records</summary>
 
 ![Dashboard on desktop](docs/screenshots/dashboard-desktop.png)
+
+[Laptop dashboard with wallets](docs/screenshots/dashboard-laptop.png) ·
+[Desktop transaction entry](docs/screenshots/transactions-desktop.png)
 
 [Mobile dashboard](docs/screenshots/dashboard-mobile.png) ·
 [More menu](docs/screenshots/more-mobile.png) ·

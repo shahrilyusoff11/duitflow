@@ -628,6 +628,8 @@ export const webMessages = {
   "Padam rekod ini secara kekal?": "Permanently delete this record?",
   "Sahkan padam": "Confirm deletion",
   "Navigasi kewangan": "Finance navigation",
+  "Menu utama": "Main menu",
+  "Pengurusan": "Management",
   "Lagi": "More",
   "Pengurusan kewangan": "Money management",
   "Laporan & pengurusan": "Reports & settings",

@@ -10,8 +10,14 @@ the shared scale in **Trend enam bulan**. **Lihat angka bulanan** shows
 the exact numbers. The two flow cards open the corresponding ledger when
 signed in.
 
-On wider screens the sidebar has seven destinations. Enabling Multi-Wallet
-adds Wallet as the eighth. At 1024 CSS pixels and below the bottom bar
+On wider screens the sidebar groups seven destinations under **Menu utama**
+and **Pengurusan**. Enabling Multi-Wallet adds Wallet as the eighth.
+The eye, language and theme buttons share a row above the profile. The
+monthly figures share a single panel with a wider first column. Recent
+transactions and spending by category appear side by side. Two or more
+monthly limits share a grid below the activity columns.
+
+At 1024 CSS pixels and below the bottom bar
 shows Home, Transactions, **+**, Budgets and More. The central orange
 button opens transaction entry. The current destination uses a soft
 lavender highlight. More groups recurring bills and the optional wallet
@@ -22,7 +28,8 @@ show the month picker beside the dashboard title and group net, income
 and expenses in one card. A saved salary plan adds the current daily
 estimate and payday. On phones, tap **Baki hari ini** to expand the
 individual wallets. This keeps the total visible without horizontal
-scrolling. Wider screens show the wallet links in a row.
+scrolling. Wider screens show up to two wallets next to the allowance.
+With three or more wallets, open **Baki hari ini** to see all of them.
 
 Highlight overdue debts, bills overdue or due within two days and budget
 warnings above recent transactions. The mobile bill shortcut opens the
