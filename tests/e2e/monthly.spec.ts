@@ -118,8 +118,11 @@ test("monthly links require acceptance and only integrated months appear on the 
   await click("Tampal dari Notes");
   await main.getByLabel("Nota bajet").fill("🍲 Cafe\n- Makan: RM 110");
   await click("Semak nota");
-  page.once("dialog", dialog => dialog.dismiss());
   await click("Guna dalam draf");
+  const duplicate = page.getByRole("dialog", { name: "Item yang sama ditemui" });
+  await expect(duplicate).toBeVisible();
+  await duplicate.getByRole("button", { name: "Batal" }).click();
+  await expect(main.getByLabel("Nota bajet")).toHaveValue(/Makan/);
   await page.keyboard.press("Escape");
   await expect(main.getByLabel("Pautan Makan")).toHaveCount(1);
   await click("Tambah simpanan");

@@ -1,5 +1,20 @@
 # Decisions
 
+## 2026-12-28 — Monthly draft navigation
+
+The owner reported repeated leave prompts and an apparently active Save
+button on unchanged months. Derive pending edits from the same fields
+submitted to the server. Compare trimmed names and decimal amounts while
+preserving item identity, order, mode, checklist state and associations.
+Ignore empty editing rows. Keep incomplete input guarded and disable saving
+until the required names and amounts are present.
+
+Use localized modal dialogs for links, month changes, group removal,
+duplicate pastes and budget deletion. Continue after saving only if the
+versioned server action succeeds. Keep pasted text in memory and keep
+browser-controlled unload protection attached only to changed drafts.
+No schema, payment or provider changes are required.
+
 ## 2026-12-28 — Integrated monthly plans
 
 The owner requested keeping Manual mode, integrating selected months with

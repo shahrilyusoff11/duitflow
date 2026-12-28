@@ -8,6 +8,23 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Monthly draft navigation — 28 December 2026
+
+- [x] Reproduced a false Save state after toggling a payment twice on
+  desktop and phone. Clean navigation alone did not reproduce it. Also
+  tested untouched templates across language changes. The editor now
+  compares the data that would be saved, ignores empty rows and equivalent
+  amounts, and guards incomplete input. Save is inactive without a valid
+  change. Deletion, group removal, duplicate notes and leaving a draft use
+  localized dialogs. See [usage](../README.md#monthly-budget-notes).
+- [x] Node 26.11.1 passed lint, type checking, 740 tests in 26 files and
+  a production build. All 87 Playwright tests passed locally. After the
+  final template localization fix, repeated lint, type checking, all 740
+  tests, build and all eight monthly browser checks. Covered December and
+  January, English and Malay, cancel, discard, save before leaving, pending
+  pasted text, concurrent stale saves and a 320px viewport. Reviewed
+  synthetic captures in both layouts. No database or provider change.
+
 ## Integrated monthly budgets — 28 December 2026
 
 - [x] Added a per-month Manual / Bersepadu switch, optional item links,

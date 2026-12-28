@@ -86,6 +86,13 @@
 .monthly-ledger b { margin-left: auto; }
 .monthly-save [role=status] { text-align: center; font-size: 13px; font-weight: 650; margin-bottom: 6px; }
 .monthly-save .button { flex: 1; }
+.monthly-save [data-clean=true] { color: var(--muted); font-weight: 500; }
+.monthly .monthly-submit:disabled, .monthly fieldset:disabled .monthly-submit {
+  color: var(--muted); background: var(--sand); border-color: var(--line); box-shadow: none;
+  transform: none; scale: 1; opacity: 1; cursor: not-allowed;
+}
+.monthly-compact .monthly-submit:disabled { background: var(--surface); }
+.monthly .monthly-submit[data-remove=true]:enabled { background: var(--danger-bg); color: var(--danger); border-color: currentColor; }
 .monthly-save .form-error { margin-bottom: 8px; }
 .monthly-dialog { margin: auto; color: var(--ink); background: var(--surface); border: var(--outline); border-radius: 22px;
   width: min(510px, 94vw); max-height: 90dvh; padding: clamp(16px,3vw,26px); box-shadow: var(--shadow); overscroll-behavior: contain; }
@@ -93,6 +100,25 @@
 body:has(.monthly-dialog[open]) { overflow: hidden; }
 .monthly-dialog p { font-size: 14px; margin: 12px 0; }
 .monthly-dialog [role=alert] { color: var(--danger); }
+.monthly-dialog > fieldset { min-width: 0; border: 0; padding: 0; }
+.monthly-dialog.monthly-confirm { width: min(430px, 92vw); padding: clamp(16px, 4vw, 24px); }
+.monthly-confirm header { gap: 12px; align-items: center; }
+.monthly-confirm header h2 { flex: 1; font: 740 clamp(19px,4vw,22px)/1.16 var(--display); letter-spacing: -.025em; }
+.monthly-confirm-icon { display: grid; place-items: center; flex-shrink: 0; width: 41px; height: 41px;
+  border-radius: 13px; background: var(--iris); color: var(--ink); }
+.monthly-confirm-icon[data-icon=book] { background: var(--sun); }
+.monthly-confirm-icon[data-icon=alert] { background: var(--danger-bg); color: var(--danger); }
+.monthly-confirm p { margin: 14px 0 20px; font-size: 15px; color: var(--muted); text-wrap: pretty; }
+.monthly-confirm-actions { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+.monthly-confirm-actions :is(.button,.quiet-button,.monthly-discard) { width: 100%; min-height: 44px; }
+.monthly-discard { color: var(--danger); font-size: 14px; font-weight: 680; border-radius: 24px; }
+.monthly-discard:hover { background: var(--danger-bg); }
+@media (prefers-reduced-motion: no-preference) {
+  .monthly-confirm[open] { animation: monthly-confirm-in .16s ease-out; }
+}
+@keyframes monthly-confirm-in {
+  from { opacity: 0; transform: translateY(6px) scale(.985); }
+}
 .monthly-dialog textarea { width: 100%; display: block; padding: 12px; background: var(--sand); border-radius: 12px; margin-bottom: 12px; resize: vertical; }
 .monthly-preview { max-height: 32dvh; padding: 12px; border-radius: 10px; overflow: auto; background: var(--iris); margin: 12px 0; font-size: 14px; }
 .monthly-preview section, .monthly-preview > div { padding: 8px 0; }

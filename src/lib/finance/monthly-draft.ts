@@ -17,6 +17,42 @@ export function amountValue(input: string) {
   catch { return null; }
 }
 
+export const filled = (i: PlanItem) => !!(i.name.trim() || i.amount.trim() || i.paid || i.link);
+
+// Compare exactly what will be saved. Incomplete input still needs protection,
+// while the empty line created by Enter is only an editing convenience.
+function editableValues(draft: MonthlyDraft) {
+  let invalid = false;
+  function money(value: string) {
+    const amount = amountValue(value);
+    if (!amount) invalid = true;
+    return amount?.toFixed(2) ?? value.trim();
+  }
+  const salary = draft.salary.trim() ? money(draft.salary) : "";
+  const groups = draft.groups.map(g => ({
+    name: g.name.trim(), saving: g.saving, categoryId: g.categoryId,
+    items: g.items.filter(filled).map(i => ({
+      id: i.id, name: i.name.trim(), amount: money(i.amount), paid: i.paid,
+      link: i.link && { kind: i.link.kind, id: i.link.id },
+    })),
+  })).filter(g => g.items.length);
+  invalid ||= groups.some(g => !g.name || g.items.some(i => !i.name));
+  return { values: { integrated: !!draft.integrated, salary, groups }, invalid };
+}
+
+export function monthlyEdits(draft: MonthlyDraft, saved: MonthlyDraft | null, defaultGroup: string) {
+  const { values, invalid } = editableValues(draft);
+  const empty = !values.groups.length;
+  // A newly typed heading must not disappear when another complete group is saved.
+  const pendingHeading = draft.groups.some(g => !g.items.some(filled) && g.name.trim() &&
+    g.name.trim() !== defaultGroup && !saved?.groups.some(row => row.name === g.name.trim()));
+  const dirty = pendingHeading || (saved
+    ? draft !== saved && JSON.stringify(values) !== JSON.stringify(editableValues(saved).values)
+    : !empty || !!values.salary);
+  return { values, dirty, pendingHeading, deleting: !!saved && empty && !pendingHeading,
+    canSave: dirty && !empty && !invalid && !pendingHeading };
+}
+
 // Shared by the persisted server view and the unsaved, local simulation.
 export function summarizePlan(plan: MonthlyDraft, spending?: Spending) {
   let commitments = new Decimal(0), savings = new Decimal(0), paid = new Decimal(0);

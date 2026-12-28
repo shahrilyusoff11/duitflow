@@ -414,6 +414,8 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] Monthly budget navigation confirms meaningful changes only. Desktop and mobile fixtures cover the December to January boundary, both Save buttons, editing and reverting, staying, discarding, saving before navigation, duplicate notes, deletion review and a stale second tab.
+
 - [x] Integrated months use a shared projection for dashboard, salary, reports, category limits and private Telegram replies. Synthetic tests cover partial payments, source ownership, repeated confirmations, allocation overlap, excess spend and switching back to Manual. See [usage](README.md#integrated-monthly-plans).
 - [ ] Confirm a saved integrated month and linked Telegram reply in an owner-authenticated production session.
 

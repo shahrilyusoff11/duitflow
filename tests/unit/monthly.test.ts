@@ -1,7 +1,51 @@
 import { describe, expect, it } from "vitest";
-import { maxPaste, parseBudgetNote, summarizePlan } from "../../src/lib/finance/monthly-draft";
+import { maxPaste, monthlyEdits, parseBudgetNote, summarizePlan, type MonthlyDraft } from "../../src/lib/finance/monthly-draft";
 
 const parse = (text: string) => parseBudgetNote(text, "Komitmen");
+
+describe("monthly edit state", () => {
+  const saved = parse("Gaji RM1200\nKantin\n- Jus RM4\n- Roti RM2\nBuku\n- Komik RM9").draft;
+  const edit = (draft: MonthlyDraft) => monthlyEdits(draft, saved, "Komitmen");
+  const blank = { id: "unused", name: "", amount: "", paid: false };
+
+  it("ignores currency formatting, trimmed text, empty lines and untouched controls", () => {
+    const draft = structuredClone(saved);
+    draft.salary = " RM 1,200.0 ";
+    draft.groups[0].items[0].amount = "4";
+    draft.groups[0].items[0].name = " Jus ";
+    draft.integrated = false;
+    draft.groups[1].items.push(blank);
+    draft.groups.push({ name: "", categoryId: null, saving: false, items: [blank] });
+    expect(edit(draft)).toMatchObject({ dirty: false, canSave: false });
+    expect(edit(draft).values.groups).toEqual(saved.groups);
+    const fresh = { salary: "", integrated: true, groups: [{ name: "Komitmen", categoryId: null, saving: false, items: [blank] }] };
+    expect(monthlyEdits(fresh, null, "Komitmen")).toMatchObject({ dirty: false, canSave: false });
+  });
+
+  it("detects meaningful changes and returns to clean when each is reverted", () => {
+    const draft = structuredClone(saved);
+    const item = draft.groups[0].items[0];
+    const changed = () => expect(edit(draft)).toMatchObject({ dirty: true, canSave: true });
+    const clean = () => expect(edit(draft).dirty).toBe(false);
+    item.paid = true; changed(); item.paid = false; clean();
+    item.amount = "4.01"; changed(); item.amount = "4"; clean();
+    draft.groups.reverse(); changed(); draft.groups.reverse(); clean();
+    draft.groups[0].categoryId = "cafe"; changed(); draft.groups[0].categoryId = null; clean();
+    draft.integrated = true; changed(); draft.integrated = false; clean();
+    item.link = { kind: "debt", id: "loan" }; changed(); delete item.link; clean();
+  });
+
+  it("protects invalid fields and new headings while reserving deletion for an empty saved budget", () => {
+    const draft = structuredClone(saved);
+    draft.groups[1].items[0].amount = "3.141";
+    expect(edit(draft)).toMatchObject({ dirty: true, canSave: false, deleting: false });
+    draft.groups = [{ name: "Weekend", saving: false, categoryId: null, items: [blank] }];
+    expect(edit(draft)).toMatchObject({ dirty: true, canSave: false, deleting: false, pendingHeading: true });
+    draft.groups = [];
+    expect(edit(draft)).toMatchObject({ dirty: true, canSave: false, deleting: true });
+    expect(monthlyEdits(draft, null, "Komitmen")).toMatchObject({ dirty: true, canSave: false, deleting: false });
+  });
+});
 
 describe("private monthly notes", () => {
   it("reads escaped Malay notes without accepting computed fields or counting a summary twice", () => {

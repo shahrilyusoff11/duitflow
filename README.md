@@ -404,6 +404,19 @@ the previous month resets checkmarks and receipt links. Review the copied
 mode and source selections before saving. Pasting an existing item with the
 same group, name and amount asks for confirmation.
 
+Both Save buttons stay inactive until there is a complete, changed plan.
+Switching months, adding a blank line, restoring the original values or
+typing the same amount with different formatting leaves a clean plan
+unchanged. A named new group needs at least one item. Clearing a saved
+budget replaces Save with **Padam bajet** and asks for confirmation.
+
+When you use a month arrow, the month picker or another page link with
+unsaved changes, choose **Teruskan menyunting** to stay or **Teruskan
+tanpa simpan** to discard the changes. **Simpan dan teruskan** is available
+for complete edits. A failed save keeps the draft and any open note review
+on the current month. Refreshing or closing a tab may show the browser's
+own warning for unsaved changes.
+
 Checkmarks track the planned amounts. They never move money or create
 ledger entries. Select a comparison category once per month to see its
 spending in a group. After saving, use **Rekod bayaran** to link a
