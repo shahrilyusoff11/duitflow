@@ -8,6 +8,21 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Integrated allocation breakdown — 28 December 2026
+
+- [x] Split fixed obligations, flexible spending and savings across the
+  dashboard, category and salary views, monthly notes, closing review and
+  Telegram. Only fixed items can appear in the unpaid list. See
+  [usage](../README.md#integrated-monthly-plans).
+- [x] Node 26.11.1 passed schema validation, lint, type checking, all 755
+  unit and integration tests in 26 files, production build and 91 Playwright
+  checks. Reviewed desktop and 320px synthetic dashboards. Covered type
+  changes, masking, mixed fixed and flexible items, savings, unused funds at
+  close, shared excess, manual marks and Telegram approval replay. Checked
+  Malay and English bot responses with synthetic transactions.
+- [x] Verified the existing production alias at `86ecd07`. This release
+  requires no migration, provider change or update to saved plans.
+
 ## Monthly settlements and close — 28 December 2026
 
 - [x] Added actual bill settlement and duplicate review on web and

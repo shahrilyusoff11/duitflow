@@ -442,11 +442,17 @@ A suggestion has no effect on its own.
 Unlinked items can remain a checklist. For a recorded payment, select its
 source or link the receipt so it can be identified within the plan.
 
-- **Dashboard** shows planned salary, commitments, savings, paid and
-  outstanding amounts. Expand **Laporan bulanan** to compare groups.
+- **Dashboard**, **Bajet Bulanan**, category budgets, the salary view and
+  Telegram share three totals for an integrated month. **Komitmen tetap**
+  shows payments and unpaid fixed items. **Bajet fleksibel** shows spending
+  and the remaining allocation for everyday items such as Makan and Transport.
+  **Simpanan** shows the target, recorded contributions and amount left to save.
+  Expand **Laporan bulanan** for unpaid items, flexible balances and group totals.
   **Laporan tahunan** links to each integrated month. An empty salary uses
   the repeating salary or, if absent, recorded income for that month.
-- **Baki bebas dijangka** starts with salary less commitments and savings.
+- **Baki bebas dijangka** starts with salary and any free carry, less fixed
+  commitments, flexible budgets and this month's savings allocation.
+  A savings target carried from the last close is already funded separately.
   Savings from settled fixed bills increase it. Excess costs, amounts still
   due above the plan and unallocated outflows reduce it. Spending RM 18
   from an RM 75 food allocation leaves RM 57 for food. The free amount
@@ -465,8 +471,8 @@ source or link the receipt so it can be identified within the plan.
   Only confirmed contributions tracked since this release count for goals.
   Opening balances and old deposits are excluded.
 - In the linked private chat try `/komitmen`, `/monthly YYYY-MM`,
-  `/budget`, `/report` and `/ramal`. Approved spending can show the
-  remaining allocation. Manual notes stay out of Telegram replies.
+  `/budget`, `/report` and `/ramal`. Ask “Berapa baki fleksibel aku?”
+  to check the remaining allocation. Manual notes stay out of Telegram replies.
 
 #### Bill settlement and month end
 

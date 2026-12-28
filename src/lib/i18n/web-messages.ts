@@ -1,4 +1,9 @@
 export const webMessages = {
+  "Komitmen tetap": "Fixed commitments",
+  "Bajet fleksibel": "Flexible budget",
+  "Dibelanjakan": "Spent",
+  "Tandakan selesai {0}": "Mark {0} as complete",
+  "Baki selamat mengambil kira wang diterima, komitmen tetap, bajet fleksibel dan simpanan. Bil ikut bulan matang, aliran tunai ikut tarikh bayaran.": "Safe to spend accounts for income received, fixed commitments, flexible budgets and savings. Bills follow their due month and cash flow follows the payment date.",
   "Kekalkan bajet": "Keep budget",
   "Buka semula peruntukan": "Reopen allocation",
   "Selesai dan lepaskan baki": "Finish and release remainder",
@@ -31,7 +36,6 @@ export const webMessages = {
   "Pautkan transaksi atau rekod bayaran": "Link a transaction or record a payment",
   "Simpan bajet dahulu untuk merekod bayaran.": "Save your budget before recording a payment.",
   "Baki selamat dibelanjakan": "Safe to spend",
-  "Baki selamat mengambil kira wang diterima, baki komitmen dan simpanan. Bil ikut bulan matang, aliran tunai ikut tarikh bayaran.": "Safe to spend considers recorded income, remaining commitments and savings. Bills follow due dates, cash flow follows payment dates.",
   "Lebihan bil selesai menambah baki bebas. Peruntukan fleksibel kekal hingga akhir bulan.": "Settled bill savings increase free funds. Flexible allocations stay reserved until month end.",
   "Bulan komitmen": "Commitment month",
   "Baki bil": "Amount due",

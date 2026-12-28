@@ -4,7 +4,7 @@ import { monthRange } from "@/lib/finance/dates";
 import { getDatabase } from "@/lib/db";
 import { botText } from "@/lib/i18n/bot";
 import { readIntegrated, type IntegratedReport } from "@/lib/finance/monthly-read";
-import { linkedLimits } from "@/lib/finance/monthly-projection";
+import { linkedLimits, openAllocations } from "@/lib/finance/monthly-projection";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { monthSchema } from "@/lib/finance/validation";
 import { authorizeTelegram, TelegramAccessError } from "./access";
@@ -38,14 +38,30 @@ export async function readBotLimits(tx: Prisma.TransactionClient, userId: string
   return budgets;
 }
 
-export function monthlyMessage(plan: IntegratedReport, brief = false) {
-  const pending = plan.groups.flatMap(g => g.saving ? [] : g.items.filter(i => !i.checked));
+export function monthlyBreakdown(plan: IntegratedReport, brief = false) {
+  const { pending, flexible } = openAllocations(plan);
+  const lines = (rows: typeof pending) => brief ? [] : [
+    ...rows.slice(0, 8).map(i => "• " + i.name + " · " + formatMyr(i.left)),
+    rows.length > 8 && botText("Lihat senarai penuh di DuitFlow."),
+  ];
   return [
     botText("Bajet bersepadu · {0}", plan.month),
-    botText("Komitmen {0} · Simpanan {1}", formatMyr(plan.committed), formatMyr(plan.savings)),
+    botText("Komitmen tetap {0}", formatMyr(plan.committed)),
     botText("Sudah dibayar {0} · Belum dibayar {1}", formatMyr(plan.paid), formatMyr(plan.unpaid)),
-    ...(!brief ? pending.slice(0, 8).map(i => "• " + i.name + " · " + formatMyr(i.left)) : []),
-    !brief && pending.length > 8 && botText("Lihat senarai penuh di DuitFlow."),
+    plan.fixedMarked !== "0.00" && botText("Ditanda sahaja {0}", formatMyr(plan.fixedMarked)),
+    ...lines(pending),
+    botText("Bajet fleksibel {0}", formatMyr(plan.flexible)),
+    botText("Dibelanjakan {0} · Baki fleksibel {1}", formatMyr(plan.flexibleSpent), formatMyr(plan.flexibleLeft)),
+    plan.flexibleMarked !== "0.00" && botText("Ditanda sahaja {0}", formatMyr(plan.flexibleMarked)),
+    ...lines(flexible),
+    botText("Simpanan {0}", formatMyr(plan.savings)),
+    botText("Sudah disimpan {0} · Baki sasaran {1}", formatMyr(plan.saved), formatMyr(plan.savingsLeft)),
+  ].filter(Boolean).join("\n");
+}
+
+export function monthlyMessage(plan: IntegratedReport, brief = false) {
+  return [
+    monthlyBreakdown(plan, brief),
     botText("Lebihan belanja {0} · Luar bajet {1}", formatMyr(plan.over), formatMyr(plan.outside)),
     botText("Baki bebas dijangka {0}", formatMyr(plan.projected)),
     botText("Penjimatan bil {0} · Baki selamat {1}",formatMyr(plan.released),formatMyr(plan.safe)),

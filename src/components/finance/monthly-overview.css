@@ -14,6 +14,7 @@
 .integrated-split .integrated-meter { margin: 2px 0; background: var(--mint); border-radius: 8px; height: 8px; flex-wrap: nowrap; gap: 0; overflow: hidden; justify-content: flex-start; }
 .integrated-meter i { display: block; height: 100%; background: var(--orange); }
 .integrated-meter i + i { background: #a28bec; }
+.integrated-meter i + i + i { background: var(--green); }
 .integrated-overview details, .integrated-limits { border-top: 1px solid var(--line); padding-top: 10px; }
 .integrated-overview summary { font-weight: 700; }
 .integrated-overview p { margin-block: 10px; color: var(--muted); }

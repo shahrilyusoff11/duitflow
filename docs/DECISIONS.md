@@ -1,5 +1,16 @@
 # Decisions
 
+## 2026-12-28 — Separate integrated monthly allocations
+
+The owner requested the same fixed, flexible and savings breakdown in the
+dashboard and Telegram, with a push and production release. Classify each line
+once in the shared projection. A single group can contain multiple types.
+Only fixed payments belong in the paid and unpaid totals. Protect remaining
+flexible funds until close and count confirmed goal deposits separately.
+Keep manual checks out of posted amounts. Allocate shared spending in order,
+including any excess on the last eligible item. Spending without an eligible
+item stays outside the plan. No migration or changes to stored notes.
+
 ## 2026-12-28 — Bill settlements and month-end planning
 
 The owner approved the web, Telegram and dashboard changes and release.

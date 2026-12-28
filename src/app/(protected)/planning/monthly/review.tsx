@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "@/components/language";
 import { amountValue, type MonthlyDraft } from "@/lib/finance/monthly-draft";
 import { linkKey, type Projection, type Target } from "@/lib/finance/monthly-projection";
+import { MonthlyBreakdown } from "@/components/finance/monthly-breakdown";
 import { Dialog, Money } from "./dialogs";
 
 export function CopyReview({ draft, targets, close, onCopy }: {
@@ -46,12 +47,11 @@ export function EndMonth({ report, choice, month, close, submit, busy, error }: 
 }) {
   const t = useTranslations();
   const [next,setNext] = useState("free");
-  const figures = [[t("Komitmen"),report.committed],[t("Sudah dibayar"),report.paid],
-    [t("Belum dibayar"),report.unpaid],[t("Penjimatan bil"),report.released],
-    [t("Baki fleksibel"),report.flexibleLeft],[t("Luar bajet"),report.outside],
+  const figures = [[t("Penjimatan bil"),report.released],[t("Luar bajet"),report.outside],
     [t("Baki sebenar"),report.recordedBalance],[t("Boleh diperuntukkan"),report.closable]];
   return <Dialog title={choice ? t("Buka semula bulan") : t("Tutup bulan")} connect={month} close={close} busy={busy}>
     <div className="monthly-connect-body"><section>
+      <MonthlyBreakdown plan={report} t={t} />
       <dl className="plan-list">{figures.map(([k,v]) => <div key={k}><dt>{k}</dt><dd><Money value={v} /></dd></div>)}</dl>
       <p>{t("Baki fleksibel dilepaskan. Komitmen tetap dan simpanan yang belum selesai kekal diperuntukkan.")}</p>
       {choice ? <p>{t("Buka semula akan membatalkan peruntukan penutup ini.")}</p> :

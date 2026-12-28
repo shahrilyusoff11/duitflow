@@ -1,5 +1,11 @@
 # Phase 5 deployment runbook — complete
 
+**Integrated allocation breakdown, 28 December 2026.** Use the connected
+main branch for the approved release. No migration or environment change.
+The prior production deployment `dpl_5bJiGtuRmy56vn3PwDnxHiDnw96T`
+at `86ecd07` can run on the same schema. Verify the deployed commit, public
+readiness and anonymous redirects for dashboard, budgets and planning.
+
 **Bill settlement and monthly close, 28 December 2026.** Deploy the additive
 `20261228000004_monthly_settlements` migration after checking the 22 prior
 checksums, recovery window and direct production target. The previous app

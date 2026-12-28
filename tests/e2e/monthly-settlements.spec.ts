@@ -38,6 +38,8 @@ test("discount, mismatched plan, close, copy and mark-only stay distinct", async
   await expect(main.getByRole("status")).toHaveText("Perubahan disimpan.");
   await click("Tutup bulan");
   await expect(dialog).toContainText("RM 80.00");
+  await expect(dialog.locator('dl[aria-label="Komitmen tetap"] dd')).toHaveText(["RM 140.00", "RM 80.00", "RM 40.00", "RM 0.00"]);
+  await expect(dialog.locator('dl[aria-label="Komitmen tetap"]')).toContainText("Ditanda sahaja");
   await click("Sahkan");
   await expect(main.getByText(/Bulan ditutup/)).toBeVisible();
   await click("Buka semula bulan");

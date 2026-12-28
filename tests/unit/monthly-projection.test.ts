@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkedLimits, projectMonth, spendingType, suggestLink, type Activity, type Target } from "@/lib/finance/monthly-projection";
+import { linkedLimits, openAllocations, projectMonth, spendingType, suggestLink, type Activity, type Target } from "@/lib/finance/monthly-projection";
 import type { MonthlyDraft, PlanLink } from "@/lib/finance/monthly-draft";
 
 const line = (id: string, amount: string, link?: PlanLink) => ({ id, name: id, paid: false, amount, link });
@@ -17,7 +17,8 @@ const activity: Activity = {
 describe("monthly coverage", () => {
   it("allocates each receipt once and protects unused envelopes", () => {
     const plan = projectMonth(draft, activity);
-    expect(plan).toMatchObject({ paid: "56.01", marked: "15.00", unpaid: "9.99", actual: "56.01", over: "1.00", free: "40.00",
+    expect(plan).toMatchObject({ committed: "35.00", paid: "21.00", marked: "15.00", unpaid: "0.00",
+      flexible: "45.00", flexibleSpent: "35.01", flexibleLeft: "9.99", actual: "56.01", over: "1.00", free: "40.00",
       projected: "39.00", recordedBalance: "33.99", outside: "0.00" });
     expect(linkedLimits(plan)).toEqual([{ id: "food", name: "Shared", limit: "35.00", spent: "25.01" }]);
     expect(plan.groups[0].items.map(i => i.actual)).toEqual(["25.00", "0.01", "10.00", "21.00"]);
@@ -25,13 +26,73 @@ describe("monthly coverage", () => {
   it("uses income when salary is missing and counts only uncovered costs and excess against free cash", () => {
     const plan = projectMonth(draft, { ...activity, salary: null, debts: [{ id: "extra", amount: "4.01" }],
       expenses: [...activity.expenses, { categoryId: "food", billId: null, amount: "13.00" }] });
-    expect(plan).toMatchObject({ free: "10.00", over: "4.01", outside: "4.01", projected: "1.98", recordedBalance: "16.98" });
+    expect(plan).toMatchObject({ free: "10.00", paid: "21.00", flexibleSpent: "48.01", flexibleLeft: "0.00",
+      planSpend: "73.02", over: "4.01", outside: "4.01", projected: "1.98", recordedBalance: "16.98" });
     expect(linkedLimits(plan)[0].spent).toBe("38.01");
   });
   it("keeps a deleted receipt out of actuals and leaves a manual check out of the ledger", () => {
     const plan = projectMonth(draft, { ...activity, receipts: [{ ...activity.receipts[0], amount: null }], expenses: [] });
-    expect(plan).toMatchObject({ paid: "0.00", marked: "15.00", unpaid: "65.00", actual: "0.00", projected: "40.00" });
+    expect(plan).toMatchObject({ paid: "0.00", marked: "15.00", unpaid: "20.00", flexibleLeft: "45.00", actual: "0.00", projected: "40.00" });
   });
+  it("keeps food and transport out of the unpaid list while reserving both until close", () => {
+    const report = projectMonth({ salary: "1500", integrated: true, groups: [
+      { name: "Daily", categoryId: null, saving: false, items: [
+        line("Makan", "600", { kind: "category", id: "food" }),
+        line("Transport", "90", { kind: "category", id: "travel" }),
+      ] },
+    ] }, { salary: null, income: "1500", receipts: [], deposits: [], debts: [], expenses: [
+      { categoryId: "food", billId: null, amount: "10.00" },
+      { categoryId: "travel", billId: null, amount: "20.00" },
+    ] });
+    expect(report).toMatchObject({ committed: "0.00", paid: "0.00", unpaid: "0.00", flexible: "690.00",
+      flexibleSpent: "30.00", flexibleLeft: "660.00", safe: "810.00", projected: "810.00", closable: "1470.00" });
+    expect(openAllocations(report)).toMatchObject({ pending: [], flexible: [{ left: "590.00" }, { left: "70.00" }] });
+  });
+
+  it("separates a discounted bill, a fixed category, flexible spending and savings even across a shared category", () => {
+    const report = projectMonth({ salary: "1000", integrated: true, groups: [
+      { name: "Mixed", categoryId: "daily", saving: false, items: [
+        line("Studio", "100", { kind: "bill", id: "sub" }),
+        { ...line("Travel", "40", { kind: "category", id: "pass" }), spendingType: "fixed" },
+        line("Cafe", "90"),
+      ] },
+      { name: "Goals", categoryId: null, saving: true, items: [
+        line("Trip", "50", { kind: "goal", id: "trip" }), { ...line("Cash", "30"), paid: true },
+      ] },
+    ] }, { salary: null, income: "1000", reserve: "15.00", receipts: [], debts: [],
+      deposits: [{ id: "trip", amount: "20.00" }], expenses: [
+        { categoryId: "daily", billId: "sub", amount: "80.00" },
+        { categoryId: "daily", billId: null, amount: "30.00" },
+        { categoryId: "pass", billId: null, amount: "10.00" },
+      ] });
+    expect(report).toMatchObject({ committed: "140.00", paid: "90.00", unpaid: "30.00", released: "20.00",
+      flexible: "90.00", flexibleSpent: "30.00", flexibleLeft: "60.00",
+      savings: "95.00", saved: "20.00", savingsLeft: "75.00", allocated: "325.00",
+      free: "690.00", projected: "710.00", safe: "710.00", closable: "770.00", actual: "140.00", outside: "0.00" });
+    expect(openAllocations(report)).toMatchObject({ pending: [{ name: "Travel" }], flexible: [{ name: "Cafe" }] });
+    expect(linkedLimits(report)).toMatchObject([{ spent: "10.00" }, { spent: "30.00" }]);
+  });
+
+  it("accounts for each manual mark once, with zero actual expense and zero deposit", () => {
+    const marked = (name: string, amount: string) => ({ ...line(name, amount), paid: true });
+    const report = projectMonth({ salary: "300", groups: [
+      { name: "Mixed", categoryId: null, saving: false, items: [marked("Rent", "80"), marked("Makan", "50")] },
+      { name: "Cash", categoryId: null, saving: true, items: [marked("Trip", "25")] },
+    ] }, { salary: null, income: "280", receipts: [], expenses: [], debts: [], deposits: [] });
+    expect(report).toMatchObject({ fixedMarked: "80.00", flexibleMarked: "50.00", paid: "0.00", flexibleSpent: "0.00",
+      saved: "0.00", savingsLeft: "25.00", actual: "0.00", projected: "145.00", safe: "125.00", closable: "125.00" });
+    expect(openAllocations(report)).toEqual({ pending: [], flexible: [] });
+  });
+
+  it("leaves category spend outside when a group has only separately linked items", () => {
+    const report = projectMonth({ salary: "100", groups: [
+      { name: "Mixed", saving: false, categoryId: "food", items: [line("Studio", "20", { kind: "bill", id: "cafe" })] },
+    ] }, { ...activity, receipts: [] });
+    expect(report).toMatchObject({ paid: "21.00", flexibleSpent: "0.00", over: "1.00", outside: "25.01",
+      projected: "53.99", actual: "46.01", planSpend: "46.01" });
+    expect(linkedLimits(report)).toEqual([]);
+  });
+
   it("releases a fixed allocation only after explicit completion and protects flexible funds until close", () => {
     const activity: Activity = { income:"200.00",salary:null,receipts:[],debts:[],deposits:[],
       expenses:[{ categoryId:"a",billId:null,amount:"40.00" }] };
@@ -53,7 +114,7 @@ describe("monthly coverage", () => {
   });
 
   it("defaults everyday notes to flexible and respects the user's choice", () => {
-    for (const name of ["Makan","Transport","Lain-lain","Food"]) expect(spendingType(line(name,"12"))).toBe("flexible");
+    for (const name of ["Makan","Makanan & Minuman","Transport","Pengangkutan","Lain-lain","Food","Food & Drinks"]) expect(spendingType(line(name,"12"))).toBe("flexible");
     expect(spendingType({ ...line("Makan","12"),spendingType:"fixed" })).toBe("fixed");
     expect(spendingType(line("Loan","12"))).toBe("fixed");
   });

@@ -6,6 +6,7 @@ import { literalMatch } from "@/lib/finance/duplicates";
 import { amountsDue } from "@/lib/finance/bill-payments";
 import { billsDueBetween } from "@/lib/finance/bill-schedule";
 import { billsBefore, dailyAmount, readBalanceWindow } from "@/lib/finance/payday-balance";
+import { monthlyBreakdown } from "./monthly";
 import { readIntegrated } from "@/lib/finance/monthly-read";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { authorizeTelegram, TelegramAccessError } from "./access";
@@ -133,7 +134,7 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
     const integrated = await readIntegrated(tx, userId, date.slice(0, 7), date);
     if (integrated) {
       const after = new Decimal(integrated.projected).minus(purchase ?? 0);
-      return [botText("Bajet bersepadu · {0}", integrated.month),
+      return [monthlyBreakdown(integrated, true),
         purchase && botText("Simulasi belian di luar bajet · {0}", formatMyr(purchase)),
         botText("Baki bebas dijangka {0}", money(after)),
         botText("Sehingga {0} sehari hingga akhir bulan.", formatMyr(dailyAmount(after, integrated.days)))].filter(Boolean).join("\n");

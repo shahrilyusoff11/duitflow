@@ -1,5 +1,6 @@
 "use client";
 
+import { MonthlyBreakdown } from "@/components/finance/monthly-breakdown";
 import { FinanceRefresh } from "@/components/finance/finance-refresh";
 import { CopyReview, EndMonth } from "./review";
 import Link from "next/link";
@@ -84,7 +85,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
   // Localize untouched templates on refresh. Once editing starts, compare
   // against the template language the user actually started with.
   const [edited, setEdited] = useState<{ draft: MonthlyDraft; defaultName: string }>();
-  const defaultName = edited?.defaultName ?? t("Komitmen");
+  const defaultName = edited?.defaultName ?? (initial?.integrated ? t("Perbelanjaan") : t("Komitmen"));
   const draft = edited?.draft ?? data.draft ?? {
     salary: "", integrated: initial?.integrated ?? false, groups: [group(defaultName, blank("first"))],
   };
@@ -138,11 +139,18 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
       start(() => router.push("/planning?tab=monthly&month=" + target));
     }, target);
   }
-  function change(next: MonthlyDraft) {
+  function change(next: MonthlyDraft, template = defaultName) {
     clear();
     if (!next.groups.some(g => g.items.some(filled))) setCopied(undefined);
     setError("");
-    setEdited({ draft: next, defaultName });
+    setEdited({ draft: next, defaultName: template });
+  }
+  function switchMode(integrated: boolean) {
+    if (!!draft.integrated === integrated) return;
+    const name = integrated ? t("Perbelanjaan") : t("Komitmen");
+    const groups = draft.groups.map(g => !data.draft && g.name === defaultName && !g.items.some(filled)
+      ? { ...g, name } : g);
+    change({ ...draft, integrated, groups }, name);
   }
   function update(index: number, patch: Partial<PlanGroup>) {
     change({ ...draft, groups: draft.groups.map((g, i) => i === index ? { ...g, ...patch } : g) });
@@ -248,9 +256,9 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
       <fieldset disabled={!!closed} className="monthly-edit-fields">
       <div className="monthly-mode">
         <div role="group" aria-label={t("Mod bajet")}>
-          <button aria-pressed={!draft.integrated} onClick={() => { if (draft.integrated) change({ ...draft, integrated: false }); }}>
+          <button aria-pressed={!draft.integrated} onClick={() => switchMode(false)}>
             <Icon name="book" size={16} />{t("Manual")}</button>
-          <button aria-pressed={!!draft.integrated} onClick={() => { if (!draft.integrated) change({ ...draft, integrated: true }); }}>
+          <button aria-pressed={!!draft.integrated} onClick={() => switchMode(true)}>
             <Icon name="net" size={16} />{t("Bersepadu")}</button>
         </div>
         <p>{report ? t("Tekan Sambungkan untuk jejak rekod sebenar. Dashboard dan Telegram menggunakan bajet ini selepas disimpan.")
@@ -302,7 +310,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
                     if (saving !== g.saving) update(index, { saving, categoryId: null,
                       items: g.items.map(i => ({ ...i, link: undefined })) });
                   }}>
-                  <option value="expense">{t("Komitmen")}</option><option value="saving">{t("Simpanan")}</option>
+                  <option value="expense">{report ? t("Perbelanjaan") : t("Komitmen")}</option><option value="saving">{t("Simpanan")}</option>
                 </select>
                 {(!g.saving || report) && <button className="monthly-connect-button" type="button" aria-haspopup="dialog"
                   aria-label={t("Sambungkan kumpulan {0}", index + 1)} data-connected={connections > 0}
@@ -321,7 +329,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
                 const native = item.link && item.link.kind !== "category";
                 return <div key={item.id} className="monthly-line" data-paid={checked}>
                   <input type="checkbox" checked={checked} disabled={!filled(item) || !!receipt || line?.tracked}
-                    aria-label={g.saving ? t("Sudah disimpan {0}", name) : t("Sudah dibayar {0}", name)}
+                    aria-label={g.saving ? t("Sudah disimpan {0}", name) : line?.flexible ? t("Tandakan selesai {0}", name) : t("Sudah dibayar {0}", name)}
                     onChange={e => {
                       if (report && !g.saving && e.target.checked)
                         setMark({ item, categoryId: g.categoryId, done: () => edit(item.id, { paid: true }) });
@@ -346,6 +354,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
                     <span className="monthly-connection"><Icon name="link" size={14} />
                       {target ? targetName(target) : t("Pautan tidak tersedia")}</span>
                     {line && <span>{t("Sebenar")} <b><Money value={line.actual} /></b></span>}
+                    {line?.flexible && <span>{t("Baki fleksibel")} <b><Money value={line.left} /></b></span>}
                     {target?.kind === "bill" && !checked && (!target.active || !amountValue(item.amount)?.eq(target.expected!)) &&
                       <button type="button" onClick={() => setConnecting(index)}>
                         {!target.active ? target.completed ? t("Ansuran tamat") : t("Bil dijeda") : t("Amaun bil berbeza")}
@@ -398,25 +407,29 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
               </>}
               {!summary.percent && (!report || summary.invalid) && <div>{summary.invalid ? t("Semak amaun yang ditanda.") : t("Isi gaji untuk melihat baki.")}</div>}
             </div>
-            <dl className="plan-list">
-              <div><dt>{t("Komitmen")}</dt><dd><Money value={summary.commitments} /></dd></div>
-              <div><dt>{t("Simpanan")}</dt><dd><Money value={report?.savings ?? summary.savings} /></dd></div>
-              <div><dt>{t("Jumlah diperuntukkan")}</dt><dd><Money value={report ? new Decimal(report.savings).plus(report.committed).toFixed(2) : summary.total} /></dd></div>
-            </dl>
-            <h3>{t("Senarai semak")}</h3>
-            <dl className="plan-list">
-              <div><dt>{t("Sudah dibayar")}</dt><dd><Money value={report?.paid ?? summary.paid} /></dd></div>
-              <div><dt>{t("Belum dibayar")}</dt><dd><Money value={report?.unpaid ?? summary.outstanding} /></dd></div>
-              {report && <>
+            {report ? <>
+              <MonthlyBreakdown plan={report} t={t} />
+              <dl className="plan-list">
+                <div><dt>{t("Jumlah diperuntukkan")}</dt><dd><Money value={report.allocated} /></dd></div>
                 <div><dt>{t("Lebihan belanja")}</dt><dd><Money value={report.over} /></dd></div>
                 {report.released !== "0.00" && <div><dt>{t("Penjimatan bil")}</dt><dd><Money value={report.released} /></dd></div>}
                 {report.upcomingExcess !== "0.00" && <div><dt>{t("Baki bil melebihi bajet")}</dt><dd><Money value={report.upcomingExcess} /></dd></div>}
-                {report.marked !== "0.00" && <div><dt>{t("Ditanda sahaja")}</dt><dd><Money value={report.marked} /></dd></div>}
                 {report.carry !== "0.00" && <div><dt>{t("Baki dibawa")}</dt><dd><Money value={report.carry} /></dd></div>}
                 {report.reserve !== "0.00" && <div><dt>{t("Sasaran tambahan")}</dt><dd><Money value={report.reserve} /></dd></div>}
                 <div><dt>{t("Luar bajet")}</dt><dd><Money value={report.outside} /></dd></div>
-              </>}
-            </dl>
+              </dl>
+            </> : <>
+              <dl className="plan-list">
+                <div><dt>{t("Komitmen")}</dt><dd><Money value={summary.commitments} /></dd></div>
+                <div><dt>{t("Simpanan")}</dt><dd><Money value={summary.savings} /></dd></div>
+                <div><dt>{t("Jumlah diperuntukkan")}</dt><dd><Money value={summary.total} /></dd></div>
+              </dl>
+              <h3>{t("Senarai semak")}</h3>
+              <dl className="plan-list">
+                <div><dt>{t("Sudah dibayar")}</dt><dd><Money value={summary.paid} /></dd></div>
+                <div><dt>{t("Belum dibayar")}</dt><dd><Money value={summary.outstanding} /></dd></div>
+              </dl>
+            </>}
             {report && !dirty && revision && month < today.slice(0,7) && !closed &&
               <button className="monthly-ledger" onClick={() => setClosing(true)}>{t("Tutup bulan")}<Icon name="arrow" size={16} /></button>}
             {report && !dirty && <Link className="monthly-ledger" href={"/dashboard?month=" + month + "&report=monthly#monthly-report"}>{t("Laporan bulanan")}<Icon name="arrow" size={16} /></Link>}
@@ -455,7 +468,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
     {connecting !== undefined && <ConnectionsDialog data={data} draft={draft} index={connecting}
       targets={targets} targetName={targetName} close={() => setConnecting(undefined)}
       apply={group => { update(connecting, group); setConnecting(undefined); }} />}
-    {paste && <PasteDialog initial={initial?.text ?? ""} month={month} hasEntries={hasEntries} busy={busy} error={error}
+    {paste && <PasteDialog defaultGroup={report ? t("Perbelanjaan") : t("Komitmen")} initial={initial?.text ?? ""} month={month} hasEntries={hasEntries} busy={busy} error={error}
       close={() => { setPaste(false); setError(""); clear(); }} apply={apply} />}
     {prompt && <ConfirmDialog prompt={prompt} close={() => setPrompt(undefined)} />}
     {payment && <PaymentDialog data={data} today={today} payment={payment} busy={busy} error={error}

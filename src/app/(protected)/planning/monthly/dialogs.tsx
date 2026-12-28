@@ -70,15 +70,15 @@ export function ConfirmDialog({ prompt, close }: { prompt: Confirmation; close: 
   </Dialog>;
 }
 
-export function PasteDialog({ month, close, apply, hasEntries, initial, busy, error }: {
-  month: string; close: () => void; hasEntries: boolean; initial: string;
+export function PasteDialog({ defaultGroup, month, close, apply, hasEntries, initial, busy, error }: {
+  defaultGroup: string; month: string; close: () => void; hasEntries: boolean; initial: string;
   busy: boolean; error: string;
   apply: (draft: MonthlyDraft, target: string, raw: string) => void;
 }) {
   const t = useTranslations();
   const hidden = useAmountsHidden();
   const [text, setText] = useState(initial);
-  const [note, setNote] = useState(() => initial ? parseBudgetNote(initial, t("Komitmen")) : null);
+  const [note, setNote] = useState(() => initial ? parseBudgetNote(initial, defaultGroup) : null);
   const valid = note && !note.tooLarge && !note.errors.length && note.draft.groups.length > 0;
   const target = note?.month ?? month;
   const label = (period: string) => t.month.format(monthRange(period).start);
@@ -103,7 +103,7 @@ export function PasteDialog({ month, close, apply, hasEntries, initial, busy, er
       {error && <p role="alert">{error}</p>}
       <div className="plan-buttons">
         {!valid || !note ? <button className="button" type="button" disabled={!text.trim() || text.length > maxPaste && !!note}
-          onClick={() => setNote(parseBudgetNote(text, t("Komitmen")))}>{t("Semak nota")}</button> : <>
+          onClick={() => setNote(parseBudgetNote(text, defaultGroup))}>{t("Semak nota")}</button> : <>
           <button type="button" className="button" onClick={() => apply(note.draft, target, text)}>
             {target !== month ? t("Buka {0} untuk semakan", label(target)) : t("Guna dalam draf")}</button>
           {target !== month && <button className="quiet-button" onClick={() => apply(note.draft, month, text)}>

@@ -1,4 +1,10 @@
 export const botMessages = {
+  "Komitmen tetap {0}": "Fixed commitments {0}",
+  "Bajet fleksibel {0}": "Flexible budget {0}",
+  "Dibelanjakan {0} · Baki fleksibel {1}": "Spent {0} · Flexible funds left {1}",
+  "Simpanan {0}": "Savings {0}",
+  "Sudah disimpan {0} · Baki sasaran {1}": "Saved so far {0} · Still to save {1}",
+  "Ditanda sahaja {0}": "Manually checked only {0}",
   "Baki bil semasa {0}. Bayaran berikutnya mengikut jadual.": "Current bill balance {0}. Later payments follow the regular schedule.",
   "Penjimatan bil {0} · Baki selamat {1}": "Bill savings {0} · Safe to spend {1}",
   "Baki bil {0} · Belum disimpan.": "Amount due {0} · Not saved yet.",
@@ -16,7 +22,6 @@ export const botMessages = {
   "Amaun ini menjadi harga bil seterusnya.": "Future bills will use this new amount.",
   "Amaun berbeza. Pilih cara untuk merekod bayaran.": "The amount differs. Choose how to record the payment.",
   "Bajet bersepadu · {0}": "Integrated budget · {0}",
-  "Komitmen {0} · Simpanan {1}": "Commitments {0} · Savings {1}",
   "Sudah dibayar {0} · Belum dibayar {1}": "Paid {0} · Unpaid {1}",
   "Lebihan belanja {0} · Luar bajet {1}": "Overspending {0} · Unplanned {1}",
   "Baki bebas dijangka {0}": "Projected free balance {0}",

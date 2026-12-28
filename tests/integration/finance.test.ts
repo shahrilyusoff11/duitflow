@@ -271,7 +271,8 @@ describe("integrated plans", () => {
       { name: "Saving", categoryId: null, saving: true, items: [saving] },
     ] };
     await saveMonthlyPlan(alice, { draft, revision: null, month });
-    expect((await dashboard()).integrated).toMatchObject({ projected: "20.00", daily: "1.11", unpaid: "177.01", deposits: "0.00" });
+    expect((await dashboard()).integrated).toMatchObject({ projected: "20.00", daily: "1.11", committed: "52.00",
+      unpaid: "52.00", flexible: "125.01", flexibleLeft: "125.01", savings: "25.00", saved: "0.00", deposits: "0.00" });
     await changeWallet(alice, plan("toggle", { version: "0", enabled: "on" }));
     await changeWallet(alice, plan("create", { version: "1", name: "A", kind: "BANK", opening: "400" }));
     const wallet = { walletId: (await getWalletOptions(alice)).choices[0].id, walletVersion: "2" };
@@ -292,12 +293,14 @@ describe("integrated plans", () => {
     expect((await getWalletBook(alice)).total).toBe("348.00");
     expect((await finance.listTransactions(alice)).total).toBe(1);
     const receipt = await finance.createTransaction(alice, { ...transaction(expense, "20", day), ...wallet });
-    expect((await dashboard()).integrated).toMatchObject({ actual: "97.00", paid: "72.00", projected: "20.00", outside: "0.00" });
+    expect((await dashboard()).integrated).toMatchObject({ actual: "97.00", paid: "52.00", unpaid: "0.00", flexibleSpent: "20.00",
+      flexibleLeft: "105.01", saved: "25.00", savingsLeft: "0.00", projected: "20.00", outside: "0.00" });
     await finance.updateTransaction(alice, receipt.id, receipt.updatedAt, { ...transaction(expense, "131", day), ...wallet });
     const other = (await finance.createCategory(alice, { name: "Coffee", transactionType: "EXPENSE" })).id;
     await finance.createTransaction(alice, { ...transaction(other, "3.21", day), ...wallet });
     const report = (await dashboard()).integrated!;
-    expect(report).toMatchObject({ paid: "183.00", over: "5.99", projected: "10.80", outside: "3.21", actual: "211.21" });
+    expect(report).toMatchObject({ paid: "52.00", flexibleSpent: "131.00", flexibleLeft: "0.00", saved: "25.00",
+      over: "5.99", projected: "10.80", outside: "3.21", actual: "211.21" });
     expect((await getSalary(alice, day)).integrated).toEqual(report);
     expect((await annualReport(alice, "2024")).plans).toEqual([month]);
     const budgets = await finance.getBudgetPlan(alice, month);

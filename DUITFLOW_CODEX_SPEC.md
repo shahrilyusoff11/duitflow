@@ -414,6 +414,8 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] Integrated budgets split fixed commitments, flexible spending and savings in the editor, dashboard, budget and salary views, closing review and Telegram. Tests cover mixed categories, explicit type changes, shared overflow, unpaid items, savings, manual checks and replayed approvals.
+
 - [x] Integrated bills distinguish the allocation, scheduled amount and actual settlement. Synthetic checks cover a discount, partial payment, recurring price change, replay, cross-month cash, a reviewed expense, a manual mark and close/reopen without duplicate income. See [usage](README.md#bill-settlement-and-month-end).
 
 - [x] Monthly connection choices are hidden until **Sambungkan** opens. Group tracking, individual links, suggestions, cancel, duplicate prevention and masked amounts are covered in synthetic desktop and mobile checks.

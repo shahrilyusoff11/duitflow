@@ -123,26 +123,56 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
   it("answers integrated commitments and reports category remaining after a single approved expense", async () => {
     await connect();
     const month = todayInMalaysia().slice(0, 7);
-    const draft = { integrated: true, salary: "421.10", groups: [{ name: "Canteen", categoryId: null, saving: false, items: [
+    const draft = { integrated: true, salary: "471.10", groups: [{ name: "Canteen", categoryId: null, saving: false, items: [
       { id: crypto.randomUUID(), name: "Meals", amount: "111.10", paid: false, link: { kind: "category", id: food } },
+      { id: crypto.randomUUID(), name: "Studio", amount: "30", paid: false },
+    ] }, { name: "Savings", categoryId: null, saving: true, items: [
+      { id: crypto.randomUUID(), name: "Trip", amount: "20", paid: false },
     ] }] };
     await saveMonthlyPlan(alice, { month, revision: null, draft });
-    expect(await send("Berapa lagi komitmen aku belum bayar bulan ni?")).toContain("Belum dibayar RM 111.10");
+    const before = await send("Berapa lagi komitmen aku belum bayar bulan ni?");
+    expect(before).toContain("Belum dibayar RM 30.00");
+    expect(before).toContain("Bajet fleksibel RM 111.10");
+    expect(before).toContain("Simpanan RM 20.00");
     await send("Makan RM10.10");
     const action = await pending();
     await press(action.id);
     expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Baki RM 101.00");
     await press(action.id);
     expect(await db.prisma.transaction.count({ where: { userId: alice } })).toBe(1);
-    expect(await send("/ramal")).toContain("Baki bebas dijangka RM 310.00");
-    expect(await send("/komitmen")).toContain("Meals · RM 101.00");
+    const forecast = await send("/ramal");
+    expect(forecast).toContain("Baki bebas dijangka RM 310.00");
+    expect(forecast).toContain("Baki fleksibel RM 101.00");
+    expect(forecast).toContain("Belum dibayar RM 30.00");
+    expect(await send("/budget")).toContain("Baki fleksibel RM 101.00");
+    const message = await send("/komitmen");
+    const [fixed, rest] = message.split("Bajet fleksibel");
+    expect(fixed).toContain("Komitmen tetap RM 30.00");
+    expect(fixed).toContain("Studio · RM 30.00");
+    expect(fixed).not.toMatch(/Meals|Trip/);
+    expect(rest).toContain("Dibelanjakan RM 10.10 · Baki fleksibel RM 101.00");
+    expect(rest).toContain("Meals · RM 101.00");
+    expect(rest).toContain("Sudah disimpan RM 0.00 · Baki sasaran RM 20.00");
+    expect(await send("Berapa baki fleksibel aku?")).toContain("Baki fleksibel RM 101.00");
+    expect((await getMonthlyPlan(alice, month)).projection).toMatchObject({ paid: "0.00", unpaid: "30.00",
+      flexibleSpent: "10.10", flexibleLeft: "101.00", savingsLeft: "20.00", actual: "10.10", projected: "310.00" });
     expect(await send("Berapa aku boleh makan sehari sampai hujung bulan?")).toMatch(/Baki RM 101\.00 .* sehari untuk \d+ hari/);
-    expect(await send("/report")).toContain("Sebenar RM 10.10");
+    const report = await send("/report");
+    expect(report).toContain("Sebenar RM 10.10");
+    expect(report).toContain("Baki fleksibel RM 101.00");
     expect(await telegram.getTelegramBudgets(alice, sender, month)).toMatchObject([{ remaining: "101.00" }]);
     expect(await telegram.queryTelegramFinance(alice, sender, { operation: "budget_status", period: month }))
       .toMatchObject({ rows: [{ spent: "10.10", remaining: "101.00" }] });
     expect(await telegram.queryTelegramFinance(alice, sender, { operation: "purchase_check", period: month,
       categoryName: "Makanan & Minuman", amount: "1.01" })).toMatchObject({ budget: { after: "99.99" } });
+    await send("/language en");
+    await press((await pending()).id);
+    const english = await send("/monthly");
+    expect(english).toContain("Fixed commitments RM 30.00");
+    expect(english).toContain("Flexible funds left RM 101.00");
+    expect(english).toContain("Still to save RM 20.00");
+    await send("/bahasa ms");
+    await press((await pending()).id);
     await saveMonthlyPlan(alice, { month, revision: (await getMonthlyPlan(alice, month)).revision,
       draft: { ...draft, integrated: false } });
     expect(await send("/monthly")).toContain("Tiada bajet bersepadu");

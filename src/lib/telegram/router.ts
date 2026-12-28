@@ -89,7 +89,7 @@ export function isFinancial(text: string) {
 // A compact offline path for common requests. A validated semantic plan
 // can select any of these tools even without a matching phrase.
 export function localTools(text: string): AccountTool[] | undefined {
-  if (/\b(?:komitmen|commitments?|bajet bersepadu|integrated budget|monthly plan|baki bebas)\b/i.test(text)
+  if (/\b(?:komitmen|commitments?|bajet bersepadu|(?:bajet|baki) fleksibel|flexible (?:budget|funds|spending)|integrated budget|monthly plan|baki bebas)\b/i.test(text)
     && !/\b(?:tambah|catat|rekodkan|add|record|set|tetapkan|rm\s*\d)\b/i.test(text)) return ["monthly_plan"];
   if (/\bcsv\b/i.test(text)) return ["csv"];
   if (/\b(?:split|bahagi|kongsi bil)\b/i.test(text) && /\b(?:bill?|orang|pax|people|ways?|antara|among|between)\b/i.test(text)) return ["split"];

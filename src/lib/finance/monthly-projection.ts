@@ -23,7 +23,7 @@ const zero = () => new Decimal(0);
 // Suggested defaults only. A saved user choice takes precedence for ordinary items.
 export function spendingType(i: PlanItem, shared = false) {
   if (i.link?.kind === "bill" || i.link?.kind === "debt") return "fixed";
-  const everyday = /^(?:makan(?:an)?(?: (?:&|dan) minuman)?|makan (?:pagi|tengah hari|malam)|sarapan|minum(?:an)?|transport(?:ation)?|pengangkutan|minyak|petrol|tol|lain[- ]lain|perbelanjaan lain|food|meals?|fuel|groceries|miscellaneous)$/iu.test(i.name.trim());
+  const everyday = /^(?:makan(?:an)?(?: (?:&|dan) minuman)?|food (?:&|and) drinks?|makan (?:pagi|tengah hari|malam)|sarapan|minum(?:an)?|transport(?:ation)?|pengangkutan|minyak|petrol|tol|lain[- ]lain|perbelanjaan lain|food|meals?|fuel|groceries|miscellaneous)$/iu.test(i.name.trim());
   return i.spendingType ?? (shared || i.link?.kind === "category" || everyday ? "flexible" : "fixed");
 }
 
@@ -53,25 +53,31 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
   const carry = new Decimal(activity.carry ?? 0);
   const reserve = new Decimal(activity.reserve ?? 0);
   let held = zero(), upcomingExcess = zero();
-  let released = zero(), flexibleLeft = zero(), marked = zero(), unpaid = zero(), saved = zero();
-  let committed = zero(), savings = zero(), paid = zero(), over = zero(), matched = zero();
+  let committed = zero(), paid = zero(), unpaid = zero();
+  let flexible = zero(), flexibleSpent = zero(), flexibleLeft = zero();
+  let savings = zero(), saved = zero(), unspentSavings = zero();
+  let released = zero(), over = zero(), matched = zero();
+  let fixedMarked = zero(), flexibleMarked = zero();
+  const pinned = new Map(receipts.map(r => [r.itemId, r]));
   const groups = draft.groups.map(g => {
     let planned = zero(), actual = zero(), excess = zero();
-    const pool = g.categoryId ? take("category:" + g.categoryId) : zero();
-    let poolLeft = pool;
+    // Route overflow to the last eligible row so its type and the category
+    // total agree. With no eligible row the expense stays outside the plan.
+    const lastShared = g.categoryId && g.items.findLast(i => !i.link && !pinned.has(i.id) && amountValue(i.amount));
+    let poolLeft = lastShared ? take("category:" + g.categoryId) : zero();
     const items = g.items.map(item => {
       const limit = amountValue(item.amount) ?? zero();
-      const receipt = receipts.find(r => r.itemId === item.id);
+      const receipt = pinned.get(item.id);
       const shared = !item.link && !receipt && !!g.categoryId;
       const tracked = !!(receipt || item.link || shared);
       let used = new Decimal(receipt?.amount ?? 0);
       if (item.link) used = used.plus(take(linkKey(item.link)));
       if (shared) {
-        used = Decimal.min(poolLeft, limit);
+        used = item === lastShared ? poolLeft : Decimal.min(poolLeft, limit);
         poolLeft = poolLeft.minus(used);
       }
       const bill = item.link?.kind === "bill" ? item.link.id : null;
-      const fixedCost = !g.saving && spendingType(item, shared) === "fixed";
+      const fixedCost = !g.saving && spendingType(item, !!g.categoryId) === "fixed";
       const categoryDone = fixedCost && item.link?.kind === "category" && item.paid && used.gt(0);
       const checked = bill ? settled.has(bill) : tracked ? categoryDone || (used.gte(limit) && used.gt(0)) : item.paid;
       const unused = Decimal.max(0, limit.minus(used));
@@ -85,47 +91,63 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
         held = held.plus(Decimal.max(0,unused.minus(left)));
         upcomingExcess = upcomingExcess.plus(Decimal.max(0,left.minus(unused)));
       }
-      if (!g.saving) {
-        if (!tracked && checked) marked = marked.plus(limit);
-        if (!fixedCost && !checked) flexibleLeft = flexibleLeft.plus(left);
+      // Every allocation and matched amount belongs to exactly one type,
+      // even in a group that mixes bills and everyday spending.
+      if (g.saving) {
+        savings = savings.plus(limit);
+        saved = saved.plus(used);
+        unspentSavings = unspentSavings.plus(unused);
+      } else if (fixedCost) {
+        committed = committed.plus(limit);
         paid = paid.plus(used);
         unpaid = unpaid.plus(left);
-      } else saved = saved.plus(Decimal.min(limit, used));
+        if (!tracked && checked) fixedMarked = fixedMarked.plus(limit);
+      } else {
+        flexible = flexible.plus(limit);
+        flexibleSpent = flexibleSpent.plus(used);
+        flexibleLeft = flexibleLeft.plus(left);
+        if (!tracked && checked) flexibleMarked = flexibleMarked.plus(limit);
+      }
       planned = planned.plus(limit);
       actual = actual.plus(used);
       excess = excess.plus(Decimal.max(0, used.minus(limit)));
       return { id: item.id, name: item.name, link: item.link, tracked, checked, shared,
         planned: fixed(limit), actual: fixed(used), left: fixed(left), released: fixed(release), flexible: !g.saving && !fixedCost };
     });
-    actual = actual.plus(poolLeft);
-    excess = excess.plus(poolLeft);
     over = over.plus(excess);
     matched = matched.plus(actual);
-    if (g.saving) savings = savings.plus(planned);
-    else committed = committed.plus(planned);
     return { name: g.name, saving: g.saving, items, categoryId: g.categoryId, planned: fixed(planned),
       actual: fixed(actual), difference: fixed(planned.minus(actual)), excess: fixed(excess) };
   });
   const outside = totalActual.minus(matched);
   // Carry and earmarked savings are allocations, never new ledger income.
-  const free = plannedSalary.plus(carry).minus(committed).minus(savings);
+  const allocated = committed.plus(flexible).plus(savings);
+  const free = plannedSalary.plus(carry).minus(allocated);
   const projected = free.plus(released).minus(over).minus(outside).minus(upcomingExcess);
   const recorded = new Decimal(activity.income).minus(cashLedger).minus(other);
-  const unspentSavings = savings.minus(saved);
-  const liquid = recorded.plus(carry).minus(unpaid).minus(held).minus(marked).minus(unspentSavings);
+  const marked = fixedMarked.plus(flexibleMarked);
+  const liquid = recorded.plus(carry).minus(unpaid).minus(flexibleLeft).minus(held).minus(marked).minus(unspentSavings);
   const safe = Decimal.min(projected, liquid);
   // Only recorded, unreserved cash can go to the next month. Unused flexible
   // envelopes expire at close. Fixed obligations and savings stay reserved.
   const closable = Decimal.max(0, safe.plus(flexibleLeft));
-  return { groups, salary: fixed(plannedSalary), income: activity.income, committed: fixed(committed), savings: fixed(savings.plus(reserve)),
-    paid: fixed(paid), unpaid: fixed(unpaid), marked: fixed(marked), outside: fixed(outside), over: fixed(over),
+  return { groups, salary: fixed(plannedSalary), income: activity.income, allocated: fixed(allocated.plus(reserve)),
+    committed: fixed(committed), paid: fixed(paid), unpaid: fixed(unpaid),
+    flexible: fixed(flexible), flexibleSpent: fixed(flexibleSpent), flexibleLeft: fixed(flexibleLeft),
+    savings: fixed(savings.plus(reserve)), saved: fixed(saved), savingsLeft: fixed(unspentSavings.plus(reserve)),
+    fixedMarked: fixed(fixedMarked), flexibleMarked: fixed(flexibleMarked),
+    marked: fixed(marked), outside: fixed(outside), over: fixed(over),
     free: fixed(free), projected: fixed(projected), actual: fixed(cashLedger.plus(other)), recordedBalance: fixed(recorded),
     released: fixed(released), carry: fixed(carry), reserve: fixed(reserve), safe: fixed(Decimal.max(0,safe)), upcomingExcess: fixed(upcomingExcess), closable: fixed(closable),
-    flexibleLeft: fixed(flexibleLeft), unspentSavings: fixed(unspentSavings), allocationSpend: fixed(ledger),
-    planSpend: fixed(paid.plus(outside)), ledger: fixed(cashLedger),
+    allocationSpend: fixed(ledger), planSpend: fixed(paid.plus(flexibleSpent).plus(outside)), ledger: fixed(cashLedger),
     deposits: fixed(sum(deposits)), repayments: fixed(sum(debts)) };
 }
 export type Projection = ReturnType<typeof projectMonth>;
+
+export function openAllocations(report: Projection) {
+  const items = report.groups.flatMap(g => g.saving ? [] : g.items.filter(i => !i.checked && i.left !== "0.00"));
+  return { pending: items.filter(i => !i.flexible), flexible: items.filter(i => i.flexible) };
+}
 
 export function linkedLimits(report: Projection) {
   return report.groups.flatMap(g => {
@@ -134,8 +156,7 @@ export function linkedLimits(report: Projection) {
     const shared = g.items.filter(i => i.shared);
     if (g.categoryId && shared.length) {
       const total = (key: "planned" | "actual") => shared.reduce((n, i) => n.plus(i[key]), zero());
-      const extra = new Decimal(g.actual).minus(g.items.reduce((n, i) => n.plus(i.actual), zero()));
-      rows.push({ id: g.categoryId, name: g.name, limit: fixed(total("planned")), spent: fixed(total("actual").plus(extra)) });
+      rows.push({ id: g.categoryId, name: g.name, limit: fixed(total("planned")), spent: fixed(total("actual")) });
     }
     return rows;
   });
