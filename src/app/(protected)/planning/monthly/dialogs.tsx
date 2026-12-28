@@ -16,8 +16,9 @@ export function Money({ value }: { value: string | null }) {
   return <PrivateAmount>{value === null ? "—" : formatMyr(value)}</PrivateAmount>;
 }
 
-function Dialog({ title, close, children, busy = false, confirm }: {
+export function Dialog({ title, close, children, busy = false, confirm, connect }: {
   title: string; close: () => void; children: ReactNode; busy?: boolean;
+  connect?: string;
   confirm?: { description: string; icon: "alert" | "calendar" | "book" };
 }) {
   const t = useTranslations();
@@ -29,11 +30,14 @@ function Dialog({ title, close, children, busy = false, confirm }: {
     return () => dialog.close();
   }, []);
   return <dialog ref={ref} aria-label={title} aria-describedby={confirm?.description}
-    className={confirm ? "monthly-dialog monthly-confirm" : "monthly-dialog"}
+    className={confirm ? "monthly-dialog monthly-confirm" : connect ? "monthly-dialog monthly-connect" : "monthly-dialog"}
     onCancel={e => { e.preventDefault(); if (!busy) close(); }}>
     <header>
       {confirm && <span className="monthly-confirm-icon" data-icon={confirm.icon}><Icon name={confirm.icon} size={21} /></span>}
-      <h2>{title}</h2><button type="button" disabled={busy} aria-label={t("Tutup")} onClick={close}><Icon name="close" /></button>
+      {connect ? <div className="monthly-connect-title">
+        <span><Icon name="link" size={23} /></span><div><h2>{title}</h2><p>{connect}</p></div>
+      </div> : <h2>{title}</h2>}
+      <button type="button" disabled={busy} aria-label={t("Tutup")} onClick={close}><Icon name="close" /></button>
     </header>
     {children}
   </dialog>;

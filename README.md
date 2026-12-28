@@ -418,8 +418,12 @@ on the current month. Refreshing or closing a tab may show the browser's
 own warning for unsaved changes.
 
 Checkmarks track the planned amounts. They never move money or create
-ledger entries. Select a comparison category once per month to see its
-spending in a group. After saving, use **Rekod bayaran** to link a
+ledger entries. Choose **Sambungkan** beside the group type, then
+**Jejak belanja kumpulan** to compare expenses from one category. Leave
+**Manual (tanpa pautan)** selected for a standalone list. Use **Guna dalam
+draf** to apply your choices, then **Simpan bajet** to save the month.
+**Batal**, Escape and the close button discard only the dialog edits.
+After saving, use **Rekod bayaran** to link a
 same-amount expense from that month or confirm a new expense. Linked
 expenses count in their own group only. Unlinking keeps the transaction.
 **Manual** is the default for existing and new notes. It leaves dashboard
@@ -428,9 +432,13 @@ links and keeps all real transactions, repayments and goal balances.
 
 #### Integrated monthly plans
 
-Choose **Bersepadu** for the selected month. Accept **Cadangan** or select
-an expense category, recurring bill, outgoing debt or savings goal on an
-item. Confirm **Simpan bajet**. A suggestion has no effect on its own.
+Choose **Bersepadu** for the selected month. Open **Sambungkan** on a
+group and find **Sambungkan item**. Accept **Cadangan** or select an expense
+category, recurring bill, outgoing debt or savings goal for each item.
+Items without their own selection follow the group category when set
+(**Ikut kategori kumpulan**). Savings groups offer goal links only.
+The number on the button counts active selections for that group.
+A suggestion has no effect on its own.
 Unlinked items can remain a checklist. For a recorded payment, select its
 source or link the receipt so it can be identified within the plan.
 

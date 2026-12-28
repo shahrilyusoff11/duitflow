@@ -8,6 +8,19 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Monthly connection controls — 28 December 2026
+
+- [x] Moved category tracking, item connections and suggestions into one
+  **Sambungkan** dialog per eligible group. Added Malay and English labels,
+  a selection count and the active source beside the relevant totals.
+  See [usage](../README.md#monthly-budget-notes).
+- [x] Node 26.11.1 passed lint, type checking, 740 tests in 26 files,
+  production build and all 89 Playwright checks. Reviewed synthetic
+  desktop and 320px phone captures. Covered Manual and Integrated months,
+  cancel and Escape, group fallback, duplicate source prevention, masked
+  amounts, scrolling, saving, reloading and removing connections.
+  No schema, provider or account changes.
+
 ## Monthly draft navigation — 28 December 2026
 
 - [x] Reproduced a false Save state after toggling a payment twice on

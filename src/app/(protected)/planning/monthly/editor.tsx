@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useMemo, useState, useTransition } from "react";
 import { useTranslations } from "@/components/language";
 import { AmountInput, useAmountsHidden } from "@/components/finance/privacy";
 import { useFormReady } from "@/components/finance/use-form-ready";
@@ -13,8 +13,9 @@ import { Decimal } from "@/lib/finance/money";
 import { maxGroups, maxItems, summarizePlan, amountValue, filled, monthlyEdits,
   type MonthlyDraft, type PlanGroup, type PlanItem } from "@/lib/finance/monthly-draft";
 import type { MonthlyView } from "@/lib/finance/monthly-plan";
-import { linkKey, projectMonth, suggestLink, type Target } from "@/lib/finance/monthly-projection";
+import { linkKey, projectMonth, type Target } from "@/lib/finance/monthly-projection";
 import { monthlyAction } from "./actions";
+import { ConnectionsDialog } from "./connections";
 import { ConfirmDialog, Money, PasteDialog, PaymentDialog, type Confirmation, type Payment } from "./dialogs";
 import "./monthly.css";
 
@@ -92,14 +93,14 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
   const [busy, start] = useTransition();
   const [paste, setPaste] = useState(!!initial);
   const [payment, setPayment] = useState<Payment>();
+  const [connecting, setConnecting] = useState<number>();
   const summary = draft === data.draft && data.summary ? data.summary : summarizePlan(draft, data);
   const report = draft.integrated ? (draft === data.draft && data.projection ? data.projection : projectMonth(draft, data.activity)) : null;
   const free = report && !summary.invalid ? report.projected : summary.remaining;
-  const targets: Target[] = [...data.targets, ...categories.map(c => ({ ...c, kind: "category" as const, version: 0 }))];
-  const used = new Set(draft.groups.flatMap(g => [
-    ...(g.categoryId ? ["category:" + g.categoryId] : []),
-    ...g.items.flatMap(i => i.link ? [linkKey(i.link)] : []),
-  ]));
+  const targets = useMemo(() => {
+    const options: Target[] = [...categories.map(c => ({ ...c, kind: "category" as const, version: 0 })), ...data.targets];
+    return new Map(options.map(o => [linkKey(o), o]));
+  }, [categories, data.targets]);
   const targetName = (target: Target) => {
     const label = target.kind === "category" ? t("Kategori") : target.kind === "debt" ? t("Hutang")
       : target.kind === "bill" ? t("Bil") : t("Tabung") + (target.telegram ? " Telegram" : " Web");
@@ -233,7 +234,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
           <button aria-pressed={!!draft.integrated} onClick={() => { if (!draft.integrated) change({ ...draft, integrated: true }); }}>
             <Icon name="net" size={16} />{t("Bersepadu")}</button>
         </div>
-        <p>{report ? t("Pilih pautan untuk setiap item. Selepas disimpan, Dashboard dan Telegram menggunakan pelan ini untuk bulan ini.")
+        <p>{report ? t("Tekan Sambungkan untuk jejak rekod sebenar. Dashboard dan Telegram menggunakan bajet ini selepas disimpan.")
           : t("Catatan peribadi. Pelan ini tidak mengubah anggaran Dashboard atau Telegram.")}</p>
       </div>
       <div className="monthly-compact" data-negative={free?.startsWith("-")}>
@@ -254,6 +255,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
             const linked = lines.some(Boolean);
             const category = categories.find(c => c.id === g.categoryId);
             const progress = report?.groups[index];
+            const connections = (category ? 1 : 0) + (report ? g.items.filter(i => i.link).length : 0);
             const actual = progress?.actual ?? summary.comparisons[index].actual;
             const remaining = progress?.difference ?? summary.comparisons[index].remaining;
             function edit(id: string, patch: Partial<PlanItem>) {
@@ -283,11 +285,12 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
                   }}>
                   <option value="expense">{t("Komitmen")}</option><option value="saving">{t("Simpanan")}</option>
                 </select>
-                {!g.saving && <select aria-label={t("Banding dengan kategori {0}", index + 1)} value={g.categoryId ?? ""}
-                  onChange={e => update(index, { categoryId: e.target.value || null })}>
-                  <option value="">{t("Banding dengan kategori…")}</option>
-                  {categories.map(c => <option key={c.id} value={c.id} disabled={g.categoryId !== c.id && used.has("category:" + c.id)}>{t.category(c.name, c.id)}</option>)}
-                </select>}
+                {(!g.saving || report) && <button className="monthly-connect-button" type="button" aria-haspopup="dialog"
+                  aria-label={t("Sambungkan kumpulan {0}", index + 1)} data-connected={connections > 0}
+                  onClick={() => setConnecting(index)}>
+                  <Icon name="link" size={16} />{t("Sambungkan")}
+                  {connections > 0 && <span>{connections}</span>}
+                </button>}
               </div>
               {g.items.map((item, j) => {
                 const receipt = lines[j];
@@ -295,15 +298,8 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
                 const recordLabel = receipt ? t("Urus pautan {0}", name) : t("Rekod bayaran {0}", name);
                 const line = progress?.items[j];
                 const checked = line?.checked ?? item.paid;
-                const selected = item.link && linkKey(item.link);
-                const target = targets.find(o => linkKey(o) === selected);
+                const target = item.link && targets.get(linkKey(item.link));
                 const native = item.link && item.link.kind !== "category";
-                const choices = targets.filter(o => (o.kind === "goal") === g.saving &&
-                  (linkKey(o) === selected || !used.has(linkKey(o))));
-                const suggested = report && !item.link && !g.categoryId && !receipt && filled(item)
-                  ? suggestLink(item, g.saving, choices.filter(o => (o.kind !== "bill" || o.due?.startsWith(month)) && o.available !== "0.00"))
-                  : undefined;
-                const choose = (option?: Target) => edit(item.id, { link: option ? { kind: option.kind, id: option.id } : undefined });
                 return <div key={item.id} className="monthly-line" data-paid={checked}>
                   <input type="checkbox" checked={checked} disabled={!filled(item) || !!receipt || line?.tracked}
                     aria-label={g.saving ? t("Sudah disimpan {0}", name) : t("Sudah dibayar {0}", name)}
@@ -323,16 +319,10 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
                   <button className="monthly-icon" aria-label={t("Buang item {0}", name)} disabled={!!receipt}
                     onClick={() => update(index, { items: g.items.filter(i => i.id !== item.id) })}><Icon name="close" size={16} /></button>
                   {!report && native && <div className="monthly-source"><span>{t("Pautan dijeda dalam mod Manual.")}</span></div>}
-                  {report && !receipt && <div className="monthly-source">
-                    <select aria-label={t("Pautan {0}", name)} value={selected ?? ""}
-                      onChange={e => choose(choices.find(o => linkKey(o) === e.target.value))}>
-                      <option value="">{g.categoryId ? t("Ikut kategori kumpulan") : t("Pilih pautan…")}</option>
-                      {selected && !target && <option value={selected}>{t("Pautan tidak tersedia")}</option>}
-                      {choices.map(o => <option key={linkKey(o)} value={linkKey(o)}>{targetName(o)}</option>)}
-                    </select>
-                    {suggested && <button type="button" onClick={() => choose(suggested)}>
-                      <Icon name="sparkle" size={14} />{t("Cadangan")} · {targetName(suggested)}</button>}
-                    {line?.tracked && !line.shared && <span>{t("Sebenar")} <b><Money value={line.actual} /></b></span>}
+                  {report && !receipt && item.link && <div className="monthly-source">
+                    <span className="monthly-connection"><Icon name="link" size={14} />
+                      {target ? targetName(target) : t("Pautan tidak tersedia")}</span>
+                    {line && <span>{t("Sebenar")} <b><Money value={line.actual} /></b></span>}
                     {native && target && !checked && month <= today.slice(0, 7) && (target.kind === "bill" && !target.due?.startsWith(month)
                       ? <Link className="text-link" href="/bills">{t("Semak jadual bil")}</Link>
                       : target.available !== "0.00" && <button type="button" disabled={dirty} onClick={() =>
@@ -353,6 +343,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
                 <strong>{t("Subtotal")} <Money value={summary.subtotals[index]} /></strong>
               </footer>
               {(category || linked || report) && <div className="monthly-actual">
+                {category && <span className="monthly-connection"><Icon name="link" size={14} />{t.category(category.name, category.id)}</span>}
                 <span>{report ? t("Sebenar") : t("Belanja direkod")} <b><Money value={actual} /></b></span>
                 <span data-negative={remaining.startsWith("-")}>{t("Baki bajet")} <b><Money value={remaining} /></b></span>
               </div>}
@@ -407,6 +398,9 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
         </aside>
       </div>
     </fieldset>
+    {connecting !== undefined && <ConnectionsDialog data={data} draft={draft} index={connecting}
+      targets={targets} targetName={targetName} close={() => setConnecting(undefined)}
+      apply={group => { update(connecting, group); setConnecting(undefined); }} />}
     {paste && <PasteDialog initial={initial?.text ?? ""} month={month} hasEntries={hasEntries} busy={busy} error={error}
       close={() => { setPaste(false); setError(""); clear(); }} apply={apply} />}
     {prompt && <ConfirmDialog prompt={prompt} close={() => setPrompt(undefined)} />}

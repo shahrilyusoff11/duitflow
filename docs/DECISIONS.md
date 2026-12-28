@@ -1,5 +1,16 @@
 # Decisions
 
+## 2026-12-28 — Monthly connection controls
+
+The owner requested a cleaner Notes-style editor. One **Sambungkan**
+button per eligible group opens the existing dialog style. Manual mode
+offers category comparison on expense groups. Integrated mode also
+offers individual sources and suggestions, with goal links for savings.
+An unlinked item follows the group category when one is set. The default
+otherwise reads **Manual (tanpa pautan)**. Only **Guna dalam draf** applies
+choices to the edited group. Keep payment actions, receipt ownership,
+monthly uniqueness checks, projections and the save boundary unchanged.
+
 ## 2026-12-28 — Monthly draft navigation
 
 The owner reported repeated leave prompts and an apparently active Save

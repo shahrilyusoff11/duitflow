@@ -6,7 +6,8 @@
 .monthly-mode button[aria-pressed=true] { background: var(--mint); box-shadow: inset 0 0 0 1.5px var(--edge); }
 .monthly-mode p { flex: 1 1 320px; color: var(--muted); font-size: 13px; max-width: 65ch; }
 .monthly-source { grid-column: 2 / -1; display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; margin-bottom: 7px; font-size: 13px; }
-.monthly-source select { font-size: 13px; max-width: 100%; padding: 6px; min-height: 35px; background: var(--sand); }
+.monthly-connection { display: inline-flex; gap: 5px; align-items: center; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.monthly-actual .monthly-connection { flex-basis: 100%; color: var(--muted); }
 .monthly-source button { font-size: 13px; min-height: 34px; padding: 6px 10px; text-align: left; background: var(--iris); border-radius: 10px; }
 .monthly-source button:hover { background: var(--lilac); }
 .monthly-source span { color: var(--muted); }
@@ -52,6 +53,12 @@
 .monthly-sheet header { gap: 0; }
 .monthly-sheet header input { flex: 1; font: 730 21px/1.25 var(--display); }
 .monthly-options { margin: 4px 0 10px; }
+.monthly-connect-button { display: inline-flex; gap: 5px; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 680; padding: 6px 10px; min-height: 36px; border-radius: 9px; background: var(--sand); }
+.monthly-connect-button[data-connected=true] { background: var(--iris); }
+.monthly-connect-button:hover { background: var(--lilac); }
+.monthly-connect-button span { display: grid; place-items: center; min-width: 19px; padding: 0 4px; height: 19px;
+  font-size: 12px; line-height: 1; border-radius: 10px; background: var(--surface); }
 .monthly-options select { max-width: 100%; font-size: 13px; font-weight: 620; background: var(--sand); padding: 6px; min-height: 34px; }
 .monthly-options select:first-child { background: var(--peach); }
 .monthly-sheet[data-saving=true] .monthly-options select:first-child { background: var(--mint); }
@@ -100,6 +107,33 @@
 body:has(.monthly-dialog[open]) { overflow: hidden; }
 .monthly-dialog p { font-size: 14px; margin: 12px 0; }
 .monthly-dialog [role=alert] { color: var(--danger); }
+.monthly-dialog.monthly-connect[open] { display: flex; flex-direction: column; overflow: hidden; padding: 0;
+  --gutter: clamp(15px,4vw,24px); width: min(94vw,490px); }
+.monthly-connect header, .monthly-connect-actions { padding: 16px var(--gutter); }
+.monthly-connect header { border-bottom: 1px solid var(--line); }
+.monthly-connect-title { min-width: 0; display: grid; align-items: center; grid-template-columns: auto minmax(0,1fr); gap: 12px; }
+.monthly-connect-title > span { display: grid; place-items: center; width: 42px; height: 42px; background: var(--iris); border-radius: 14px; }
+.monthly-connect-title h2 { font: 760 21px/1.2 var(--display); letter-spacing: -.025em; }
+.monthly-connect-title p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.monthly-connect-body { overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--gutter); }
+.monthly-connect-body section { padding-block: 17px; }
+.monthly-connect-body section + section { border-top: 1px solid var(--line); }
+.monthly-connect-body strong { font: 730 17px/1.3 var(--display); }
+.monthly-connect-body p { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.monthly-connect-body p svg { vertical-align: middle; display: inline; }
+.monthly-connect-body select { display: block; width: 100%; min-height: 43px; margin-top: 7px; border: 1px solid var(--line);
+  background: var(--sand); font: 550 14px/1.3 var(--dm); text-overflow: ellipsis; padding: 9px; }
+.monthly-connect-row { margin-top: 15px; font-size: 14px; overflow-wrap: anywhere; }
+.monthly-connect-row > div { display: flex; align-items: baseline; justify-content: space-between; gap: 3px 10px;
+  flex-wrap: wrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.monthly-connect-row b { color: var(--ink); }
+.monthly-connect-row button { display: flex; align-items: center; gap: 6px; text-align: left; font-size: 13px; font-weight: 630;
+  padding: 7px 10px; margin-top: 7px; border-radius: 10px; background: var(--iris); min-height: 36px; }
+.monthly-connect-row button:hover { background: var(--lilac); }
+.monthly-connect-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
+.monthly-connect-actions .button { flex: 1; }
+.monthly-connect-actions .button:disabled { background: var(--sand); color: var(--muted); border-color: var(--line);
+  opacity: 1; box-shadow: none; transform: none; scale: 1; }
 .monthly-dialog > fieldset { min-width: 0; border: 0; padding: 0; }
 .monthly-dialog.monthly-confirm { width: min(430px, 92vw); padding: clamp(16px, 4vw, 24px); }
 .monthly-confirm header { gap: 12px; align-items: center; }
@@ -132,6 +166,11 @@ body:has(.monthly-dialog[open]) { overflow: hidden; }
   .monthly-sheet header button { width: 30px; }
   .monthly-options { gap: 4px; }
   .monthly-options select { font-size: 12px; padding: 4px; }
+  .monthly-connect-button { font-size: 12px; padding-inline: 7px; gap: 4px; }
+}
+@media (max-width: 520px) {
+  .monthly-connect-body select { font-size: 16px; }
+  .monthly-connect-actions :is(.button,.quiet-button) { padding-inline: 10px; }
 }
 .monthly-compact { display: none; }
 @media (max-width: 820px) {
