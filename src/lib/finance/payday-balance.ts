@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import { amountsDue } from "./bill-payments";
 import { billsDueBetween } from "./bill-schedule";
 import { parseDate } from "./dates";
 import { Decimal } from "./money";
@@ -7,12 +8,22 @@ import { Decimal } from "./money";
 type Tx = Prisma.TransactionClient;
 
 // Internal reads inside an authorized web snapshot or a locked Telegram connection.
-export async function billsBefore(tx: Tx, userId: string, end: Date) {
+export async function billForecast(tx: Tx, userId: string, end: Date) {
   const bills = await tx.recurringBill.findMany({
     where: { userId, active: true, completed: false, nextDueOn: { lt: end } },
   });
-  return bills.reduce((sum, bill) =>
-    sum.plus(bill.amount.mul(billsDueBetween(bill, bill.nextDueOn, end).length)), new Decimal(0));
+  const current = await amountsDue(tx,userId,bills);
+  let count = 0, total = new Decimal(0);
+  for (const bill of bills) {
+    const n = billsDueBetween(bill, bill.nextDueOn,end).length;
+    count += n;
+    if (n) total = total.plus(current.get(bill.id)!).plus(bill.amount.times(n - 1));
+  }
+  return { count, total };
+}
+
+export async function billsBefore(tx: Tx,userId:string,end:Date) {
+  return (await billForecast(tx,userId,end)).total;
 }
 
 export function dailyAmount(remaining: Decimal, days: number) {

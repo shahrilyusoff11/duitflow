@@ -5,7 +5,7 @@ import { Icon } from "@/components/icon";
 import { useTranslations } from "@/components/language";
 import { amountValue, type MonthlyDraft, type PlanGroup } from "@/lib/finance/monthly-draft";
 import type { MonthlyView } from "@/lib/finance/monthly-plan";
-import { linkKey, suggestLink, type Target } from "@/lib/finance/monthly-projection";
+import { spendingType, linkKey, suggestLink, type Target } from "@/lib/finance/monthly-projection";
 import { Dialog, Money } from "./dialogs";
 
 type Props = {
@@ -18,11 +18,12 @@ type Props = {
 // the editor (including its existing unsaved changes) untouched.
 export function ConnectionsDialog({ data, draft, index, targets, targetName, apply, close }: Props) {
   const t = useTranslations();
+  const [keep,setKeep] = useState(new Set<string>());
   const original = draft.groups[index];
   const [group, setGroup] = useState(original);
   const changed = group.categoryId !== original.categoryId || group.items.some((item, i) => {
     const before = original.items[i].link;
-    return before?.kind !== item.link?.kind || before?.id !== item.link?.id;
+    return original.items[i].amount !== item.amount || original.items[i].spendingType !== item.spendingType || original.items[i].paid !== item.paid || before?.kind !== item.link?.kind || before?.id !== item.link?.id;
   });
   const used = new Set<string>();
   draft.groups.forEach((saved, i) => {
@@ -36,7 +37,7 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
   const manual = t("Manual (tanpa pautan)");
   function choose(id: string, target?: Target) {
     const link = target && { kind: target.kind, id: target.id };
-    setGroup({ ...group, items: group.items.map(item => item.id === id ? { ...item, link } : item) });
+    setGroup({ ...group, items: group.items.map(item => item.id === id ? { ...item, link, paid: link ? false : original.items.find(row => row.id === item.id)?.paid ?? item.paid } : item) });
   }
   return <Dialog title={t("Sambungkan")} connect={group.name.trim() || t("Kumpulan {0}", index + 1)} close={close}>
     <div className="monthly-connect-body">
@@ -63,6 +64,10 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
           const name = item.name.trim() || String(i + 1);
           const selected = item.link && linkKey(item.link);
           const receipt = receipts.has(item.id);
+          const target = selected ? targets.get(selected) : null;
+          const bill = target?.kind === "bill" ? target : null;
+          const mismatch = bill?.expected && !amountValue(item.amount)?.eq(bill.expected);
+          const patch = (fields: Partial<typeof item>) => setGroup({ ...group, items: group.items.map(row => row.id === item.id ? { ...row, ...fields } : row) });
           const choices = options.filter(o => linkKey(o) === selected || !used.has(linkKey(o)));
           const suggestion = !selected && !group.categoryId && !receipt
             ? suggestLink(item, group.saving, choices.filter(o => o.available !== "0.00" &&
@@ -76,6 +81,21 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
                 {selected && !targets.has(selected) && <option value={selected}>{t("Pautan tidak tersedia")}</option>}
                 {choices.map(o => <option key={linkKey(o)} value={linkKey(o)}>{targetName(o)}</option>)}
               </select>}
+            {bill && !bill.due?.startsWith(data.month) && <p>{bill.completed ? t("Ansuran tamat") : !bill.active ? t("Bil dijeda") : t("Semak jadual bil")}</p>}
+            {bill && mismatch && !keep.has(item.id + bill.id) && <div className="budget-difference">
+              <span>{t("Amaun bil")} <Money value={bill.expected!} /> · {t("Beza")} <Money value={amountValue(item.amount)?.minus(bill.expected!).abs().toFixed(2) ?? null} /></span>
+              <button type="button" onClick={() => patch({ amount: bill.expected! })}>{t("Ikut amaun bil")}</button>
+              <button type="button" onClick={() => setKeep(new Set([...keep,item.id + bill.id]))}>{t("Kekalkan bajet")}</button>
+            </div>}
+            {!group.saving && <details className="allocation-type">
+              <summary>{t("Jenis")} · {spendingType(item, !!group.categoryId) === "fixed" ? t("Tetap") : t("Fleksibel")}</summary>
+              {bill || target?.kind === "debt" ? <p>{t("Bil dan hutang mengikut rekod bayaran.")}</p> :
+                <select aria-label={t("Jenis peruntukan {0}",name)} value={item.spendingType ?? ""}
+                  onChange={e => patch({ spendingType: e.target.value === "fixed" ? "fixed" : e.target.value === "flexible" ? "flexible" : undefined })}>
+                  <option value="">{t("Automatik")}</option><option value="fixed">{t("Tetap")}</option><option value="flexible">{t("Fleksibel")}</option>
+                </select>}
+              <p>{t("Baki fleksibel kekal hingga akhir bulan. Lebihan bil dilepaskan apabila selesai.")}</p>
+            </details>}
             {suggestion && <button type="button" onClick={() => choose(item.id, suggestion)}>
               <Icon name="sparkle" size={15} />{t("Cadangan")} · {targetName(suggestion)}
             </button>}

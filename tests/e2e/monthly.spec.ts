@@ -122,6 +122,7 @@ test("monthly links require acceptance and only integrated months appear on the 
   await click("Sambungkan kumpulan 1");
   await expect(dialog).toBeVisible();
   await expect(meal.locator("option:checked")).toHaveText("Manual (tanpa pautan)");
+  await expect(dialog.locator(".allocation-type summary")).toHaveText("Jenis · Fleksibel");
   await expect(dialog.getByRole("button", { name: "Guna dalam draf" })).toBeDisabled();
   expect(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("connect.png"), animations: "disabled", scale: "css" });

@@ -8,6 +8,25 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Monthly settlements and close — 28 December 2026
+
+- [x] Added actual bill settlement and duplicate review on web and
+  Telegram, due-month tracking, fixed and flexible envelopes, guarded
+  copy and month-end allocation, safe spending and category daily amounts.
+  See [usage](../README.md#bill-settlement-and-month-end).
+- [x] Node 26.11.1 passed Prisma validation, lint, type checking, unit and
+  integration tests, production build and all 91 local Playwright checks.
+  After refining everyday spending defaults, repeated lint, type checking,
+  751 tests in 26 files, build and all 16 monthly and bill browser checks.
+  Reviewed desktop and 320px synthetic screens. Verified that a discount,
+  partial payments, undo, a permanent price, a prior ordinary transaction,
+  early payment, Telegram replay and month-end carry do not post duplicates.
+- [x] Verified the prior production commit `0b188ed`, direct and pooled
+  endpoints, six-hour recovery window and all 22 prior migration checksums.
+  Applied only `20261228000004_monthly_settlements`. Verified all seven new
+  columns and 23 checksums, with no pending migration. Pre-migration WAL position was
+  `0/465D578`. No provider change.
+
 ## Monthly connection controls — 28 December 2026
 
 - [x] Moved category tracking, item connections and suggestions into one

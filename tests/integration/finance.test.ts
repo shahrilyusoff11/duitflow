@@ -12,7 +12,7 @@ vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
 vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));
 
 import * as finance from "../../src/lib/finance/dal";
-import { getMonthlyPlan, saveMonthlyPlan, monthlyMatches, postMonthlyPayment, removeMonthlyPlan } from "../../src/lib/finance/monthly-plan";
+import { closeMonth, getMonthlyPlan, saveMonthlyPlan, monthlyMatches, postMonthlyPayment, removeMonthlyPlan } from "../../src/lib/finance/monthly-plan";
 import { changeWallet, getWalletBook, getWalletOptions, getWalletPage } from "../../src/lib/finance/wallets";
 import { getGoals, getDebts, savePlanning, getSalary } from "../../src/lib/finance/planning";
 import { annualReport, projectReport } from "../../src/lib/finance/reports";
@@ -171,6 +171,92 @@ describe("integrated plans", () => {
   const row = (kind: string, id: string, amount: string) => ({
     id: crypto.randomUUID(), name: "Test " + kind, amount, paid: false, link: { kind, id },
   });
+  async function scheduledPlan(limit = "100", price = "100") {
+    const scheduled = await finance.createBill(alice,bill(expense,day,price));
+    const item = row("bill",scheduled.id,limit);
+    const draft = { integrated: true, salary: "300.00", groups: [
+      { name: "Costs", categoryId: null, saving: false, items: [item] },
+    ] };
+    await saveMonthlyPlan(alice,{ draft,revision: null,month });
+    const post = async (amount: string, settlement: string, sourceVersion = 0, occurredOn = day) =>
+      postMonthlyPayment(alice,{ operation: "source", month, revision: (await view()).revision,
+        itemId: item.id,sourceVersion,occurredOn,amount,settlement });
+    return { scheduled,post,draft };
+  }
+
+  it("settles the discounted amount once without reducing next month's price", async () => {
+    const { scheduled,post } = await scheduledPlan();
+    await post("80","discount");
+    expect((await dashboard()).integrated).toMatchObject({ paid:"80.00",unpaid:"0.00",released:"20.00",projected:"220.00",ledger:"80.00" });
+    expect(await finance.getBill(alice,scheduled.id)).toMatchObject({ amount:"100.00",nextDueOn:"2024-04-14" });
+    await expect(post("80","discount")).rejects.toThrow("STALE");
+    expect((await finance.listTransactions(alice)).total).toBe(1);
+  });
+
+  it("keeps partial payments open, posts only the remainder, and supports delete and undo", async () => {
+    const { scheduled,post } = await scheduledPlan();
+    await post("60","partial");
+    expect((await view()).projection).toMatchObject({ paid:"60.00",unpaid:"40.00",released:"0.00",projected:"200.00" });
+    expect(await finance.getBill(alice,scheduled.id)).toMatchObject({ outstanding:"40.00",nextDueOn:day,paymentsMade:0 });
+    const entry = await db.prisma.transaction.findFirstOrThrow({where:{userId:alice}});
+    const undo = await finance.deleteTransaction(alice,entry.id,entry.updatedAt.toISOString());
+    expect((await view()).projection?.unpaid).toBe("100.00");
+    await finance.undoTransactionDelete(alice,undo.token);
+    await expect(post("40","partial",3)).rejects.toThrow("STALE");
+    await post("40","full",3);
+    expect(await finance.getBill(alice,scheduled.id)).toMatchObject({ outstanding:"100.00",nextDueOn:"2024-04-14",paymentsMade:1 });
+    expect((await dashboard()).integrated).toMatchObject({ paid:"100.00",unpaid:"0.00",ledger:"100.00" });
+  });
+
+  it("assigns early cash to the payment month, and the commitment to its own due month once", async () => {
+    const {post,draft} = await scheduledPlan("150","140");
+    await saveMonthlyPlan(alice,{month:"2024-02",revision:null,draft});
+    await post("140","full",0,"2024-02-25");
+    expect((await getMonthlyPlan(alice,"2024-02")).projection).toMatchObject({ ledger:"140.00",paid:"0.00",outside:"0.00",recordedBalance:"-140.00" });
+    expect((await view()).projection).toMatchObject({ ledger:"0.00",paid:"140.00",unpaid:"0.00",released:"10.00",projected:"160.00" });
+  });
+
+  it("updates a permanent price with restoration on delete and undo", async () => {
+    const { scheduled,post } = await scheduledPlan();
+    await post("120","permanent");
+    expect((await view()).projection).toMatchObject({paid:"120.00",over:"20.00",projected:"180.00"});
+    expect((await finance.getBill(alice,scheduled.id))?.amount).toBe("120.00");
+    const entry = await db.prisma.transaction.findFirstOrThrow({where:{userId:alice}});
+    const undo = await finance.deleteTransaction(alice,entry.id,entry.updatedAt.toISOString());
+    expect((await finance.getBill(alice,scheduled.id))?.amount).toBe("100.00");
+    await finance.undoTransactionDelete(alice,undo.token);
+    expect((await finance.getBill(alice,scheduled.id))?.amount).toBe("120.00");
+  });
+
+  it("reuses a reviewed ordinary expense without posting a second transaction", async () => {
+    const {scheduled,post} = await scheduledPlan();
+    const entry = { ...transaction(expense,"100",day),description:"Synthetic bill" };
+    await expect(finance.createTransaction(alice,entry)).rejects.toThrow("BILL_CANDIDATE");
+    const existing = await finance.createTransaction(alice,entry,scheduled.id);
+    await expect(post("100","full")).rejects.toThrow("PAYMENT_MATCH");
+    await finance.recordBillPayment(alice,scheduled.id,"0",{amount:"100",description:"Synthetic bill",occurredOn:day,
+      reviewedMatch:"reuse:" + existing.id + "@" + existing.updatedAt});
+    expect((await view()).projection).toMatchObject({paid:"100.00",outside:"0.00",ledger:"100.00"});
+    expect((await finance.listTransactions(alice)).total).toBe(1);
+  });
+
+  it("closes only the reviewed surplus and never creates income or a transfer",async () => {
+    const {post,draft} = await scheduledPlan();
+    await finance.createTransaction(alice,transaction(income,"300",day,"INCOME"));
+    await post("80","discount");
+    const next = "2024-04";
+    await saveMonthlyPlan(alice,{month:next,draft,revision:null});
+    const initial = {month,revision:(await view()).revision,choice:"carry",amount:"220.00"};
+    await expect(closeMonth(alice,{...initial,amount:"999.00"})).rejects.toThrow("STALE");
+    await closeMonth(alice,initial);
+    await expect(closeMonth(alice,initial)).rejects.toThrow("STALE");
+    expect((await getMonthlyPlan(alice,next)).projection).toMatchObject({carry:"220.00",projected:"420.00",income:"0.00"});
+    await closeMonth(alice,{...initial,choice:"reopen",revision:(await view()).revision});
+    await closeMonth(alice,{...initial,choice:"save",revision:(await view()).revision});
+    expect((await getMonthlyPlan(alice,next)).projection).toMatchObject({carry:"0.00",reserve:"220.00",projected:"200.00",income:"0.00"});
+    expect((await finance.listTransactions(alice)).total).toBe(2);
+  });
+
   it("reserves only the unused portion, isolates excess per source and follows edits, wallet and mode changes", async () => {
     await savePlanning(alice, plan("salary", { salary: "3000", payday: "21", label: "Duplicated reserve", reserve: "450" }));
     await savePlanning(alice, plan("addDebt", { openedOn: day, direction: "out", person: "Creditor", amount: "140" }));
@@ -211,7 +297,7 @@ describe("integrated plans", () => {
     const other = (await finance.createCategory(alice, { name: "Coffee", transactionType: "EXPENSE" })).id;
     await finance.createTransaction(alice, { ...transaction(other, "3.21", day), ...wallet });
     const report = (await dashboard()).integrated!;
-    expect(report).toMatchObject({ paid: "177.01", over: "5.99", projected: "10.80", outside: "3.21", actual: "211.21" });
+    expect(report).toMatchObject({ paid: "183.00", over: "5.99", projected: "10.80", outside: "3.21", actual: "211.21" });
     expect((await getSalary(alice, day)).integrated).toEqual(report);
     expect((await annualReport(alice, "2024")).plans).toEqual([month]);
     const budgets = await finance.getBudgetPlan(alice, month);

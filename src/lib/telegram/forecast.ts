@@ -3,6 +3,7 @@ import { botText } from "@/lib/i18n/bot";
 import { getDatabase } from "@/lib/db";
 import { parseDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { literalMatch } from "@/lib/finance/duplicates";
+import { amountsDue } from "@/lib/finance/bill-payments";
 import { billsDueBetween } from "@/lib/finance/bill-schedule";
 import { billsBefore, dailyAmount, readBalanceWindow } from "@/lib/finance/payday-balance";
 import { readIntegrated } from "@/lib/finance/monthly-read";
@@ -100,9 +101,13 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
       if (rows.length !== 1) return botText("Saya perlukan satu bil aktif yang sepadan. Semak nama penuh di /bills.");
       const bill = rows[0];
       const end = paymentDay(today, today.getUTCDate(), 12);
-      const count = billsDueBetween(bill, today, end).length;
-      return [botText("Jika hentikan {0} hari ini, potensi penjimatan 12 bulan ialah {1}.", bill.name, money(bill.amount.times(count))),
-        botText("{0} bayaran × {1} mengikut jadual mulai {2}. Tunggakan dan caj pembatalan tidak termasuk.", count, money(bill.amount), date),
+      const dates = billsDueBetween(bill, today, end);
+      const count = dates.length;
+      const first = (await amountsDue(tx,userId,[bill])).get(bill.id)!;
+      const partial = dates.some(d => d.getTime() === bill.nextDueOn.getTime()) && !first.eq(bill.amount);
+      const total = partial ? bill.amount.times(count-1).plus(first) : bill.amount.times(count);
+      return [botText("Jika hentikan {0} hari ini, potensi penjimatan 12 bulan ialah {1}.", bill.name, money(total)),
+        partial ? botText("Baki bil semasa {0}. Bayaran berikutnya mengikut jadual.",money(first)) : botText("{0} bayaran × {1} mengikut jadual mulai {2}. Tunggakan dan caj pembatalan tidak termasuk.", count, money(bill.amount), date),
         botText("Ini simulasi sahaja. Langganan dan jadual bil masih aktif.")].join("\n");
     }
     const purchase = request.kind === "purchase" ? request.amount : undefined;

@@ -1,3 +1,4 @@
+import { Settlement } from "@/components/finance/bill-review";
 import { WalletSelect } from "@/components/finance/wallet-select";
 import { PrivateAmount } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
@@ -46,7 +47,8 @@ export default async function BillPaymentPage({ params }: { params: Promise<{ id
         <p>{t("Semak amaun dan tarikh bayaran sebenar. Pengesahan ini menambah satu perbelanjaan dan mengemas kini jadual bil.")}</p>
         <MutationForm operation="recordBillPayment" id={bill.id} version={bill.version} label={t("Sahkan bayaran")}>
           <WalletSelect initial={bill.financialAccountId} />
-          <TransactionDetailsFields payment value={{ amount: bill.amount, description: bill.name, occurredOn: todayInMalaysia() }} />
+          <TransactionDetailsFields payment value={{ amount: bill.outstanding, description: bill.name, occurredOn: todayInMalaysia() }} />
+          <Settlement expected={bill.amount} outstanding={bill.outstanding} />
         </MutationForm>
       </section>
     </div>

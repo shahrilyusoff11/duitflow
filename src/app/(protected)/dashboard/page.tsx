@@ -1,3 +1,4 @@
+import { FinanceRefresh } from "@/components/finance/finance-refresh";
 import { getWalletBook } from "@/lib/finance/wallets";
 import { getTranslations } from "@/lib/i18n/server";
 import Link from "next/link";
@@ -66,6 +67,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     { id: hasSpending ? "kategori" : "trend", icon: hasSpending ? "pie" : "chart", label: hasSpending ? t("Pecahan belanja") : t("Trend enam bulan"), alert: false },
   ] as const;
   return <div className="dashboard-page">
+    <FinanceRefresh />
     {(planning?.partialMonth || planning?.paydayBalance) && <BalanceRollover today={today} />}
     <header className="workspace-heading dashboard-heading">
       <div className="dashboard-title">

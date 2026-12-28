@@ -199,7 +199,10 @@ export function prepareBillDraft(bill: BillDraft, categories: TelegramCategory[]
 export function describeBillProposal(proposal: BillProposal, categories: TelegramCategory[]) {
   if (proposal.operation === "pay_bill") {
     const after = proposal.scheduleAfter;
-    const schedule = !after ? botText("Jadual bil akan bergerak ke tarikh seterusnya.") : after.nextDueOn ? botText("Bil seterusnya pada {0}.", after.nextDueOn) : botText("Jadual bil akan selesai.");
+    const schedule = proposal.payment.settlement === "partial" ? botText("Bayaran sebahagian. Jadual kekal.") :
+      proposal.payment.settlement === "permanent" ? botText("Amaun ini menjadi harga bil seterusnya.") :
+      proposal.amountDue && proposal.amountDue !== proposal.payment.amount && !proposal.payment.settlement
+        ? botText("Amaun berbeza. Pilih cara untuk merekod bayaran.") : !after ? botText("Jadual bil akan bergerak ke tarikh seterusnya.") : after.nextDueOn ? botText("Bil seterusnya pada {0}.", after.nextDueOn) : botText("Jadual bil akan selesai.");
     return botText("Rekod bayaran bil {0}\nBayaran {1} pada {2}\nBil untuk tarikh {3}. {4}{5}", proposal.name, formatMyr(proposal.payment.amount), proposal.payment.occurredOn, proposal.nextDueOn, schedule, after?.progress ? `\n${after.progress}` : "");
   }
   const { bill } = proposal;

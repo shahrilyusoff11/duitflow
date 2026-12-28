@@ -414,6 +414,8 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] Integrated bills distinguish the allocation, scheduled amount and actual settlement. Synthetic checks cover a discount, partial payment, recurring price change, replay, cross-month cash, a reviewed expense, a manual mark and close/reopen without duplicate income. See [usage](README.md#bill-settlement-and-month-end).
+
 - [x] Monthly connection choices are hidden until **Sambungkan** opens. Group tracking, individual links, suggestions, cancel, duplicate prevention and masked amounts are covered in synthetic desktop and mobile checks.
 
 - [x] Monthly budget navigation confirms meaningful changes only. Desktop and mobile fixtures cover the December to January boundary, both Save buttons, editing and reverting, staying, discarding, saving before navigation, duplicate notes, deletion review and a stale second tab.

@@ -20,7 +20,7 @@ import { pendingClarificationSchema, pendingProposalSchema, type Proposal } from
 import { financeQuerySchema, financeTopicSchema, type DetailOffer } from "@/lib/ai/schemas";
 import { matchCategory } from "@/lib/ai/interpret";
 import { billAfterPayment, billForecastWindow, billScheduleLabel } from "@/lib/finance/bill-schedule";
-import { activeBillNameTaken, saveBillPayment } from "@/lib/finance/bill-payments";
+import { amountsDue, PaymentMatch, activeBillNameTaken, saveBillPayment } from "@/lib/finance/bill-payments";
 import { authorizeTelegram, lockUser, telegramId, TelegramAccessError } from "./access";
 import { applyFinanceMutation } from "./records";
 import { editedSearch, latestFinanceTurn, superseded, turnFields } from "./turn";
@@ -427,15 +427,16 @@ export async function getTelegramBills(userId: string, sender: string, filter?: 
         userId, ...(allowCompleted ? { OR: [{ active: true }, { completed: true }] } : { active: true }), ...selection,
         ...(filter && "next" in filter && filter.installmentsOnly ? { OR: [{ paymentLimit: { gt: 1 } }, { endsOn: { not: null } }] } : {}),
       },
-      select: { id: true, name: true, amount: true, nextDueOn: true, cadence: true, version: true, dayOfMonth: true,
+      select: { id: true, categoryId: true, name: true, amount: true, nextDueOn: true, cadence: true, version: true, dayOfMonth: true,
         active: true, completed: true, paymentLimit: true, endsOn: true, paymentsMade: true },
       orderBy: [{ nextDueOn: "asc" }, { id: "asc" }], take: next ? 1 : 11,
     });
+    const due = await amountsDue(tx,userId,rows);
     return rows.map((row) => {
       const next = row.active ? billAfterPayment(row) : null;
       const endsOn = row.endsOn?.toISOString().slice(0, 10) ?? null;
       return {
-        ...row, amount: row.amount.toFixed(2), nextDueOn: row.nextDueOn.toISOString().slice(0, 10), endsOn,
+        ...row, regular: row.amount.toFixed(2), amount: due.get(row.id)!.toFixed(2), nextDueOn: row.nextDueOn.toISOString().slice(0, 10), endsOn,
         progress: row.paymentLimit || endsOn ? billScheduleLabel({ ...row, endsOn }, botLanguage()) : "",
         scheduleAfter: next ? {
           nextDueOn: next.active ? next.nextDueOn.toISOString().slice(0, 10) : null,
@@ -594,6 +595,13 @@ export async function replacePendingAction(userId: string, sender: string, kind:
     if (kind === "PROPOSAL" && "transactions" in payload) {
       const draft = pendingProposalSchema.parse(payload);
       if ("transactions" in draft) {
+        if ("billMatch" in payload) delete payload.billMatch;
+        const single = draft.transactions.length === 1 && draft.transactions[0];
+        if (single && single.type === "EXPENSE" && single.description.length <= 80 && single.occurredOn <= todayInMalaysia()) {
+          const candidate = await tx.recurringBill.findFirst({ where: { userId, active: true, name: literalMatch(single.description) },
+            select: { id: true, name: true, nextDueOn: true } });
+          if (candidate) Object.assign(payload, { billMatch: { ...candidate, nextDueOn: candidate.nextDueOn.toISOString().slice(0,10) } });
+        }
         const duplicates = await duplicateItems(tx, userId, draft.transactions, draft.wallet?.id);
         if ("duplicates" in payload) delete payload.duplicates;
         if (duplicates.length) Object.assign(payload, { duplicates });
@@ -643,6 +651,8 @@ export async function approvePendingAction(userId: string, sender: string, turn:
     const row = await tx.pendingTelegramAction.findFirst({ where });
     if (!row) return null;
     const payload = pendingProposalSchema.parse(row.payload);
+    if ("operation" in payload && payload.operation === "pay_bill" && payload.amountDue &&
+        !new Decimal(payload.amountDue).eq(payload.payment.amount) && !payload.payment.settlement) return null;
     if (duplicateCode !== undefined && (!("transactions" in payload) || !payload.duplicates?.length)) return null;
     if (!await claimPendingTurn(tx, userId, turn, now)) return null;
     if ("transactions" in payload) {
@@ -688,10 +698,18 @@ export async function approvePendingAction(userId: string, sender: string, turn:
         return { kind: "BILL_CREATED" as const, id: created.id, name: created.name, amount: created.amount.toFixed(2), nextDueOn: created.nextDueOn.toISOString().slice(0, 10) };
       }
       if (payload.operation === "pay_bill") {
-        const result = await saveBillPayment(tx, userId, payload.billId, payload.version, payload.payment, "TELEGRAM", payload.nextDueOn, payload.wallet?.id);
+        let result;
+        try {
+          result = await saveBillPayment(tx, userId, payload.billId, payload.version, payload.payment, "TELEGRAM", payload.nextDueOn, payload.wallet?.id);
+        } catch (e) {
+          if (e instanceof PaymentMatch) return { kind: "PAYMENT_MATCH" as const };
+          throw e;
+        }
         if (!result) return { kind: "BILL_CHANGED" as const };
         return {
           kind: "BILL_PAID" as const, billId: payload.billId,
+          remaining: payload.payment.settlement === "partial" && payload.amountDue
+            ? new Decimal(payload.amountDue).minus(result.record.amount).toFixed(2) : null,
           payment: { id: result.record.id, description: result.record.description, amount: result.record.amount.toFixed(2),
             occurredOn: result.record.occurredOn.toISOString().slice(0, 10) },
           nextDueOn: result.nextDueOn?.toISOString().slice(0, 10) ?? null,

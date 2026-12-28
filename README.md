@@ -447,7 +447,8 @@ source or link the receipt so it can be identified within the plan.
   **Laporan tahunan** links to each integrated month. An empty salary uses
   the repeating salary or, if absent, recorded income for that month.
 - **Baki bebas dijangka** starts with salary less commitments and savings.
-  Only excess and unallocated outflows reduce it further. Spending RM 18
+  Savings from settled fixed bills increase it. Excess costs, amounts still
+  due above the plan and unallocated outflows reduce it. Spending RM 18
   from an RM 75 food allocation leaves RM 57 for food. The free amount
   stays the same. The daily estimate covers today through month-end in
   Malaysia. An active **Baki hari ini** window takes priority for daily
@@ -458,13 +459,46 @@ source or link the receipt so it can be identified within the plan.
   Without one the linked category allocation supplies a read-only limit.
   Neither creates an extra salary deduction.
 - Confirm bill payments, partial debt payments or goal deposits only
-  once. A bill posts one expense and advances the schedule. A repayment
+  once. Full settlement posts one expense or reuses an explicitly reviewed
+  match, then advances the schedule. A repayment
   reduces the debt. A deposit increases the goal. No bank transfers occur.
   Only confirmed contributions tracked since this release count for goals.
   Opening balances and old deposits are excluded.
 - In the linked private chat try `/komitmen`, `/monthly YYYY-MM`,
   `/budget`, `/report` and `/ramal`. Approved spending can show the
   remaining allocation. Manual notes stay out of Telegram replies.
+
+#### Bill settlement and month end
+
+- In **Sambungkan**, choose **Ikut amaun bil** to update the draft or
+  **Kekalkan bajet** to keep the original allocation. Types live under
+  **Jenis**. Bills and debts are fixed, savings stay separate and category
+  allocations default to flexible. A fixed category can be explicitly
+  finished after spending. Checkmarks alone never create money movements.
+- Enter the amount actually paid under **Rekod bayaran**. A one-time
+  discount settles the current bill and preserves the regular price.
+  A partial payment leaves the schedule open and the remainder due.
+  **Harga baharu kekal** also changes the recurring price, so choose this
+  only for a lasting change. The final amount can exceed the allocation.
+  The Dashboard counts recorded amounts under **Sudah dibayar**. It shows
+  unused settled amounts and caps safe spending at the smaller of the
+  uncommitted plan and available recorded income after reservations.
+- Bill allocation uses the due month when linked. Wallets and transaction
+  reports use the payment date. A similar expense can be reviewed on the
+  web and reused if it is unlinked and in the same wallet. Exact active
+  bill names prompt review for single expenses in the web form and bot.
+  Telegram asks for explicit approval after selecting a settlement reason.
+  Ask “Berapa boleh makan sehari?” for the active category's daily amount.
+- **Salin daripada** reviews integrated items and skips completed or
+  unavailable links by default. Choose **Tutup bulan** on a saved past
+  integrated plan to review the surplus supported by recorded funds.
+  Keep it free, carry it into the next integrated month or earmark it for
+  next month's savings goal. This records a planning decision only.
+  It does not create a transaction, post a deposit or transfer money.
+  To revise the decision, reopen closed months starting from the latest.
+  A changed historical balance is flagged for review.
+- Idle visible dashboard and monthly views request fresh data on focus and
+  once per minute. Refresh waits during draft edits and open dialogs.
 
 ### CSV format
 

@@ -24,8 +24,9 @@ import { clarificationText, conversationFallback, isFinancial, localTools, route
 import { dialogueMemory } from "./dialogue-memory";
 import { withoutOffer } from "./turn";
 import { budgetIdeas, buildReview, monthlyAnalysis } from "./review";
-import { resolveRelativeDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
-import { formatMyr } from "@/lib/finance/money";
+import { dailyAmount } from "@/lib/finance/payday-balance";
+import { monthRange, parseDate, resolveRelativeDate, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
+import { Decimal, formatMyr } from "@/lib/finance/money";
 import { monthSchema } from "@/lib/finance/validation";
 import { approvePendingAction, cancelPendingAction, duplicateApprovalCode, getActionForUpdate, getPendingAction, getTelegramBills, getTelegramBudgets, getTelegramCategories, getTelegramFinanceTopic, getTelegramFinanceTurn, getTelegramReport, queryTelegramFinance, redeemLinkToken, replacePendingAction, resolveTelegramUser, setTelegramFinanceTopic, TelegramAccessError } from "./dal";
 import { clarificationQuestion, continueClarification, finishParse, parseTelegramText, type TelegramCategory } from "./parser";
@@ -216,8 +217,22 @@ async function presentStored(chatId: string, pending: Pending, categories: Teleg
     `${items.length > 1 || duplicates ? (index + 1) + ". " : ""}${item.description}\n${item.type === "INCOME" ? botText("Pendapatan") : botText("Belanja")}: ${formatMyr(item.amount)} · ${byId.get(item.categoryId) ?? botText("kategori tidak tersedia")} · ${item.occurredOn}`).join("\n");
   const tags = "transactions" in payload.data && payload.data.tags ? "\n#" + payload.data.tags.join(" #") : "";
   const hint = editHint(payload.data);
+  const proposal = payload.data;
+  const candidate = "transactions" in proposal && proposal.billMatch;
+  if ("operation" in proposal && proposal.operation === "pay_bill" && proposal.amountDue &&
+      !new Decimal(proposal.amountDue).eq(proposal.payment.amount) && !proposal.payment.settlement) {
+    const less = new Decimal(proposal.payment.amount).lt(proposal.amountDue);
+    const option = (text: string, code: string) => ({ text, callback_data: code + ":" + pending.id });
+    await reply(chatId, details + walletPreview(proposal) + "\n" + botText("Baki bil {0} · Belum disimpan.",formatMyr(proposal.amountDue)),
+      { inline_keyboard: [
+        ...(less ? [[option(botText("Diskaun bulan ini"),"es1"),option(botText("Sebahagian"),"es2")]] : []),
+        ...(proposal.amountDue === proposal.regular ? [[option(botText("Harga baharu kekal"),"es3")]] : []),
+        [option(botText("Lain-lain · selesai"),"es4"),option(botText("Batal"),"c")],
+      ] },linked);
+    return;
+  }
   const buttons = [
-    { text: duplicates ? botText("Sahkan juga") : botText("Sahkan"), callback_data: `${duplicates ? duplicateApprovalCode(pending.id, duplicates) : "a"}:${pending.id}` },
+    { text: duplicates ? botText("Sahkan juga") : candidate ? botText("Belanja biasa") : botText("Sahkan"), callback_data: `${duplicates ? duplicateApprovalCode(pending.id, duplicates) : "a"}:${pending.id}` },
     ...(hint ? [{ text: botText("Edit"), callback_data: `e:${pending.id}` }] : []),
     { text: botText("Batal"), callback_data: `c:${pending.id}` },
   ];
@@ -225,12 +240,26 @@ async function presentStored(chatId: string, pending: Pending, categories: Teleg
     ? botText("\n⚠️ Item {0} mungkin berganda. Jenis, tarikh, amaun dan keterangan sepadan dengan rekod atau item lain. Jika Multi-Wallet aktif, dompet juga sepadan. Tekan Sahkan juga hanya jika transaksi ini berasingan.", duplicates.join(", "))
     : "";
   const minutes = Math.max(1, Math.ceil((pending.expiresAt.getTime() - Date.now()) / 60_000));
-  await reply(chatId, botText("Semak cadangan ini sebelum simpan:\n{0}{1}\nBelum disimpan. Luput dalam {2} minit.{3}", details + tags + walletPreview(payload.data), warning, minutes, hint ? botText(" Tekan Edit atau balas terus untuk ubah.") : ""),
-    { inline_keyboard: [buttons] }, linked);
+  await reply(chatId, botText("Semak cadangan ini sebelum simpan:\n{0}{1}\nBelum disimpan. Luput dalam {2} minit.{3}", details + tags + walletPreview(payload.data), warning + (candidate ? "\n" + botText("Padanan bil {0} · {1}. Semak sebelum simpan.",candidate.name,candidate.nextDueOn) : ""), minutes, hint ? botText(" Tekan Edit atau balas terus untuk ubah.") : ""),
+    { inline_keyboard: candidate ? [[{ text: botText("Bayar bil ini"),callback_data: "ex:" + pending.id }], buttons] : [buttons] }, linked);
 }
 
 type Proposed = { kind: "PROPOSAL" | "CLARIFICATION"; payload: unknown };
 async function present(user: LinkedUser, chatId: string, result: Proposed, categories: TelegramCategory[], updateId: number, clarificationId?: string, expectedPendingId?: string | null) {
+  // A single exact bill name can supply the missing category, but it is
+  // still only a proposal. The user chooses a bill or a separate expense.
+  if (result.kind === "CLARIFICATION") {
+    const partial = pendingClarificationSchema.safeParse(result.payload).data;
+    if (partial && "transactions" in partial && partial.field === "category" && partial.transactions.length === 1) {
+      const entry = partial.transactions[0];
+      if (entry.type === "EXPENSE" && entry.description.length <= 80 && entry.amount && entry.occurredOn) {
+        const rows = await getTelegramBills(user.id,chatId,{ name:entry.description });
+        if (rows.length === 1 && rows[0].active) result = { kind:"PROPOSAL", payload:{
+          transactions:[{ ...entry, categoryId:rows[0].categoryId }], ...(partial.wallet && { wallet:partial.wallet }),
+          ...(partial.tags && { tags:partial.tags }) } };
+      }
+    }
+  }
   const guard = clarificationId ? { clarificationId } : expectedPendingId === undefined ? undefined : { pendingId: expectedPendingId };
   const pending = await replacePendingAction(user.id, chatId, result.kind, result.payload,
     { connectionId: user.connectionId, updateId }, guard);
@@ -243,7 +272,7 @@ async function present(user: LinkedUser, chatId: string, result: Proposed, categ
 function paymentProposal(match: Awaited<ReturnType<typeof getTelegramBills>>[number], bill: Extract<BillIntent, { kind: "PAY" }>): BillProposal {
   return {
     operation: "pay_bill", billId: match.id, version: match.version, name: match.name, nextDueOn: match.nextDueOn,
-    scheduleAfter: match.scheduleAfter,
+    scheduleAfter: match.scheduleAfter, amountDue: match.amount, regular: match.regular,
     payment: { amount: bill.payment.amount ?? match.amount, occurredOn: bill.payment.occurredOn, description: match.name },
   };
 }
@@ -279,7 +308,7 @@ async function processCallback(update: TelegramUpdate) {
     if (!user) { notification = botText("Sambungkan akaun di Tetapan dahulu."); return; }
     setBotLanguage(user.language);
     notification = botText("Cadangan ini sudah diproses atau tamat tempoh.");
-    const data = /^([ac]|e(?:[iatcnwv]\d|b)?|d(?:[0-9a-f]{16})?):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(callback.data ?? "");
+    const data = /^([ac]|e(?:[iatcnwv]\d|b|x|s[1-4])?|d(?:[0-9a-f]{16})?):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(callback.data ?? "");
     if (!data) return;
     const turn = { connectionId: user.connectionId, updateId: update.update_id };
     if (data[1].toLowerCase() === "c") {
@@ -312,6 +341,30 @@ async function processCallback(update: TelegramUpdate) {
       }
       const parsed = pendingProposalSchema.safeParse(current.payload);
       if (!parsed.success) return;
+      if (code === "ex" || code.startsWith("es")) {
+        const draft = parsed.data;
+        let proposal: BillProposal;
+        if (code === "ex") {
+          if (!("transactions" in draft) || draft.transactions.length !== 1) return;
+          const entry = draft.transactions[0];
+          if (entry.type !== "EXPENSE" || entry.description.length > 80 || entry.occurredOn > todayInMalaysia()) return;
+          const matches = await getTelegramBills(user.id,telegramUserId,{ name: entry.description });
+          if (matches.length !== 1 || !matches[0].active || matches[0].id !== draft.billMatch?.id) return;
+          proposal = { ...paymentProposal(matches[0], { kind: "PAY", payment: { occurredOn: entry.occurredOn, amount: entry.amount } }),
+            ...(draft.wallet ? { wallet: draft.wallet } : {}) };
+        } else {
+          if (!("operation" in draft) || draft.operation !== "pay_bill" || !draft.amountDue || draft.payment.settlement) return;
+          const settlement = code === "es1" ? "discount" : code === "es2" ? "partial" : code === "es3" ? "permanent" : "other";
+          if ((settlement === "partial" || settlement === "discount") && new Decimal(draft.payment.amount).gte(draft.amountDue)) return;
+          if (settlement === "permanent" && draft.amountDue !== draft.regular) return;
+          proposal = { ...draft, payment: { ...draft.payment, settlement },
+            scheduleAfter: settlement === "partial" ? undefined : draft.scheduleAfter };
+        }
+        const reviewed = await replacePendingAction(user.id,telegramUserId,"PROPOSAL",proposal,turn,{ pendingId: current.id, revision: true });
+        if (reviewed) await presentStored(chatId,reviewed,categories,user);
+        notification = "";
+        return;
+      }
       if ("transactions" in parsed.data && (code === "e" || code.startsWith("ei"))) {
         const menu = editMenu(current.id, parsed.data, code === "e" ? undefined : Number(code[2]));
         if (!menu) return;
@@ -340,6 +393,10 @@ async function processCallback(update: TelegramUpdate) {
           notification = botText("Nama bil sudah digunakan.");
           await reply(chatId, botText("Nama bil aktif ini sudah digunakan. Pilih nama lain atau jeda bil sedia ada."), undefined, user);
           break;
+        case "PAYMENT_MATCH":
+          notification = botText("Semak kemungkinan rekod berganda.");
+          await reply(chatId,botText("Bayaran serupa ditemui. Tiada rekod baharu. Semak dan pautkan melalui Bil dalam DuitFlow."),undefined,user);
+          break;
         case "BILL_CHANGED":
           notification = botText("Butiran bil sudah berubah.");
           await reply(chatId, botText("Butiran bil sudah berubah. Semak bil dan hantar permintaan semula."), undefined, user);
@@ -354,7 +411,7 @@ async function processCallback(update: TelegramUpdate) {
           break;
         case "BILL_PAID":
           notification = botText("Bayaran direkod.");
-          await replyWithRecords(chatId, botText("Bayaran {0} untuk {1} direkod pada {2}.{3}", formatMyr(saved.payment.amount), saved.payment.description, saved.payment.occurredOn, saved.nextDueOn ? botText(" Bil seterusnya pada {0}.", saved.nextDueOn) : botText(" Jadual bil sudah tamat.")),
+          await replyWithRecords(chatId, botText("Bayaran {0} untuk {1} direkod pada {2}.{3}", formatMyr(saved.payment.amount), saved.payment.description, saved.payment.occurredOn, saved.remaining ? botText(" Baki bil {0}.",formatMyr(saved.remaining)) : saved.nextDueOn ? botText(" Bil seterusnya pada {0}.", saved.nextDueOn) : botText(" Jadual bil sudah tamat.")),
             user, update.update_id, "transaction", [saved.payment.id], saved.billId);
           break;
         case "MANAGED":
@@ -567,6 +624,22 @@ async function processMessage(update: TelegramUpdate) {
     .replace(/^(?:(?:boleh(?:\s+tolong)?|tolong|(?:aku|saya)\s+(?:nak|mahu))\s+)?(?:catat(?:kan)?|rekod(?:kan)?)\s+/i, "");
 
   const categories = await getTelegramCategories(user.id, telegramUserId);
+  if (/\b(sehari|setiap hari|per day|daily)\b/i.test(chatText) &&
+      /\b(berapa|boleh|bajet|budget|how much|remaining|allowance)\b/i.test(chatText) && !/\d/.test(chatText)) {
+    const names = expenseCategoriesIn(chatText,categories);
+    if (names.length === 1) {
+      const today = todayInMalaysia(now);
+      const period = today.slice(0,7);
+      const days = (monthRange(period).end.getTime()-parseDate(today).getTime())/86400000;
+      const limits = await getTelegramBudgets(user.id,telegramUserId,period);
+      const row = limits.find(l => l.categoryName === botCategory(names[0].name,names[0].id));
+      if (row) {
+        await reply(chatId,botText("{0} · Baki {1} · {2} sehari untuk {3} hari.",row.categoryName,formatMyr(row.remaining),
+          formatMyr(dailyAmount(new Decimal(row.remaining),days)),days),undefined,user);
+        return;
+      }
+    }
+  }
   const previousDelivery = await getActionForUpdate(user.id, telegramUserId, update.update_id);
   if (previousDelivery) { await presentStored(chatId, previousDelivery, categories, user); return; }
   const pending = await getPendingAction(user.id, telegramUserId);

@@ -48,6 +48,7 @@ export function monthlyMessage(plan: IntegratedReport, brief = false) {
     !brief && pending.length > 8 && botText("Lihat senarai penuh di DuitFlow."),
     botText("Lebihan belanja {0} · Luar bajet {1}", formatMyr(plan.over), formatMyr(plan.outside)),
     botText("Baki bebas dijangka {0}", formatMyr(plan.projected)),
+    botText("Penjimatan bil {0} · Baki selamat {1}",formatMyr(plan.released),formatMyr(plan.safe)),
     plan.daily && botText("Sehingga {0} sehari hingga akhir bulan.", formatMyr(plan.daily)),
   ].filter(Boolean).join("\n");
 }

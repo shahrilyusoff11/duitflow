@@ -38,7 +38,11 @@ export const billSchema = billDetailsSchema.extend({ active: z.enum(["yes", "no"
 export const billVersionValueSchema = z.number().int().min(0).max(2_147_483_647);
 export const billVersionSchema = z.string().regex(/^\d{1,10}$/).transform(Number).pipe(billVersionValueSchema);
 export const paymentDateSchema = dateSchema.refine((date) => date <= todayInMalaysia(), "Tarikh bayaran tidak boleh selepas hari ini.");
-export const billPaymentSchema = transactionSchema.omit({ type: true, categoryId: true }).extend({ occurredOn: paymentDateSchema });
+export const settlementFields = {
+  settlement: z.enum(["full","discount","partial","permanent","other"]).optional(),
+  reviewedMatch: z.string().max(200).optional(),
+};
+export const billPaymentSchema = transactionSchema.omit({ type: true, categoryId: true }).extend({ occurredOn: paymentDateSchema, ...settlementFields });
 export const filterSchema = z.object({
   tag: tagSchema.optional(), walletId: idSchema.optional(),
   from: dateSchema.optional(), to: dateSchema.optional(), categoryId: idSchema.optional(), type: typeSchema.optional(),

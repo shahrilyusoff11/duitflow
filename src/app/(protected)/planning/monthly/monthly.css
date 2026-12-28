@@ -1,3 +1,15 @@
+.monthly-edit-fields { padding: 0; margin: 0; min-width: 0; border: 0; }
+.monthly-mark-options { display: grid; gap: 12px; }
+.monthly-mark-options button { white-space: normal; }
+.month-closed, .monthly-connect-row .budget-difference { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 12px; border-radius: 12px; background: var(--sand); margin-block: 10px; font-size: 13px; }
+.monthly-connect-row .budget-difference button { margin: 0; }
+.monthly-connect-row .budget-difference span:last-child { flex-basis: 100%; }
+.allocation-type summary { color: var(--muted); cursor: pointer; font-size: 13px; padding-top: 9px; }
+.copy-list label { display: flex; align-items: center; gap: 10px; font-size: 14px; overflow-wrap: anywhere; }
+.copy-list label span:first-of-type { flex: 1; }
+.copy-list label + label { font-size: 13px; margin-top: 8px; color: var(--muted); }
+.copy-list input[type=checkbox] { width: 18px; height: 18px; }
 .monthly > fieldset, .monthly .plan-stack, .monthly-aside { min-width: 0; }
 .monthly-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 16px; }
 .monthly-mode > div { display: flex; border-radius: 14px; padding: 4px; background: var(--sand); }

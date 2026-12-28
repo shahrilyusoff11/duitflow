@@ -4,6 +4,7 @@ import { useTranslations } from "@/components/language";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { PaymentReview, type Review } from "./bill-review";
 import { mutateFinance, refreshEntryDay } from "@/app/(protected)/actions";
 import { Icon } from "@/components/icon";
 import { EntryFields } from "./entry-fields";
@@ -31,6 +32,7 @@ export function QuickTransaction({ categories, today, period, floating = false }
   const [checkingDay, startDayCheck] = useTransition();
   const checkedDay = useRef<{ client: string; server: string } | null>(null);
   const [pending, startSaving] = useTransition();
+  const [review, setReview] = useState<Review>({});
   const [error, setError] = useState("");
   const [savedDate, setSavedDate] = useState("");
   const dashboardMonth = pathname === "/dashboard" ? date?.slice(0, 7) : undefined;
@@ -110,9 +112,11 @@ export function QuickTransaction({ categories, today, period, floating = false }
             message: t("Simpanan belum dapat disahkan. Semak senarai transaksi sebelum mencuba lagi."),
           }));
           if (!result.ok) {
+            setReview("billId" in result ? result : {});
             setError(result.message);
             return;
           }
+          setReview({});
           setSavedDate(String(form.get("occurredOn")));
           dialog.current?.close();
         });
@@ -120,6 +124,7 @@ export function QuickTransaction({ categories, today, period, floating = false }
         <input type="hidden" name="operation" value="createTransaction" />
         <fieldset disabled={pending}>
           <EntryFields quick categories={categories} initialDate={date} />
+          {error && <PaymentReview {...review} />}
           {error && <p className="form-error" role="alert">{error}</p>}
           <footer>
             <button type="button" className="quiet-button" onClick={() => dialog.current?.close()}>{t("Batal")}</button>

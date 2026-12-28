@@ -1,4 +1,5 @@
 import "server-only";
+import { literalMatch } from "./duplicates";
 import { cache } from "react";
 import { requireUser, AccessError } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
@@ -13,7 +14,7 @@ import { readIntegrated, type IntegratedReport } from "./monthly-read";
 import { linkedLimits } from "./monthly-projection";
 import { budgetPercent, budgetProgress, Decimal } from "./money";
 import { billAfterPayment, billDueDate, billForecastWindow, billsDueBetween } from "./bill-schedule";
-import { activeBillNameTaken, lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment, saveBillPayment } from "./bill-payments";
+import { amountsDue, activeBillNameTaken, lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment, saveBillPayment } from "./bill-payments";
 import { z } from "zod";
 import { lockWalletOwner, selectWallet, walletFields } from "./wallet-core";
 
@@ -86,10 +87,20 @@ function serializeTransaction(row: Transaction & { category: { name: string } })
     financialAccountId: row.financialAccountId, tags: row.tags, source: row.source, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
 }
 
-export async function createTransaction(userId: string, input: unknown) {
+export class BillCandidate extends Error {
+  constructor(public id: string) { super("BILL_CANDIDATE"); }
+}
+
+export async function createTransaction(userId: string, input: unknown, reviewedBill?: string) {
   await authorize(userId, true);
   const data = transactionSchema.parse(input);
-  return getDatabase().$transaction((tx) => insertWebTransaction(tx, userId, data));
+  return getDatabase().$transaction(async tx => {
+    if (data.type === "EXPENSE") {
+      const bill = await tx.recurringBill.findFirst({ where: { userId, active: true, name: literalMatch(data.description) }, select: { id: true } });
+      if (bill && reviewedBill !== bill.id) throw new BillCandidate(bill.id);
+    }
+    return insertWebTransaction(tx,userId,data);
+  });
 }
 
 async function insertWebTransaction(tx: Prisma.TransactionClient, userId: string, { walletId, walletVersion, ...data }: z.output<typeof transactionSchema>) {
@@ -113,6 +124,8 @@ export async function updateTransaction(userId: string, transactionId: string, v
   await getDatabase().$transaction(async (tx) => {
     const financialAccountId = await selectWallet(tx, userId, { walletId, walletVersion });
     const existing = await lockWebTransaction(tx, userId, id, version);
+    if ((existing.billSettlement === "partial" || existing.billSettlement === "permanent")
+      && !existing.amount.eq(data.amount)) throw new FinanceError("BILL_CHANGED");
     if (existing.billId && data.type !== "EXPENSE") throw new FinanceError("BILL_CHANGED");
     if (existing.billId) paymentDateSchema.parse(data.occurredOn);
     await checkCategory(tx, userId, data.categoryId, data.type);
@@ -128,6 +141,11 @@ export async function deleteTransaction(userId: string, transactionId: string, v
   return getDatabase().$transaction(async (tx) => {
     await lockWalletOwner(tx, userId);
     const record = await lockWebTransaction(tx, userId, id, version);
+    if (record.billSettlement === "partial" && record.billId && record.billDueOn) {
+      const bill = await tx.recurringBill.findFirst({ where: { userId, id: record.billId, nextDueOn: record.billDueOn } });
+      if (!bill) throw new FinanceError("BILL_CHANGED");
+      record.billPaidVersion = bill.version;
+    }
     const snapshot = { ...record, token: crypto.randomUUID(), expiresAt: new Date(Date.now() + 60_000) };
     const undo = await tx.transactionUndo.upsert({
       where: { userId }, create: snapshot, update: snapshot, select: { token: true },
@@ -160,7 +178,8 @@ export async function undoTransactionDelete(userId: string, token: unknown) {
       };
       const bill = await tx.recurringBill.findFirst({ where });
       if (!bill || !(await tx.recurringBill.updateMany({
-        where, data: { ...billAfterPayment(bill), version: { increment: 1 } },
+        where, data: { ...(record.billSettlement === "partial" ? {} : billAfterPayment(bill)),
+          ...(record.billPreviousAmount ? { amount: record.amount } : {}), version: { increment: 1 } },
       })).count) throw new FinanceError("BILL_CHANGED");
       record.billPaidVersion = bill.version + 1;
     }
@@ -311,13 +330,14 @@ function serializeBill(row: Prisma.RecurringBillGetPayload<{ select: typeof bill
 export async function listBills(userId: string) {
   await authorize(userId);
   const rows = await getDatabase().recurringBill.findMany({ where: { userId }, select: billSelect, orderBy: [{ active: "desc" }, { nextDueOn: "asc" }, { id: "asc" }] });
-  return rows.map(serializeBill);
+  const due = await amountsDue(getDatabase(),userId,rows);
+  return rows.map(row => ({ ...serializeBill(row), outstanding: due.get(row.id)!.toFixed(2) }));
 }
 
 export async function getBill(userId: string, billId: string) {
   await authorize(userId);
   const row = await getDatabase().recurringBill.findFirst({ where: { id: idSchema.parse(billId), userId }, select: billSelect });
-  return row ? serializeBill(row) : null;
+  return row ? { ...serializeBill(row), outstanding: (await amountsDue(getDatabase(),userId,[row])).get(row.id)!.toFixed(2) } : null;
 }
 
 export async function getUpcomingBills(userId: string, now = new Date()) {
@@ -330,12 +350,14 @@ export async function getUpcomingBills(userId: string, now = new Date()) {
   });
   let total = new Decimal(0);
   let overdue = 0;
+  const dueAmounts = await amountsDue(getDatabase(),userId,rows);
   const occurrences = rows.flatMap((bill) => {
     if (bill.nextDueOn < start) overdue++;
     return billsDueBetween(bill, start, end).map((due) => {
-      total = total.plus(bill.amount);
+      const amount = due.getTime() === bill.nextDueOn.getTime() ? dueAmounts.get(bill.id)! : bill.amount;
+      total = total.plus(amount);
       return {
-        id: bill.id, name: bill.name, amount: bill.amount.toFixed(2),
+        id: bill.id, name: bill.name, amount: amount.toFixed(2),
         dueOn: due.toISOString().slice(0, 10), canPay: due.getTime() === bill.nextDueOn.getTime(),
       };
     });
@@ -370,6 +392,8 @@ export async function updateBill(userId: string, billId: string, expectedVersion
     } });
     if (!current || current.completed || (current.endsOn && nextDueOn > current.endsOn) ||
       ((current.endsOn || current.paymentLimit) && current.cadence !== data.cadence)) throw new FinanceError("BILL_CHANGED");
+    if (await tx.transaction.findFirst({ where: { userId,billId: where.id, billDueOn: current.nextDueOn, billSettlement: "partial" },
+      select: { id: true } })) throw new FinanceError("BILL_CHANGED");
     const dayOfMonth = nextDueOn.getTime() === current.nextDueOn.getTime() ? current.dayOfMonth : nextDueOn.getUTCDate();
     if (current.paymentLimit && billDueDate({ cadence: data.cadence, nextDueOn, dayOfMonth }, current.paymentLimit - current.paymentsMade - 1).getUTCFullYear() > 2100) {
       throw new FinanceError("BILL_CHANGED");
@@ -385,7 +409,14 @@ export async function updateBill(userId: string, billId: string, expectedVersion
 
 export async function deleteBill(userId: string, billId: string, expectedVersion: unknown) {
   await authorize(userId, true);
-  const { count } = await getDatabase().recurringBill.deleteMany({ where: { id: idSchema.parse(billId), userId, version: billVersionSchema.parse(expectedVersion) } });
+  const where = { id: idSchema.parse(billId), userId, version: billVersionSchema.parse(expectedVersion) };
+  const { count } = await getDatabase().$transaction(async tx => {
+    await lockWalletOwner(tx, userId);
+    const current = await tx.recurringBill.findFirst({ where });
+    if (!current || await tx.transaction.findFirst({ where: { userId, billId: current.id,
+      billDueOn: current.nextDueOn, billSettlement: "partial" }, select: { id: true } })) throw new FinanceError("BILL_CHANGED");
+    return tx.recurringBill.deleteMany({ where });
+  });
   if (count !== 1) throw new FinanceError("BILL_CHANGED");
 }
 

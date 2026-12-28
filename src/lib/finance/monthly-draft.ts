@@ -1,7 +1,7 @@
 import { budgetPercent, Decimal, parseMoney } from "./money";
 
 export type PlanLink = { kind: "category" | "debt" | "bill" | "goal"; id: string };
-export type PlanItem = { id: string; name: string; amount: string; paid: boolean; link?: PlanLink };
+export type PlanItem = { id: string; name: string; amount: string; paid: boolean; spendingType?: "fixed" | "flexible"; link?: PlanLink };
 export type PlanGroup = { name: string; saving: boolean; categoryId: string | null; items: PlanItem[] };
 export type MonthlyDraft = { salary: string; groups: PlanGroup[]; integrated?: boolean };
 type Spending = {
@@ -32,7 +32,7 @@ function editableValues(draft: MonthlyDraft) {
   const groups = draft.groups.map(g => ({
     name: g.name.trim(), saving: g.saving, categoryId: g.categoryId,
     items: g.items.filter(filled).map(i => ({
-      id: i.id, name: i.name.trim(), amount: money(i.amount), paid: i.paid,
+      id: i.id, name: i.name.trim(), amount: money(i.amount), paid: i.paid, spendingType: i.spendingType,
       link: i.link && { kind: i.link.kind, id: i.link.id },
     })),
   })).filter(g => g.items.length);

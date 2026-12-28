@@ -14,9 +14,10 @@ import { dateSchema } from "@/lib/finance/validation";
 import { parseTelegramText } from "@/lib/telegram/parser";
 import { sensitiveInput } from "@/lib/telegram/text";
 import { ledgerHref, readLedgerFilters } from "@/lib/finance/ledger-links";
-import { copyBudgets, createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, listCategories, recordBillPayment, undoTransactionDelete, updateBill, updateBudget, updateCategory, updateTransaction } from "@/lib/finance/dal";
+import { PaymentMatch } from "@/lib/finance/bill-payments";
+import { BillCandidate, copyBudgets, createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, listCategories, recordBillPayment, undoTransactionDelete, updateBill, updateBudget, updateCategory, updateTransaction } from "@/lib/finance/dal";
 
-export type MutationState = { message: string; ok: boolean };
+export type MutationState = { message: string; ok: boolean; match?: { token: string; reusable: boolean }; billId?: string };
 
 export async function refreshEntryDay() {
   await requireUser();
@@ -57,7 +58,7 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
       case "createCategory": await createCategory(user.id, fields(["name", "transactionType"])); break;
       case "updateCategory": await updateCategory(user.id, id, fields(["name", "transactionType"])); break;
       case "deleteCategory": await deleteCategory(user.id, id); break;
-      case "createTransaction": await createTransaction(user.id, { ...fields(["amount", "type", "categoryId", "description", "occurredOn"]), ...wallet, tags: form.get("tags") ?? undefined }); break;
+      case "createTransaction": await createTransaction(user.id, { ...fields(["amount", "type", "categoryId", "description", "occurredOn"]), ...wallet, tags: form.get("tags") ?? undefined }, String(form.get("reviewedBill") ?? "")); break;
       case "updateTransaction": await updateTransaction(user.id, id, form.get("version"), { ...fields(["amount", "type", "categoryId", "description", "occurredOn"]), ...wallet, tags: form.get("tags") ?? undefined }); break;
       case "undoTransaction": {
         await undoTransactionDelete(user.id, form.get("token"));
@@ -91,7 +92,7 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
       case "updateBill": await updateBill(user.id, id, form.get("version"), { ...wallet, ...fields(["name", "amount", "categoryId", "cadence", "nextDueOn", "active"]) }); break;
       case "deleteBill": await deleteBill(user.id, id, form.get("version")); break;
       case "recordBillPayment": {
-        const payment = await recordBillPayment(user.id, id, form.get("version"), { ...wallet, ...fields(["amount", "description", "occurredOn"]) });
+        const payment = await recordBillPayment(user.id, id, form.get("version"), { ...wallet, settlement: form.get("settlement") ?? undefined, reviewedMatch: form.get("reviewedMatch") ?? undefined, ...fields(["amount", "description", "occurredOn"]) });
         redirectTo = `/transactions/${payment.id}`;
         break;
       }
@@ -106,6 +107,8 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
     revalidatePath("/bills");
     revalidatePath("/bills/[id]/payment", "page");
   } catch (error) {
+    if (error instanceof PaymentMatch) return { ok: false, message: t("Bayaran serupa ditemui. Semak dahulu."), match: { token: error.token, reusable: error.reusable } };
+    if (error instanceof BillCandidate) return { ok: false, message: t("Nama ini sepadan dengan bil aktif."), billId: error.id };
     if (error instanceof AccessError) return { ok: false, message: t("Sesi tidak sah. Sila log masuk semula.") };
     if (error instanceof z.ZodError) return { ok: false, message: t("Input tidak sah. Semak amaun, tarikh, kategori dan medan wajib.") };
     if (error instanceof WalletError) return { ok: false, message: t("Dompet berubah. Muat semula dan semak pilihan anda.") };

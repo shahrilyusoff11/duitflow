@@ -4,7 +4,9 @@ import type { Prisma } from "@/generated/prisma/client";
 import { planningSchema, type PlanningMemory } from "@/lib/telegram/schemas";
 import { funds, withFunds } from "@/lib/telegram/funds";
 import { balance, recordRepayment } from "./debts";
-import { saveBillPayment } from "./bill-payments";
+import type { z } from "zod";
+import type { billPaymentSchema } from "./validation";
+import { amountsDue, saveBillPayment } from "./bill-payments";
 import { monthRange, todayInMalaysia } from "./dates";
 import { Decimal } from "./money";
 import { moneySchema } from "./validation";
@@ -38,6 +40,7 @@ export async function trackChatSaving(tx: Tx, userId: string, connection: string
 // Existing web and chat goals keep their original source and revision.
 export async function monthlyTargets(tx: Tx, userId: string): Promise<Target[]> {
   const bills = await tx.recurringBill.findMany({ where: { userId }, orderBy: { name: "asc" } });
+  const due = await amountsDue(tx, userId, bills);
   const debts = await tx.debt.findMany({ where: { userId, receivable: false },
     include: { payments: { where: { userId }, select: { amount: true } } }, orderBy: { person: "asc" } });
   const goals = await tx.savingsGoal.findMany({ where: { userId }, orderBy: { name: "asc" } });
@@ -45,7 +48,7 @@ export async function monthlyTargets(tx: Tx, userId: string): Promise<Target[]> 
     select: { id: true, planningVersion: true, planningMemory: true } });
   return [
     ...bills.map(b => ({ kind: "bill" as const, id: b.id, name: b.name, version: b.version,
-      expected: b.amount.toFixed(2), wallet: b.financialAccountId,
+      expected: b.amount.toFixed(2), outstanding: due.get(b.id)!.toFixed(2), completed: b.completed, active: b.active, wallet: b.financialAccountId,
       due: b.active && !b.completed ? b.nextDueOn.toISOString().slice(0, 10) : undefined })),
     ...debts.map(d => ({ kind: "debt" as const, id: d.id, name: d.person, version: d.version,
       wallet: d.financialAccountId, available: balance(d).toFixed(2) })),
@@ -58,15 +61,16 @@ export async function monthlyTargets(tx: Tx, userId: string): Promise<Target[]> 
   ];
 }
 
-export async function postSource(tx: Tx, userId: string, target: Target, date: string, amount: string, wallet?: string | null) {
+export async function postSource(tx: Tx, userId: string, target: Target, date: string, amount: string, wallet?: string | null,
+  options: Pick<z.output<typeof billPaymentSchema>, "settlement" | "reviewedMatch"> = {}) {
   const { id, version } = target;
   if (target.kind === "debt") {
     if (!await recordRepayment(tx, userId, id, version, amount, date, wallet)) throw new Error("STALE");
     return;
   }
   if (target.kind === "bill") {
-    if (!target.due || !target.due.startsWith(date.slice(0, 7)) || !await saveBillPayment(tx, userId, id, version,
-      { description: target.name, occurredOn: date, amount }, "WEB", target.due, wallet)) throw new Error("STALE");
+    if (!target.due || !await saveBillPayment(tx, userId, id, version,
+      { description: target.name, occurredOn: date, amount, ...options }, "WEB", target.due, wallet)) throw new Error("STALE");
     return;
   }
   if (target.kind !== "goal" || !target.available || new Decimal(amount).gt(target.available)) throw new Error("STALE");

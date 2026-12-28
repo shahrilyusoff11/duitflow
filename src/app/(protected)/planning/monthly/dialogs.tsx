@@ -1,5 +1,6 @@
 "use client";
 
+import { PaymentReview, Settlement, type Review } from "@/components/finance/bill-review";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "@/components/language";
 import { Icon } from "@/components/icon";
@@ -115,7 +116,7 @@ export function PasteDialog({ month, close, apply, hasEntries, initial, busy, er
 }
 
 export type Payment = { item: PlanItem; categoryId: string | null; matches: Awaited<ReturnType<typeof monthlyMatches>>;
-  source?: Target; left?: string };
+  source?: Target; left?: string; match?: Review["match"] };
 export function PaymentDialog({ data, today, payment, close, submit, busy, error }: {
   data: MonthlyView; today: string; payment: Payment; close: () => void;
   submit: (fields: object) => void; busy: boolean; error: string;
@@ -129,17 +130,21 @@ export function PaymentDialog({ data, today, payment, close, submit, busy, error
   const source = payment.source;
   if (source) {
     const left = payment.left ?? item.amount;
-    const amount = source.kind === "bill" && source.expected ? source.expected : Decimal.min(left, source.available ?? left).toFixed(2);
+    const amount = source.kind === "bill" && source.expected ? source.outstanding ?? source.expected : Decimal.min(left, source.available ?? left).toFixed(2);
     const title = source.kind === "goal" ? t("Tambah simpanan") : source.kind === "debt" ? t("Bayar hutang") : t("Bayar bil");
     return <Dialog title={title} close={close} busy={busy}>
-      <p><strong>{source.name} · <Money value={left} /></strong></p>
+      <p><strong>{source.name} · <Money value={source.kind === "bill" ? item.amount : left} /></strong></p>
+      {source.kind === "bill" && <p>{t("Bulan komitmen")} · {data.month} · {t("Baki bil")} <Money value={amount} /></p>}
       <form method="post" className="finance-form" onSubmit={e => {
         e.preventDefault();
         submit({ operation: "source", sourceVersion: source.version, ...Object.fromEntries(new FormData(e.currentTarget)) });
       }}>
         <fieldset disabled={busy}>
           <label>{t("Amaun (MYR)")}<AmountInput inputMode="decimal" name="amount" required maxLength={80} defaultValue={amount} /></label>
-          <label>{t("Tarikh")}<input type="date" name="occurredOn" required min={from} max={latest} defaultValue={latest} /></label>
+          {source.kind === "bill" && <Settlement expected={source.expected!} outstanding={amount} />}
+          <label>{t("Tarikh")}<input type="date" name="occurredOn" required min={source.kind === "bill" ? "2000-01-01" : from}
+            max={source.kind === "bill" ? today : latest} defaultValue={source.kind === "bill" ? today : latest} /></label>
+          <PaymentReview match={payment.match} />
           {source.kind !== "goal" && <WalletSelect initial={source.wallet} />}
           <p>{source.kind === "goal" ? t("Caruman ini menambah baki tabung tanpa transaksi belanja.")
             : source.kind === "debt" ? t("Bayaran ini mengurangkan hutang dan direkod sekali dalam dompet yang dipilih.")

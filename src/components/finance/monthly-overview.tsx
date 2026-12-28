@@ -3,6 +3,7 @@ import { Icon } from "@/components/icon";
 import { PrivateAmount } from "./privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import { monthRange } from "@/lib/finance/dates";
+import { dailyAmount } from "@/lib/finance/payday-balance";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import type { IntegratedReport } from "@/lib/finance/monthly-read";
 import { linkedLimits } from "@/lib/finance/monthly-projection";
@@ -21,7 +22,7 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
   const salary = new Decimal(plan.salary);
   const base = Decimal.max(1, salary, new Decimal(plan.committed).plus(plan.savings));
   const share = (v: string) => new Decimal(v).div(base).mul(100).toFixed(2) + "%";
-  const cuts = new Decimal(plan.outside).plus(plan.over);
+  const cuts = new Decimal(plan.outside).plus(plan.over).plus(plan.upcomingExcess);
   const open = plan.groups.flatMap(g => g.saving ? [] : g.items.filter(i => !i.checked));
   const categories = linkedLimits(plan);
   const totals = [
@@ -50,6 +51,10 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
         <div><span>{t("Baki dirancang")}</span><b><Money value={plan.free} /></b></div>
       </div>
       <div className="integrated-split">
+        <div><span>{t("Baki selamat dibelanjakan")}</span><b><Money value={plan.safe} /></b></div>
+        <div><span>{t("Penjimatan bil")}</span><b><Money value={plan.released} /></b></div>
+        {plan.carry !== "0.00" && <div><span>{t("Baki dibawa")}</span><b><Money value={plan.carry} /></b></div>}
+        {plan.reserve !== "0.00" && <div><span>{t("Sasaran tambahan")}</span><b><Money value={plan.reserve} /></b></div>}
         <div><span>{t("Sudah dibayar")}</span><b><Money value={plan.paid} /></b></div>
         <div><span>{t("Belum dibayar")} ({open.length})</span><b><Money value={plan.unpaid} /></b></div>
         <div data-low={cuts.gt(0)}><span>{t("Lebihan dan luar bajet")}</span><b><Money value={cuts.toFixed(2)} /></b></div>
@@ -61,6 +66,12 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
       <p>{t("Had kategori yang ditetapkan berasingan tidak ditolak lagi daripada gaji.")}</p>
     </div>}
     <details id="monthly-report" open={openReport}><summary>{t("Laporan bulanan")} · {t("Rancangan dan rekod sebenar")}</summary>
+      <p>{t("Baki selamat mengambil kira wang diterima, baki komitmen dan simpanan. Bil ikut bulan matang, aliran tunai ikut tarikh bayaran.")}</p>
+      {plan.marked !== "0.00" && <p>{t("Ditanda sahaja")} · <Money value={plan.marked} /></p>}
+      {plan.days > 0 && categories.map(c => {
+        const left = new Decimal(c.limit).minus(c.spent);
+        return <p key={c.id}><b>{c.name}</b> · {t("Baki")} <Money value={left.toFixed(2)} /> · <Money value={dailyAmount(Decimal.max(0,left),plan.days)} /> {t("sehari hingga akhir bulan")}</p>;
+      })}
       {open.length > 0 && <p><b>{t("Belum dibayar")}</b> · {open.map(i => i.name).join(" · ")}</p>}
       <div className="integrated-table" tabIndex={0}>
         <table>
@@ -76,7 +87,7 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
         </table>
       </div>
       <p>{t("Baki sebenar menggunakan pendapatan direkod selepas belanja, bayaran hutang dan caruman tabung. Tanda manual hanya mengubah senarai semak.")}</p>
-      <p>{t("Baki bebas mengekalkan peruntukan yang belum digunakan. Hanya lebihan dan item luar bajet mengurangkannya.")}</p>
+      <p>{t("Lebihan bil selesai menambah baki bebas. Peruntukan fleksibel kekal hingga akhir bulan.")}</p>
     </details>
   </section>;
 }

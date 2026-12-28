@@ -6,6 +6,7 @@ import { planningSchema } from "./schemas";
 import { botCategory, botText, withBotLanguage } from "@/lib/i18n/bot";
 import type { Prisma } from "@/generated/prisma/client";
 import { getDatabase } from "@/lib/db";
+import { amountsDue } from "@/lib/finance/bill-payments";
 import { billsDueBetween } from "@/lib/finance/bill-schedule";
 import { monthRange, parseDate, todayInMalaysia } from "@/lib/finance/dates";
 import { budgetPercent, Decimal, formatMyr } from "@/lib/finance/money";
@@ -36,8 +37,9 @@ async function readUpcomingBills(tx: Tx, userId: string, start: Date, end: Date)
     select: { id: true, name: true, amount: true, nextDueOn: true, cadence: true,
       dayOfMonth: true, paymentLimit: true, paymentsMade: true, endsOn: true },
   });
+  const due = await amountsDue(tx,userId,schedules);
   return schedules.flatMap((bill) => billsDueBetween(bill, start, end).map((nextDueOn) =>
-    ({ id: bill.id, name: bill.name, amount: bill.amount, nextDueOn })))
+    ({ id: bill.id, name: bill.name, amount: nextDueOn.getTime() === bill.nextDueOn.getTime() ? due.get(bill.id)! : bill.amount, nextDueOn })))
     .sort((a, b) => a.nextDueOn.getTime() - b.nextDueOn.getTime() || a.id.localeCompare(b.id));
 }
 

@@ -1,5 +1,12 @@
 # Phase 5 deployment runbook — complete
 
+**Bill settlement and monthly close, 28 December 2026.** Deploy the additive
+`20261228000004_monthly_settlements` migration after checking the 22 prior
+checksums, recovery window and direct production target. The previous app
+at `0b188ed` reads the expanded schema but does not understand partials.
+Avoid bill mutations from that version after the first partial settlement.
+Retain the new fields on rollback. No new service or environment change.
+
 **Integrated monthly plans, 28 December 2026.** Review and apply only
 `20261228000003_integrated_monthly` on top of the 21 existing migrations
 before the authorized push to main. No provider or environment changes.

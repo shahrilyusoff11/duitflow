@@ -56,6 +56,7 @@ test("dashboard shows a recurring bill and confirmation records its actual payme
   await expect(page.getByLabel("Tarikh", { exact: true })).toHaveValue(dueOn);
   await expect(page.getByLabel("Tarikh", { exact: true })).toHaveAttribute("max", dueOn);
   await page.getByLabel("Amaun (MYR)").fill("130.00");
+  await page.getByRole("combobox", { name: /Lebih daripada bil/ }).selectOption("other");
   await page.getByRole("button", { name: "Sahkan bayaran" }).click();
   await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
   await expect(page.getByRole("heading", { name: "Synthetic internet", exact: true })).toBeVisible();

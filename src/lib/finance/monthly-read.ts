@@ -1,6 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
-import { monthRange, parseDate, todayInMalaysia } from "./dates";
+import { monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
 import { dailyAmount } from "./payday-balance";
 import { Decimal } from "./money";
 import type { MonthlyDraft, PlanLink } from "./monthly-draft";
@@ -21,9 +21,10 @@ export async function readPlan(tx: Tx, userId: string, month: string, integrated
   const draft: MonthlyDraft = { integrated: plan.integrated, salary: plan.salary?.toFixed(2) ?? "",
     groups: plan.groups.map(g => ({ name: g.name, saving: g.saving, categoryId: g.categoryId,
       items: g.items.map(i => ({ id: i.id, name: i.name, amount: i.amount.toFixed(2), paid: i.paid,
+        ...(i.spendingType === "fixed" || i.spendingType === "flexible" ? { spendingType: i.spendingType } as const : {}),
         ...(i.linkKind && i.linkId ? { link: { kind: i.linkKind as PlanLink["kind"], id: i.linkId } } : {}) })) })) };
   const receipts = plan.groups.flatMap(g => g.items.flatMap(i => i.receiptId ? [{ itemId: i.id, id: i.receiptId }] : []));
-  return { draft, receipts, revision: plan.revision };
+  return { draft, receipts, revision: plan.revision, closeChoice: plan.closeChoice, closeAmount: plan.closeAmount?.toFixed(2) ?? null };
 }
 
 export function expenses(userId: string, month: string) {
@@ -33,11 +34,46 @@ export function expenses(userId: string, month: string) {
 
 
 export async function monthlyActivity(tx: Tx, userId: string, month: string,
-  receipts: { id: string; itemId: string }[]): Promise<Activity> {
+  receipts: { id: string; itemId: string }[], plan?: Awaited<ReturnType<typeof readPlan>>): Promise<Activity> {
   const ids = receipts.map(r => r.id);
   const where = expenses(userId, month);
-  const totals = await tx.transaction.groupBy({ by: ["categoryId", "billId"], where: { ...where, id: { notIn: ids } },
+  const totals = await tx.transaction.groupBy({ by: ["categoryId"], where: { ...where, billId: null, id: { notIn: ids } },
     _sum: { amount: true } });
+  // Bill allocations follow the due month. Cash and wallets follow the payment
+  // date. Move a cross-month row only if its due month really tracks this bill.
+  const occurrences = await tx.transaction.findMany({ where: { userId, type: "EXPENSE", billId: { not: null },
+    id: { notIn: ids }, OR: [{ occurredOn: where.occurredOn }, { billDueOn: where.occurredOn }] },
+    select: { id: true, categoryId: true, amount: true, occurredOn: true, billDueOn: true, billId: true, billSettlement: true } });
+  const cross = occurrences.filter(o => o.billDueOn && o.billDueOn.toISOString().slice(0,7) !== o.occurredOn.toISOString().slice(0,7));
+  const allocated = new Set<string>();
+  const pinned = new Set<string>();
+  if (cross.length) {
+    const links = await tx.monthlyItem.findMany({ where: { userId, OR: [
+      { linkKind: "bill", linkId: { in: cross.map(o => o.billId!) },
+        period: { in: cross.map(o => monthRange(o.billDueOn!.toISOString().slice(0,7)).start) },
+        group: { userId, plan: { userId, integrated: true } } },
+      { receiptId: { in: cross.map(o => o.id) } },
+    ] }, select: { period: true, linkId: true, receiptId: true } });
+    for (const row of links) {
+      if (row.receiptId) pinned.add(row.receiptId);
+      else allocated.add(row.period.toISOString().slice(0,7) + ":" + row.linkId);
+    }
+  }
+  const open = occurrences.filter(o => o.billSettlement === "partial" && o.billDueOn?.toISOString().startsWith(month));
+  const partialBills = open.length ? await tx.recurringBill.findMany({ where: {
+    userId, id: { in: open.map(o => o.billId!) }, nextDueOn: where.occurredOn },
+    select: { id: true, amount: true } }) : [];
+  const expensesByDue = occurrences.flatMap(o => {
+    const due = o.billDueOn!.toISOString().slice(0,7);
+    const cash = o.occurredOn.toISOString().slice(0,7);
+    const linked = allocated.has(due + ":" + o.billId);
+    if (pinned.has(o.id) || (linked ? due : cash) !== month) return [];
+    return [{ categoryId: o.categoryId, billId: due === month ? o.billId : null,
+      amount: o.amount.toFixed(2), partial: o.billSettlement === "partial" }];
+  });
+  const previous = month > "2000-01" ? await tx.monthlyPlan.findFirst({
+    where: { ...key(userId, shiftMonth(month, -1)), integrated: true, closeChoice: { in: ["carry","save"] } },
+    select: { closeChoice: true, closeAmount: true } }) : null;
   const linked = ids.length ? await tx.transaction.findMany({ where: { ...where, id: { in: ids } },
     select: { id: true, amount: true } }) : [];
   const income = await tx.transaction.aggregate({ where: { ...where, type: "INCOME" }, _sum: { amount: true } });
@@ -45,8 +81,14 @@ export async function monthlyActivity(tx: Tx, userId: string, month: string,
   const debts = await tx.debtPayment.groupBy({ by: ["debtId"], where: {
     userId, debt: { userId, receivable: false }, paidOn: where.occurredOn }, _sum: { amount: true } });
   const savings = await tx.monthlySaving.findMany({ where: key(userId, month) });
-  return { income: income._sum.amount?.toFixed(2) ?? "0.00", salary: salary?.salary.toFixed(2) ?? null,
-    expenses: totals.map(t => ({ categoryId: t.categoryId, billId: t.billId, amount: t._sum.amount!.toFixed(2) })),
+  const cash = occurrences.filter(o => o.occurredOn.toISOString().startsWith(month)).reduce((sum, o) => sum.plus(o.amount), new Decimal(0));
+  const cashExpenses = totals.reduce((sum, t) => sum.plus(t._sum.amount!), cash).plus(linked.reduce((sum, t) => sum.plus(t.amount), new Decimal(0)));
+  return { carry: previous?.closeChoice === "carry" ? previous.closeAmount!.toFixed(2) : "0.00",
+    reserve: previous?.closeChoice === "save" ? previous.closeAmount!.toFixed(2) : "0.00",
+    billPrices: Object.fromEntries(partialBills.map(b => [b.id,b.amount.toFixed(2)])),
+    cashExpenses: cashExpenses.toFixed(2), closeChoice: plan?.closeChoice, closeAmount: plan?.closeAmount,
+    income: income._sum.amount?.toFixed(2) ?? "0.00", salary: salary?.salary.toFixed(2) ?? null,
+    expenses: [...totals.map(t => ({ categoryId: t.categoryId, billId: null, amount: t._sum.amount!.toFixed(2) })), ...expensesByDue],
     receipts: receipts.map(r => ({ ...r, amount: linked.find(l => l.id === r.id)?.amount.toFixed(2) ?? null })),
     debts: debts.map(d => ({ id: d.debtId, amount: d._sum.amount!.toFixed(2) })),
     deposits: savings.map(s => ({ id: s.goalId, amount: s.amount.toFixed(2) })) };
@@ -55,7 +97,7 @@ export async function monthlyActivity(tx: Tx, userId: string, month: string,
 export async function readIntegrated(tx: Tx, userId: string, month: string, today = todayInMalaysia()) {
   const plan = await readPlan(tx, userId, month, true);
   if (!plan) return null;
-  const activity = await monthlyActivity(tx, userId, month, plan.receipts);
+  const activity = await monthlyActivity(tx, userId, month, plan.receipts, plan);
   const report = projectMonth(plan.draft, activity);
   const { end } = monthRange(month);
   const days = today.startsWith(month) ? (end.getTime() - parseDate(today).getTime()) / 86400000 : 0;

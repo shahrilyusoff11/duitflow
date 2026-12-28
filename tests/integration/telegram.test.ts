@@ -136,6 +136,7 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     expect(await db.prisma.transaction.count({ where: { userId: alice } })).toBe(1);
     expect(await send("/ramal")).toContain("Baki bebas dijangka RM 310.00");
     expect(await send("/komitmen")).toContain("Meals · RM 101.00");
+    expect(await send("Berapa aku boleh makan sehari sampai hujung bulan?")).toMatch(/Baki RM 101\.00 .* sehari untuk \d+ hari/);
     expect(await send("/report")).toContain("Sebenar RM 10.10");
     expect(await telegram.getTelegramBudgets(alice, sender, month)).toMatchObject([{ remaining: "101.00" }]);
     expect(await telegram.queryTelegramFinance(alice, sender, { operation: "budget_status", period: month }))
@@ -1215,8 +1216,12 @@ describe("complete secret-authenticated webhook to Prisma flow", () => {
     const payment = await telegram.getPendingAction(alice, sender);
     expect(payment).toMatchObject({ kind: "PROPOSAL", payload: { operation: "pay_bill", nextDueOn: "2024-01-31", payment: { amount: "32.00" } } });
     expect(await db.prisma.transaction.count()).toBe(0);
-    await deliver(callbackUpdate(721, payment!.id));
-    await deliver(callbackUpdate(722, payment!.id));
+    await deliver(callbackUpdate(721, payment!.id, Number(sender), "es4"));
+    const reviewed = await telegram.getPendingAction(alice, sender);
+    expect(reviewed?.id).not.toBe(payment!.id);
+    expect(await db.prisma.transaction.count()).toBe(0);
+    await deliver(callbackUpdate(722, reviewed!.id));
+    await deliver(callbackUpdate(723, reviewed!.id));
     const saved = await db.prisma.transaction.findMany();
     expect(saved.map((row) => [row.userId, row.amount.toFixed(2), row.type, row.source])).toEqual([[alice, "32.00", "EXPENSE", "TELEGRAM"]]);
     const bill = await db.prisma.recurringBill.findFirstOrThrow({ where: { userId: alice } });
@@ -1543,6 +1548,43 @@ describe("Telegram record tools through the webhook", () => {
     expect(updated.warningAt).toBe(75);
     expect(await say(1207, "Bajet gaji bulan depan RM400")).toContain("Pilih nama kategori belanja");
     expect(await db.prisma.budget.count()).toBe(1);
+  });
+
+  it("offers the existing bill on a plain expense and asks how to settle a lower payment before approval", async () => {
+    await connect();
+    await say(1500,"Bil Studio RM100 setiap bulan, kena bayar esok");
+    await confirm(1501,await pendingId());
+    expect(await say(1502,"Studio RM80")).toContain("Padanan bil");
+    const first = await pendingId();
+    await deliver(callbackUpdate(1503,first,Number(sender),"ex"));
+    const mismatch = await pendingId();
+    expect(mismatch).not.toEqual(first);
+    expect(vi.mocked(sendMessage).mock.lastCall?.[1]).toContain("Baki bil RM 100.00");
+    await confirm(1504,mismatch);
+    expect(await db.prisma.transaction.count()).toBe(0);
+    await deliver(callbackUpdate(1505,mismatch,Number(sender),"es1"));
+    const final = await pendingId();
+    expect(final).not.toEqual(mismatch);
+    expect(await db.prisma.transaction.count()).toBe(0);
+    await confirm(1506,final);
+    await confirm(1507,final);
+    expect(await db.prisma.transaction.count()).toBe(1);
+    expect(await db.prisma.transaction.findFirst()).toMatchObject({ billSettlement:"discount",source:"TELEGRAM" });
+    expect((await listBills(alice))[0]).toMatchObject({ amount:"100.00",paymentsMade:1 });
+  });
+
+  it("supports a Telegram partial payment and only proposes the remainder on the second payment",async () => {
+    await connect();
+    await say(1520,"Bil Kertas RM90 setiap bulan, kena bayar esok");
+    await confirm(1521,await pendingId());
+    await say(1522,"Dah bayar bil Kertas RM60");
+    await deliver(callbackUpdate(1523,await pendingId(),Number(sender),"es2"));
+    await confirm(1524,await pendingId());
+    expect((await listBills(alice))[0]).toMatchObject({ outstanding:"30.00",paymentsMade:0 });
+    expect(await say(1525,"Dah bayar bil Kertas")).toContain("Bayaran RM 30.00");
+    await confirm(1526,await pendingId());
+    expect((await listBills(alice))[0]).toMatchObject({ outstanding:"90.00",paymentsMade:1 });
+    expect(await db.prisma.transaction.count()).toBe(2);
   });
 
   it("completes a one-off via the referenced bill and restores the bill and expense atomically on undo", async () => {

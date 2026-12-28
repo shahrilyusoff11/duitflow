@@ -356,6 +356,8 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
   if (payload.operation === "manage_bill") {
     const { id, version, name, active, change } = payload;
     const where = { userId, id, version, active, name, amount: new Decimal(payload.amount), nextDueOn: parseDate(payload.nextDueOn) };
+    if (await tx.transaction.findFirst({ where: { userId, billId:id, billSettlement:"partial", billDueOn:where.nextDueOn },
+      select:{ id:true } })) return stale;
     if (change.mode === "delete") {
       const removed = await tx.recurringBill.deleteMany({ where });
       return removed.count ? { kind: "MANAGED" as const, message: botText("Jadual bil {0} dipadam. Transaksi lama kekal.", name) } : stale;
@@ -391,6 +393,7 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
   const where = { userId, id: record.id };
   if (!await lockCategory(tx, userId, record.categoryId, record.categoryName, record.type)) return stale;
   if (change.mode !== "undo") {
+    if (change.mode === "edit" && (current.billSettlement === "partial" || current.billSettlement === "permanent")) return stale;
     if (current.billId && change.mode === "date" && !paymentDateSchema.safeParse(change.occurredOn).success) return stale;
     if (change.mode === "category" && !await lockCategory(tx, userId, change.categoryId, change.categoryName, record.type)) return stale;
     const data = change.mode === "edit" ? { amount: new Decimal(change.amount) }
@@ -399,7 +402,10 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
     const saved = await tx.transaction.update({ where, data: { ...data, updatedAt: nextLedgerTimestamp(current.updatedAt) }, include: { category: { select: { name: true } } } });
     return { kind: "TRANSACTION_EDITED" as const, ...serializeLedgerRecord(saved) };
   }
-  if (current.billPaidVersion !== (payload.restore?.version ?? null)) return stale;
+  if (current.billSettlement === "partial") {
+    const latest = await getBillRestoration(tx, userId, current);
+    if (latest.kind !== "RESTORE" || latest.version !== payload.restore?.version) return stale;
+  } else if (current.billPaidVersion !== (payload.restore?.version ?? null)) return stale;
   const status = await restoreBillPayment(tx, userId, current);
   if (status === "BILL_NAME_IN_USE") return { kind: status };
   if (status !== "OK") return stale;

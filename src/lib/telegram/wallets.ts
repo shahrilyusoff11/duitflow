@@ -4,7 +4,8 @@ import { getDatabase } from "@/lib/db";
 import { botText } from "@/lib/i18n/bot";
 import { monthRange, parseDate, todayInMalaysia } from "@/lib/finance/dates";
 import { disabledWallet, missingWallet } from "./entities";
-import { billForecastWindow, billsDueBetween } from "@/lib/finance/bill-schedule";
+import { billsBefore } from "@/lib/finance/payday-balance";
+import { billForecastWindow } from "@/lib/finance/bill-schedule";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { prepareMovement, snapshot, walletBook, WalletError } from "@/lib/finance/wallet-core";
 import { authorizeTelegram, TelegramAccessError } from "./access";
@@ -81,8 +82,7 @@ export async function walletAnswer(userId: string, sender: string, connectionId:
     }
     if (available) {
       const { end } = billForecastWindow(book.today);
-      const bills = await tx.recurringBill.findMany({ where: { userId, active: true, nextDueOn: { lt: end } } });
-      const due = bills.reduce((sum, b) => sum.plus(b.amount.mul(billsDueBetween(b, b.nextDueOn, end).length)), new Decimal(0));
+      const due = await billsBefore(tx,userId,end);
       const web = await tx.savingsGoal.aggregate({ where: { userId }, _sum: { saved: true } });
       const chat = await tx.telegramConnection.findUniqueOrThrow({ where: { userId, id: connectionId }, select: { planningMemory: true } });
       const saved = funds(planningSchema.parse(chat.planningMemory ?? {})).reduce((sum, g) => sum.plus(g.saved ?? 0), new Decimal(web._sum.saved ?? 0));

@@ -79,7 +79,7 @@ export function reviseDraft(text: string, payload: unknown, categories: Telegram
     if (!amount) return { error: hint };
     if (draft.operation === "set_budget") draft.amount = amount;
     else if (draft.operation === "create_bill") draft.bill.amount = amount;
-    else if (draft.operation === "pay_bill") draft.payment.amount = amount;
+    else if (draft.operation === "pay_bill") { draft.payment.amount = amount; delete draft.payment.settlement; }
     else if (draft.operation === "manage_bill" && draft.change.mode === "amount") draft.change.amount = amount;
     else if (draft.operation === "change_transaction" && draft.change.mode === "edit") draft.change.amount = amount;
     else return { error: hint };

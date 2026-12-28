@@ -1,7 +1,7 @@
 import "server-only";
 import { botCategory, botLanguage, botText } from "@/lib/i18n/bot";
 import { getDatabase } from "@/lib/db";
-import { billsDueBetween } from "@/lib/finance/bill-schedule";
+import { billForecast } from "@/lib/finance/payday-balance";
 import { monthRange, shiftMonth, todayInMalaysia } from "@/lib/finance/dates";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { moneySchema } from "@/lib/finance/validation";
@@ -38,18 +38,7 @@ async function commitments(userId: string, sender: string, month: string) {
   const { end } = monthRange(month);
   return getDatabase().$transaction(async (tx) => {
     await authorizeTelegram(tx, userId, sender);
-    const bills = await tx.recurringBill.findMany({
-      where: { userId, active: true, completed: false, nextDueOn: { lt: end } },
-      select: { nextDueOn: true, dayOfMonth: true, amount: true, cadence: true, paymentsMade: true, paymentLimit: true, endsOn: true },
-    });
-    let count = 0;
-    let total = new Decimal(0);
-    for (const bill of bills) {
-      const due = billsDueBetween(bill, bill.nextDueOn, end).length;
-      count += due;
-      total = total.plus(bill.amount.times(due));
-    }
-    return { count, total };
+    return billForecast(tx,userId,end);
   });
 }
 

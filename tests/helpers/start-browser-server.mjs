@@ -63,6 +63,9 @@ try {
       [`browser-session-${project}`, `browser-token-${project}`, `browser-${project}`]);
   }
   for (const device of ["desktop", "mobile"]) {
+    await embedded.query(`INSERT INTO "RecurringBill" ("id","userId","categoryId","name","amount","cadence","nextDueOn","dayOfMonth","updatedAt")
+      SELECT $1, $2, "id",'Studio',100,'MONTHLY','2024-09-15',15,now() FROM "Category" WHERE "userId"=$2 AND "transactionType"='EXPENSE' LIMIT 1`,
+      ["studio-" + device, "browser-integrated-" + device]);
     await embedded.query(`INSERT INTO "SavingsGoal" ("id","userId","name","target","monthly") VALUES ($1,$2,'Trip',800,45)`,
       ["trip-" + device, "browser-integrated-" + device]);
   }

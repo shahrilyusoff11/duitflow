@@ -3,6 +3,7 @@
 import { useTranslations } from "@/components/language";
 import { Fragment, useActionState, useId, useState } from "react";
 import { mutateFinance } from "@/app/(protected)/actions";
+import { PaymentReview } from "./bill-review";
 import { WalletMascot } from "./wallet-mascot";
 
 export function MutationForm({ operation, id, version, label, destructive = false, ledgerQuery, children }: {
@@ -30,6 +31,7 @@ export function MutationForm({ operation, id, version, label, destructive = fals
     {version !== undefined && <input type="hidden" name="version" value={version} />}
     <fieldset disabled={pending}>
       <Fragment key={fieldsVersion}>{children}</Fragment>
+      <PaymentReview match={state.match} billId={state.billId} />
       {destructive && !confirmed ? <button type="button" className="danger" onClick={() => setConfirmed(true)}>{label ?? t("Simpan")}</button> : <>
         {destructive && <p>{operation === "deleteTransaction" ? t("Padam transaksi ini? Anda boleh pulihkan pemadaman terakhir dalam 60 saat.") : t("Padam rekod ini secara kekal?")} <button type="button" onClick={() => setConfirmed(false)}>{t("Batal")}</button></p>}
         <button className={destructive ? "danger" : "button"} type="submit">{pending ? destructive ? t("Memadam…") : t("Menyimpan…") : destructive ? t("Sahkan padam") : label ?? t("Simpan")}</button>

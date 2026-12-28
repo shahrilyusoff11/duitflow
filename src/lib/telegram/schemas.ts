@@ -53,7 +53,7 @@ export const billProposalSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("create_bill"), bill: scheduledBillDetailsSchema.refine(validBillSchedule) }).strict(),
   z.object({
     ...accountChoice, operation: z.literal("pay_bill"), billId: idSchema, version: billVersionValueSchema,
-    name: billDetailsSchema.shape.name, nextDueOn: dateSchema, payment: billPaymentSchema,
+    name: billDetailsSchema.shape.name, nextDueOn: dateSchema, payment: billPaymentSchema, amountDue: moneySchema.optional(), regular: moneySchema.optional(),
     scheduleAfter: z.object({ nextDueOn: dateSchema.nullable(), progress: z.string().max(140) }).strict().optional(),
   }).strict(),
 ]);
@@ -140,7 +140,7 @@ export const recordContextSchema = z.object({
   kind: z.enum(["bill", "transaction"]), ids: z.array(idSchema).min(1).max(10),
   relatedBillId: idSchema.optional(),
 }).strict();
-export const pendingProposalSchema = z.union([proposalSchema.extend({ ...accountChoice, duplicates: z.array(z.number().int().min(1).max(10)).max(10).optional() }), billProposalSchema, financeMutationSchema]);
+export const pendingProposalSchema = z.union([proposalSchema.extend({ ...accountChoice, billMatch: z.object({ id: idSchema, name: billDetailsSchema.shape.name, nextDueOn: dateSchema }).strict().optional(), duplicates: z.array(z.number().int().min(1).max(10)).max(10).optional() }), billProposalSchema, financeMutationSchema]);
 // A selected field is a question, never an approvable financial change.
 export const draftEditSchema = z.object({
   operation: z.literal("edit_draft"), draft: pendingProposalSchema,

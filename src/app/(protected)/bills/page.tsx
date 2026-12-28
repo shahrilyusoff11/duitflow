@@ -68,7 +68,9 @@ export default async function BillsPage() {
                   <h3>{bill.name}</h3>
                   <p>{t.category(bill.categoryName, bill.categoryId)} · {billScheduleLabel(bill, t.language)}</p>
                 </div>
-                <strong><PrivateAmount>{formatMyr(bill.amount)}</PrivateAmount></strong>
+                <strong><PrivateAmount>{formatMyr(bill.amount)}</PrivateAmount>
+                  {bill.active && bill.outstanding !== bill.amount && <small> · {t("Baki bil")} <PrivateAmount>{formatMyr(bill.outstanding)}</PrivateAmount></small>}
+                </strong>
               </div>
               <div className="bill-record-actions">
                 <p>{bill.completed ? t("Tarikh bil terakhir") : t("Tarikh bil")} <time dateTime={bill.nextDueOn}>{displayDate(bill.nextDueOn, t.locale)}</time></p>

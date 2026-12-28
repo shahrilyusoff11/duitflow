@@ -1,5 +1,24 @@
 # Decisions
 
+## 2026-12-28 — Bill settlements and month-end planning
+
+The owner approved the web, Telegram and dashboard changes and release.
+Keep the scheduled amount, monthly allocation and posted amount separate.
+Use the existing bill occurrence and the payment date for separate purposes.
+Only an explicitly partial entry keeps the occurrence open. Discount, permanent
+price and other complete settlements advance it once. Only a permanent price
+decision updates the next bill. Preserve the prior price in the undo snapshot.
+A manual check stays separate from the amount paid. Category envelopes keep
+unused funds until month end unless the user completes a fixed category.
+Future savings allocations do not count as actual savings deposits.
+
+Use one shared projection and a single schedule version for concurrent
+payments. A reviewed, reusable ordinary entry is updated in place under
+the same owner and wallet. Do not silently merge ambiguous payments.
+Review duplicate Telegram payments on the web. Use the existing session
+and connection guards. Monthly close uses an explicitly confirmed snapshot,
+not an automatic rolling transfer. Keep copy and payment details in dialogs.
+
 ## 2026-12-28 — Monthly connection controls
 
 The owner requested a cleaner Notes-style editor. One **Sambungkan**
