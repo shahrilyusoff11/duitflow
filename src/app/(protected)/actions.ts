@@ -79,7 +79,7 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
         const saved = operation === "createBudget"
           ? await createBudget(user.id, data)
           : await updateBudget(user.id, id, form.get("version"), data);
-        redirectTo = `/budgets?month=${saved.period}#bajet-${encodeURIComponent(saved.id)}`;
+        redirectTo = `/budgets/limits?month=${saved.period}#bajet-${encodeURIComponent(saved.id)}`;
         break;
       }
       case "copyBudgets": {
@@ -104,6 +104,7 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
     revalidatePath("/transactions");
     revalidatePath("/transactions/[id]", "page");
     revalidatePath("/budgets");
+    revalidatePath("/budgets/limits");
     revalidatePath("/bills");
     revalidatePath("/bills/[id]/payment", "page");
   } catch (error) {

@@ -117,11 +117,15 @@ Before writing auth code, check the current status and recommended usage of Auth
 
 ### 4.6 Budgets (Core) and recurring commitments (Stretch)
 
-- **Monthly budget notes (approved 28 December 2026)** — Support free manual
-  entry, reviewed paste, named and ordered groups, optional take-home pay,
+- **Monthly budget notes (approved 28 December 2026)** — Open the monthly
+  editor directly in Budgets. Support free manual entry, reviewed paste,
+  standalone items, optional named and ordered groups, optional take-home pay,
   planned savings, subtotal and balance simulations, monthly history, copy
   with clear payment states, checklists, optional ledger posting and actual
-  spending comparisons. Keep planned amounts out of recorded financial totals.
+  spending comparisons. Offer existing sources and reviewed creation of bills,
+  expense categories and web goals from an item. Keep planned amounts out of
+  recorded financial totals. Start new months in Integrated mode. Preserve
+  existing modes and keep Manual available for private notes.
 
 - Monthly budget per expense category. Show spent vs. limit and remaining; warn at configurable thresholds (defaults 80% and 100%).
 - In the signed-in budget page, review and copy selected limits and warning thresholds from the previous month. Preserve existing budgets, reject stale selections and calculate progress from the destination month's expenses. Show unbudgeted spending separately with links to the records and an option to set a limit.
@@ -414,11 +418,13 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] **Bajet** opens the monthly editor. Synthetic desktop and mobile checks cover saving with just a name and amount, adding or removing a heading, creating and reusing sources, confirming payments, category limits, history and preparing the next month. The local upgrade test preserves existing monthly data. See [monthly budget notes](README.md#monthly-budget-notes).
+
 - [x] Integrated budgets split fixed commitments, flexible spending and savings in the editor, dashboard, budget and salary views, closing review and Telegram. Tests cover mixed categories, explicit type changes, shared overflow, unpaid items, savings, manual checks and replayed approvals.
 
 - [x] Integrated bills distinguish the allocation, scheduled amount and actual settlement. Synthetic checks cover a discount, partial payment, recurring price change, replay, cross-month cash, a reviewed expense, a manual mark and close/reopen without duplicate income. See [usage](README.md#bill-settlement-and-month-end).
 
-- [x] Monthly connection choices are hidden until **Sambungkan** opens. Group tracking, individual links, suggestions, cancel, duplicate prevention and masked amounts are covered in synthetic desktop and mobile checks.
+- [x] Monthly connections support group tracking, individual links, suggestions, cancel, duplicate prevention and masked amounts in synthetic desktop and mobile checks.
 
 - [x] Monthly budget navigation confirms meaningful changes only. Desktop and mobile fixtures cover the December to January boundary, both Save buttons, editing and reverting, staying, discarding, saving before navigation, duplicate notes, deletion review and a stale second tab.
 

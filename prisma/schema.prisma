@@ -309,6 +309,7 @@ model MonthlyPlan {
   revision String   @db.Uuid
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   groups   MonthlyGroup[]
+  items    MonthlyItem[]
 
   @@id([userId, period])
 }
@@ -335,7 +336,8 @@ model MonthlyItem {
   linkId     String?
   userId     String
   period     DateTime @db.Date
-  groupIndex Int
+  groupIndex Int?
+  saving     Boolean?
   position   Int
   id         String   @db.Uuid
   name       String   @db.VarChar(120)
@@ -343,7 +345,8 @@ model MonthlyItem {
   paid       Boolean
   // Receipt identity survives a ledger delete/undo. Never supplied by a draft.
   receiptId  String?
-  group      MonthlyGroup @relation(fields: [userId, period, groupIndex], references: [userId, period, position], onDelete: Cascade)
+  plan       MonthlyPlan   @relation(fields: [userId, period], references: [userId, period], onDelete: Cascade)
+  group      MonthlyGroup? @relation(fields: [userId, period, groupIndex], references: [userId, period, position], onDelete: Cascade)
 
   @@id([userId, period, id])
   @@unique([userId, receiptId])

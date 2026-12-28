@@ -24,7 +24,7 @@ export function FinanceNavigation({ entryCategories, today }: { entryCategories:
   const { enabled } = useWallets();
   const pathname = usePathname();
   const search = useSearchParams();
-  const month = pathname === "/dashboard" || pathname === "/budgets" ? search.get("month") : null;
+  const month = pathname === "/dashboard" || matches(pathname, "/budgets") ? search.get("month") : null;
   const current = (href: string) => matches(pathname, href) ? "page" : undefined;
   const categories = t.language === "en" ? "Categories" : "Kategori";
   return <nav className="workspace-nav" aria-label={t("Navigasi kewangan")}>
@@ -36,7 +36,7 @@ export function FinanceNavigation({ entryCategories, today }: { entryCategories:
     <Link href="/transactions" aria-current={current("/transactions")}><Icon name="net" size={20} />{t("Transaksi")}</Link>
     <QuickTransaction key={`entry:${pathname}:${month ?? ""}`} floating categories={entryCategories} today={today} period={month} />
     <Link className="desktop-only" href="/bills" aria-current={current("/bills")}><Icon name="receipt" size={20} />{t("Bil")}</Link>
-    <Link href="/budgets" aria-current={current("/budgets")}><Icon name="chart" size={20} />{t("Bajet")}</Link>
+    <Link href={month && /^\d{4}-\d{2}$/.test(month) ? "/budgets?month=" + month : "/budgets"} aria-current={current("/budgets")}><Icon name="chart" size={20} />{t("Bajet")}</Link>
     {enabled && <Link className="desktop-only" href="/wallets" aria-current={current("/wallets")}><Icon name="wallet" size={20} />{t("Dompet")}</Link>}
     <span className="nav-group desktop-only">{t("Pengurusan")}</span>
     <Link className="desktop-only" href="/planning" aria-current={current("/planning")}><Icon name="briefcase" size={20} />{t("Perancangan")}</Link>

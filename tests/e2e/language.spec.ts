@@ -58,7 +58,7 @@ test("switching languages keeps the month, amounts and user text across the work
   await changeAppearance(page, "English");
   for (const [path, heading] of [
     ["transactions", "Transactions"], ["categories", "Categories"], ["bills", "Bills and instalments"],
-    ["budgets", "Monthly budgets"], ["settings", "Settings"],
+    ["budgets", "Monthly Budget"], ["budgets/limits", "Category Limits"], ["budgets/history", "Monthly History"], ["settings", "Settings"],
   ]) {
     await page.goto("/" + path);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);

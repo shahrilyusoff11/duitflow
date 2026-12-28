@@ -3,6 +3,7 @@ import { webMessages } from "./web-messages";
 
 type Message = keyof typeof webMessages;
 const singular: Partial<Record<Message, string>> = {
+  "item": "item",
   "Berjaya import {0} transaksi.": "Imported 1 transaction.",
   "{0} bulan lagi": "1 month left",
   "{0} hari hingga gaji seterusnya pada {1}": "1 day until your next payday on {1}",

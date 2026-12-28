@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { linkedLimits, openAllocations, projectMonth, spendingType, suggestLink, type Activity, type Target } from "@/lib/finance/monthly-projection";
-import type { MonthlyDraft, PlanLink } from "@/lib/finance/monthly-draft";
+import { linkedLimits, monthlyRows, openAllocations, projectMonth, spendingType, suggestCreation, suggestItem, suggestLink, type Activity, type Target } from "@/lib/finance/monthly-projection";
+import { moveItem, parseBudgetNote, summarizePlan, type MonthlyDraft, type PlanLink } from "@/lib/finance/monthly-draft";
 
 const line = (id: string, amount: string, link?: PlanLink) => ({ id, name: id, paid: false, amount, link });
 const draft: MonthlyDraft = { integrated: true, salary: "", groups: [
@@ -15,6 +15,18 @@ const activity: Activity = {
 };
 
 describe("monthly coverage", () => {
+  it("keeps a heading-free paste flat and excludes savings from shared spending after moving a row", () => {
+    const { draft } = parseBudgetNote("Makan RM 30\nSimpanan RM 80\nPasar\n- Sayur RM 10");
+    expect(draft.groups[0]).toMatchObject({ ungrouped: true, name: "" });
+    expect(summarizePlan(draft)).toMatchObject({ savings: "80.00", commitments: "40.00" });
+    draft.groups[1].categoryId = "food";
+    draft.groups = moveItem(draft.groups, 0, draft.groups[0].items[1], 1);
+    const result = projectMonth(draft, activity);
+    expect(result).toMatchObject({ savings: "80.00", saved: "0.00", flexible: "40.00", flexibleSpent: "46.01" });
+    expect(monthlyRows(result).map(row => row.name)).toEqual(["Makan", "Pasar"]);
+    expect(openAllocations(result).pending).toEqual([]);
+    expect(linkedLimits(result)[0].limit).toBe("10.00");
+  });
   it("allocates each receipt once and protects unused envelopes", () => {
     const plan = projectMonth(draft, activity);
     expect(plan).toMatchObject({ committed: "35.00", paid: "21.00", marked: "15.00", unpaid: "0.00",
@@ -118,7 +130,19 @@ describe("monthly coverage", () => {
     expect(spendingType({ ...line("Makan","12"),spendingType:"fixed" })).toBe("fixed");
     expect(spendingType(line("Loan","12"))).toBe("fixed");
   });
+  it("offers shortcuts for bill and savings names without treating a drink as a bill", () => {
+    const internet = line("Internet", "89");
+    expect(suggestCreation(internet, false, [])).toBe("bill");
+    expect(suggestCreation(line("Bil air", "30"), false, [])).toBe("bill");
+    expect(suggestCreation(line("Air", "2"), false, [])).toBeUndefined();
+    expect(suggestCreation(line("Tabung cuti", "50"), true, [])).toBe("goal");
+    expect(suggestCreation({ ...internet, paid: true }, false, [])).toBeUndefined();
+    expect(suggestCreation(internet, false, [{ kind: "bill", id: "a", name: "INTERNET", version: 1 }])).toBeUndefined();
+  });
   it("suggests one exact or alias match and refuses ambiguous matches", () => {
+    const goal: Target = { kind: "goal", id: "holiday", name: "Cuti", version: 0 };
+    expect(suggestItem(line("Tabung cuti", "100"), false, [goal])).toBe(goal);
+    expect(suggestItem(line("Cuti", "100"), false, [goal, { ...goal, kind: "category" }])).toBeUndefined();
     const item = line("Makan", "10");
     const target: Target = { kind: "category", id: "food", name: "Makanan & Minuman", version: 0 };
     expect(suggestLink(item, false, [target])).toBe(target);

@@ -1,8 +1,8 @@
 import { Decimal } from "./money";
-import { amountValue, type MonthlyDraft, type PlanItem, type PlanLink } from "./monthly-draft";
+import { amountValue, isSaving, type MonthlyDraft, type PlanItem, type PlanLink } from "./monthly-draft";
 
 export type Target = PlanLink & {
-  name: string; version: number; telegram?: boolean; due?: string; wallet?: string | null;
+  name: string; version: number; telegram?: boolean; due?: string; scheduled?: string; wallet?: string | null;
   available?: string; expected?: string; completed?: boolean; active?: boolean; outstanding?: string;
 };
 export type Activity = {
@@ -22,9 +22,9 @@ const zero = () => new Decimal(0);
 
 // Suggested defaults only. A saved user choice takes precedence for ordinary items.
 export function spendingType(i: PlanItem, shared = false) {
-  if (i.link?.kind === "bill" || i.link?.kind === "debt") return "fixed";
+  if (i.link?.kind === "bill" || i.link?.kind === "debt" || i.create?.kind === "bill") return "fixed";
   const everyday = /^(?:makan(?:an)?(?: (?:&|dan) minuman)?|food (?:&|and) drinks?|makan (?:pagi|tengah hari|malam)|sarapan|minum(?:an)?|transport(?:ation)?|pengangkutan|minyak|petrol|tol|lain[- ]lain|perbelanjaan lain|food|meals?|fuel|groceries|miscellaneous)$/iu.test(i.name.trim());
-  return i.spendingType ?? (shared || i.link?.kind === "category" || everyday ? "flexible" : "fixed");
+  return i.spendingType ?? (shared || i.link?.kind === "category" || i.create?.kind === "category" || everyday ? "flexible" : "fixed");
 }
 
 // The scoped read already removes pinned receipts. Allocate bill receipts
@@ -63,13 +63,14 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
     let planned = zero(), actual = zero(), excess = zero();
     // Route overflow to the last eligible row so its type and the category
     // total agree. With no eligible row the expense stays outside the plan.
-    const lastShared = g.categoryId && g.items.findLast(i => !i.link && !pinned.has(i.id) && amountValue(i.amount));
+    const lastShared = g.categoryId && g.items.findLast(i => !i.link && !i.create && !isSaving(g,i) && !pinned.has(i.id) && amountValue(i.amount));
     let poolLeft = lastShared ? take("category:" + g.categoryId) : zero();
     const items = g.items.map(item => {
       const limit = amountValue(item.amount) ?? zero();
       const receipt = pinned.get(item.id);
-      const shared = !item.link && !receipt && !!g.categoryId;
-      const tracked = !!(receipt || item.link || shared);
+      const saving = isSaving(g, item);
+      const shared = !saving && !item.link && !item.create && !receipt && !!g.categoryId;
+      const tracked = !!(receipt || item.link || item.create || shared);
       let used = new Decimal(receipt?.amount ?? 0);
       if (item.link) used = used.plus(take(linkKey(item.link)));
       if (shared) {
@@ -77,7 +78,7 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
         poolLeft = poolLeft.minus(used);
       }
       const bill = item.link?.kind === "bill" ? item.link.id : null;
-      const fixedCost = !g.saving && spendingType(item, !!g.categoryId) === "fixed";
+      const fixedCost = !saving && spendingType(item, !!g.categoryId) === "fixed";
       const categoryDone = fixedCost && item.link?.kind === "category" && item.paid && used.gt(0);
       const checked = bill ? settled.has(bill) : tracked ? categoryDone || (used.gte(limit) && used.gt(0)) : item.paid;
       const unused = Decimal.max(0, limit.minus(used));
@@ -93,7 +94,7 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
       }
       // Every allocation and matched amount belongs to exactly one type,
       // even in a group that mixes bills and everyday spending.
-      if (g.saving) {
+      if (saving) {
         savings = savings.plus(limit);
         saved = saved.plus(used);
         unspentSavings = unspentSavings.plus(unused);
@@ -111,8 +112,8 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
       planned = planned.plus(limit);
       actual = actual.plus(used);
       excess = excess.plus(Decimal.max(0, used.minus(limit)));
-      return { id: item.id, name: item.name, link: item.link, tracked, checked, shared,
-        planned: fixed(limit), actual: fixed(used), left: fixed(left), released: fixed(release), flexible: !g.saving && !fixedCost };
+      return { id: item.id, name: item.name, link: item.link, tracked, checked, shared, saving,
+        planned: fixed(limit), actual: fixed(used), left: fixed(left), released: fixed(release), flexible: !saving && !fixedCost };
     });
     over = over.plus(excess);
     matched = matched.plus(actual);
@@ -145,8 +146,16 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
 export type Projection = ReturnType<typeof projectMonth>;
 
 export function openAllocations(report: Projection) {
-  const items = report.groups.flatMap(g => g.saving ? [] : g.items.filter(i => !i.checked && i.left !== "0.00"));
+  const items = report.groups.flatMap(g => g.items.filter(i => !i.saving && !i.checked && i.left !== "0.00"));
   return { pending: items.filter(i => !i.flexible), flexible: items.filter(i => i.flexible) };
+}
+
+// Show individual lines instead of a made-up heading in both reporting surfaces.
+export function monthlyRows(report: Projection) {
+  return report.groups.flatMap(g => g.name
+    ? [{ name: g.name, planned: g.planned, actual: g.actual, difference: g.difference }]
+    : g.items.map(i => ({ name: i.name, planned: i.planned, actual: i.actual,
+      difference: fixed(new Decimal(i.planned).minus(i.actual)) })));
 }
 
 export function linkedLimits(report: Projection) {
@@ -163,6 +172,29 @@ export function linkedLimits(report: Projection) {
 }
 
 const normalize = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+export function suggestCreation(item: PlanItem, saving: boolean, targets: Target[]) {
+  if (item.spendingType || item.paid) return;
+  const name = normalize(item.name);
+  if (!name || targets.some(o => normalize(o.name) === name)) return;
+  if (/^(?:tabung|simpanan|savings?)\b/.test(name)) return "goal";
+  // "Air" on its own could just be a drink.
+  if (!saving && /^(?:bil|sewa|internet|elektrik|unifi|telefon|rent|electricity|water bill|phone)\b/.test(name)) return "bill";
+}
+
+// Direct row suggestions may offer a matching goal before a user picks a type.
+// The bulk group dialog only suggests choices compatible with its current row.
+export function suggestItem(item: PlanItem, saving: boolean, targets: Target[]) {
+  const name = normalize(item.name);
+  if (!name) return;
+  if (!saving && !item.spendingType && item.saving !== false) {
+    const matches = targets.filter(o => normalize(o.name) === name ||
+      (o.kind === "goal" && normalize(o.name) === name.replace(/^(?:tabung|simpanan|savings?) /, "")));
+    if (matches.length) return matches.length === 1 ? matches[0] : undefined;
+  }
+  return suggestLink(item, saving, targets);
+}
+
 export function suggestLink(item: PlanItem, saving: boolean, targets: Target[]) {
   const name = normalize(item.name);
   if (!name) return;

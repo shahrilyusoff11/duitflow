@@ -13,6 +13,7 @@ import { maxGroups, maxItems, summarizePlan } from "./monthly-draft";
 import { idSchema, moneySchema, monthSchema, paymentDateSchema, settlementFields } from "./validation";
 import { lockWalletOwner, selectWallet, walletFields } from "./wallet-core";
 import { lockLedgerRecord } from "./bill-payments";
+import { createDraftSources, newSource } from "./monthly-create";
 
 type Tx = Prisma.TransactionClient;
 const name = (length: number) => z.string().trim().min(1).max(length).regex(/^[^\p{Cc}]+$/u);
@@ -20,17 +21,20 @@ const draftSchema = z.strictObject({
   integrated: z.boolean().default(false),
   salary: z.union([z.literal(""), moneySchema]),
   groups: z.array(z.strictObject({
-    name: name(100), saving: z.boolean(), categoryId: idSchema.nullable(),
+    name: z.string().trim().max(100), saving: z.boolean(), categoryId: idSchema.nullable(), ungrouped: z.literal(true).optional(),
     items: z.array(z.strictObject({
       spendingType: z.enum(["fixed","flexible"]).optional(),
+      saving: z.boolean().optional(), create: newSource.optional(),
       link: z.strictObject({ kind: z.enum(["category", "bill", "debt", "goal"]), id: idSchema }).optional(),
       id: z.uuid().toLowerCase(), name: name(120), amount: moneySchema, paid: z.boolean(),
     })).min(1).max(maxItems),
-  })).min(1).max(maxGroups),
+  })).min(1).max(maxGroups + 1),
 }).refine(({ groups }) => {
   const ids = groups.flatMap(g => g.items.map(i => i.id));
   const categories = groups.flatMap(g => g.categoryId ? [g.categoryId] : []);
-  return ids.length <= maxItems && new Set(ids).size === ids.length
+  return groups.filter(g => !g.ungrouped).length <= maxGroups &&
+    groups.every((g, index) => g.ungrouped ? index === 0 && !g.name && !g.saving && !g.categoryId : name(100).safeParse(g.name).success)
+    && ids.length <= maxItems && new Set(ids).size === ids.length
     && new Set(categories).size === categories.length && groups.every(g => !g.saving || !g.categoryId);
 });
 const identity = { month: monthSchema, revision: z.uuid() };
@@ -64,7 +68,7 @@ export async function getMonthlyPlan(userId: string, period: string) {
       total = total.plus(row.amount);
     }
     const totalSpent = activity.cashExpenses ?? receipts.reduce((n, r) => n.plus(r.amount ?? 0), total).toFixed(2);
-    const targets = await monthlyTargets(tx, userId);
+    const targets = await monthlyTargets(tx, userId, month);
     const spending = { categories: categories.map(c => ({ ...c, spent: sum.get(c.id) ?? "0.00" })), receipts };
     return { month, activity, targets, projection: plan?.draft.integrated ? projectMonth(plan.draft, activity) : null,
       revision: plan?.revision ?? null, draft: plan?.draft ?? null,
@@ -76,6 +80,16 @@ export async function getMonthlyPlan(userId: string, period: string) {
 }
 
 export type MonthlyView = Awaited<ReturnType<typeof getMonthlyPlan>>;
+
+export async function monthlyHistory(userId: string) {
+  await authorize(userId);
+  const plans = await getDatabase().monthlyPlan.findMany({
+    where: { userId }, orderBy: { period: "desc" },
+    select: { period: true, integrated: true, closeChoice: true, _count: { select: { items: { where: { userId } } } } },
+  });
+  return plans.map(p => ({ month: p.period.toISOString().slice(0, 7), integrated: p.integrated,
+    closed: !!p.closeChoice, count: p._count.items }));
+}
 
 export async function removeMonthlyPlan(userId: string, input: unknown) {
   await authorize(userId, true);
@@ -128,6 +142,7 @@ export async function saveMonthlyPlan(userId: string, input: unknown) {
       if (await tx.monthlyPlan.findFirst({ where })) stale();
       await tx.monthlyPlan.create({ data: { ...where, salary, integrated: draft.integrated, revision: crypto.randomUUID() } });
     }
+    await createDraftSources(tx, userId, month, draft);
     const categories = draft.groups.flatMap(g => g.categoryId ? [g.categoryId] : []);
     const links = draft.groups.flatMap(g => g.items.flatMap(i => i.link ? [i.link] : []));
     const keys = [...categories.map(id => "category:" + id), ...links.map(linkKey)];
@@ -144,28 +159,32 @@ export async function saveMonthlyPlan(userId: string, input: unknown) {
     if (bills.length && linked.length && await tx.transaction.findFirst({ where: {
       userId, id: { in: linked.map(i => i.receiptId!) }, billId: { in: bills },
     } })) throw new Error("LINK_CONFLICT");
-    const lines = draft.groups.flatMap((g, groupIndex) => g.items.map((i, position) => {
+    const named = draft.groups.filter(g => !g.ungrouped);
+    const lines = draft.groups.flatMap(g => g.items.map((i, position) => {
       const receiptId = receipts.get(i.id) ?? null;
-      if (receiptId && (g.saving || !i.paid)) stale();
-      const { link, ...item } = i;
-      if (link && ((link.kind === "goal") !== g.saving || (receiptId && link.kind !== "category"))) stale();
-      return { ...where, ...item, groupIndex, position, receiptId, amount: new Decimal(i.amount),
+      const saving = i.saving ?? g.saving;
+      if (receiptId && (saving || !i.paid)) stale();
+      const link = i.link;
+      if (link && ((link.kind === "goal") !== saving || (receiptId && link.kind !== "category"))) stale();
+      return { ...where, id: i.id, name: i.name, paid: i.paid, saving, spendingType: i.spendingType,
+        groupIndex: g.ungrouped ? null : named.indexOf(g), position, receiptId, amount: new Decimal(i.amount),
         linkKind: link?.kind ?? null, linkId: link?.id ?? null };
     }));
     if (lines.filter(i => i.receiptId).length !== receipts.size) throw new Error("LINKED");
+    await tx.monthlyItem.deleteMany({ where });
     await tx.monthlyGroup.deleteMany({ where });
-    await tx.monthlyGroup.createMany({ data: draft.groups.map(({ name, saving, categoryId }, position) =>
+    if (named.length) await tx.monthlyGroup.createMany({ data: named.map(({ name, saving, categoryId }, position) =>
       ({ ...where, name, saving, categoryId, position })) });
     await tx.monthlyItem.createMany({ data: lines });
-  });
+  }, { timeout: 15000 });
 }
 
 async function paymentItem(tx: Tx, userId: string, data: z.output<typeof itemKey>) {
   const item = await tx.monthlyItem.findFirst({ where: { ...key(userId, data.month), id: data.itemId,
-    group: { userId, plan: { userId, revision: data.revision, closeChoice: null } } },
-    include: { group: { select: { saving: true, categoryId: true, plan: { select: { integrated: true } } } } } });
+    plan: { userId, revision: data.revision, closeChoice: null } },
+    include: { group: { select: { categoryId: true, saving: true } }, plan: { select: { integrated: true } } } });
   if (!item) throw new Error("STALE");
-  return item;
+  return { ...item, saving: item.saving ?? item.group?.saving ?? false };
 }
 
 // Same-amount expenses are offered for review before making a new ledger entry.
@@ -174,7 +193,7 @@ export async function monthlyMatches(userId: string, input: unknown) {
   const data = itemKey.parse(input);
   return getDatabase().$transaction(async tx => {
     const item = await paymentItem(tx, userId, data);
-    if (item.receiptId || item.group.saving || item.linkKind && item.linkKind !== "category") stale();
+    if (item.receiptId || item.saving || item.linkKind && item.linkKind !== "category") stale();
     const bills = await tx.monthlyItem.findMany({ where: { ...key(userId, data.month), linkKind: "bill" }, select: { linkId: true } });
     const rows = await tx.transaction.findMany({ where: { ...expenses(userId, data.month), amount: item.amount },
       orderBy: [{ occurredOn: "desc" }, { id: "desc" }], take: 50,
@@ -193,7 +212,7 @@ export async function postMonthlyPayment(userId: string, input: unknown) {
     await lockWalletOwner(tx, userId);
     const item = await paymentItem(tx, userId, data);
     if (data.operation === "source") {
-      if (!item.group.plan.integrated || item.receiptId || (item.linkKind !== "bill" && !data.occurredOn.startsWith(data.month + "-"))) stale();
+      if (!item.plan.integrated || item.receiptId || (item.linkKind !== "bill" && !data.occurredOn.startsWith(data.month + "-"))) stale();
       const target = (await monthlyTargets(tx, userId)).find(t => t.kind === item.linkKind && t.id === item.linkId);
       if (!target || (target.kind === "bill" && !target.due?.startsWith(data.month)) || target.version !== data.sourceVersion) throw new Error("STALE");
       const projection = await readIntegrated(tx, userId, data.month);
@@ -204,8 +223,8 @@ export async function postMonthlyPayment(userId: string, input: unknown) {
       await postSource(tx, userId, target, data.occurredOn, data.amount, wallet, { settlement: data.settlement, reviewedMatch: data.reviewedMatch });
       return;
     }
-    if (item.group.saving || (item.linkKind && item.linkKind !== "category")) stale();
-    if (data.operation !== "unlink" && item.group.plan.integrated && (item.linkKind || item.group.categoryId)) stale();
+    if (item.saving || (item.linkKind && item.linkKind !== "category")) stale();
+    if (data.operation !== "unlink" && item.plan.integrated && (item.linkKind || item.group?.categoryId)) stale();
     await claim(tx, userId, data.month, data.revision);
     if (!!item.receiptId !== (data.operation === "unlink")) stale();
     let receiptId: string | null = null;

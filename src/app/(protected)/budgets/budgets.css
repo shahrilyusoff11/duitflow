@@ -1,3 +1,13 @@
+.budget-history-row { display: flex; align-items: center; justify-content: space-between;
+  padding: 15px 0; border-bottom: 1px solid var(--line); }
+.budget-history-row small { display: block; }
+.budget-history-row:hover b { text-decoration: underline; }
+.planning-tabs.budget-tabs { display: flex; margin-bottom: 16px; }
+@media (max-width: 540px) {
+  .planning-tabs.budget-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin-bottom: 12px; }
+  .planning-tabs.budget-tabs a { padding: 6px 4px; font-size: 13px; line-height: 1.25; justify-content: center; text-align: center; }
+  .budget-tabs a svg { display: none; }
+}
 .budget-page {
   --inset: clamp(16px, 2.2vw, 28px);
   font-variant-numeric: tabular-nums;

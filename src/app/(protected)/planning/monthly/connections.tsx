@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/icon";
 import { useTranslations } from "@/components/language";
-import { amountValue, type MonthlyDraft, type PlanGroup } from "@/lib/finance/monthly-draft";
+import { amountValue, isSaving, type MonthlyDraft, type PlanGroup } from "@/lib/finance/monthly-draft";
 import type { MonthlyView } from "@/lib/finance/monthly-plan";
 import { spendingType, linkKey, suggestLink, type Target } from "@/lib/finance/monthly-projection";
 import { Dialog, Money } from "./dialogs";
@@ -32,8 +32,8 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
     for (const item of current.items) if (item.link) used.add(linkKey(item.link));
   });
   const receipts = new Set(data.receipts.map(r => r.itemId));
-  const rows = group.items.filter(item => item.name.trim() || item.link || receipts.has(item.id));
-  const options = Array.from(targets.values()).filter(o => (o.kind === "goal") === group.saving);
+  const rows = group.items.filter(item => !item.create && (item.name.trim() || item.link || receipts.has(item.id)));
+  const options = Array.from(targets.values());
   const manual = t("Manual (tanpa pautan)");
   function choose(id: string, target?: Target) {
     const link = target && { kind: target.kind, id: target.id };
@@ -61,6 +61,7 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
           : options.length ? t("Pilih tabung untuk menjejak caruman setiap item.")
           : t("Tambah tabung di Perancangan untuk mula menjejak simpanan.")}</p>
         {rows.map((item, i) => {
+          const saving = isSaving(group, item);
           const name = item.name.trim() || String(i + 1);
           const selected = item.link && linkKey(item.link);
           const receipt = receipts.has(item.id);
@@ -68,16 +69,16 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
           const bill = target?.kind === "bill" ? target : null;
           const mismatch = bill?.expected && !amountValue(item.amount)?.eq(bill.expected);
           const patch = (fields: Partial<typeof item>) => setGroup({ ...group, items: group.items.map(row => row.id === item.id ? { ...row, ...fields } : row) });
-          const choices = options.filter(o => linkKey(o) === selected || !used.has(linkKey(o)));
+          const choices = options.filter(o => (o.kind === "goal") === saving && (linkKey(o) === selected || !used.has(linkKey(o))));
           const suggestion = !selected && !group.categoryId && !receipt
-            ? suggestLink(item, group.saving, choices.filter(o => o.available !== "0.00" &&
-              (o.kind !== "bill" || o.due?.startsWith(data.month)))) : undefined;
+            ? suggestLink(item, saving, choices.filter(o => o.available !== "0.00" &&
+              (o.kind !== "bill" || !!o.scheduled))) : undefined;
           return <div className="monthly-connect-row" key={item.id}>
             <div><b>{name}</b><Money value={amountValue(item.amount)?.toFixed(2) ?? null} /></div>
             {receipt ? <p><Icon name="receipt" size={15} /> {t("Transaksi sudah dipautkan.")}</p> :
               <select aria-label={t("Sambungkan item {0}", name)} value={selected ?? ""}
                 disabled={!selected && !choices.length} onChange={e => choose(item.id, targets.get(e.target.value))}>
-                <option value="">{group.categoryId ? t("Ikut kategori kumpulan") : manual}</option>
+                <option value="">{group.categoryId && !saving ? t("Ikut kategori kumpulan") : manual}</option>
                 {selected && !targets.has(selected) && <option value={selected}>{t("Pautan tidak tersedia")}</option>}
                 {choices.map(o => <option key={linkKey(o)} value={linkKey(o)}>{targetName(o)}</option>)}
               </select>}
@@ -87,7 +88,7 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
               <button type="button" onClick={() => patch({ amount: bill.expected! })}>{t("Ikut amaun bil")}</button>
               <button type="button" onClick={() => setKeep(new Set([...keep,item.id + bill.id]))}>{t("Kekalkan bajet")}</button>
             </div>}
-            {!group.saving && <details className="allocation-type">
+            {!saving && <details className="allocation-type">
               <summary>{t("Jenis")} · {spendingType(item, !!group.categoryId) === "fixed" ? t("Tetap") : t("Fleksibel")}</summary>
               {bill || target?.kind === "debt" ? <p>{t("Bil dan hutang mengikut rekod bayaran.")}</p> :
                 <select aria-label={t("Jenis peruntukan {0}",name)} value={item.spendingType ?? ""}

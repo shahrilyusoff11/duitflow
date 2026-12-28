@@ -1,5 +1,35 @@
 # Decisions
 
+## 2026-12-29 — Monthly items in the main budget editor
+
+The owner approved the budget-first flow and retained the existing theme,
+components and visual style. Use `/budgets` for the monthly editor,
+`/budgets/limits` for expense category caps and `/budgets/history` for
+saved months. Preserve the selected month on older planning links. New
+months open in Integrated mode. Keep the stored flag and the source mode
+of a reviewed previous-month copy. Manual remains private.
+
+An item belongs directly to the same owner's calendar plan. Its optional
+group still requires the same owner and period. Backfill the savings flag
+from each existing heading. The editor represents standalone rows together
+for ordering, stores a null group reference and never invents a heading.
+Keep identity, paid marks and receipts when regrouping. Removing a heading
+ends its shared category tracking after review and preserves individual
+links. Use item savings flags in the common projection and show standalone
+items by name in web and private Telegram reports.
+
+Only explicit choices stage new expense categories, recurring bills or web
+goals. Validate the month and all sources under the owner lock after claiming
+the plan revision. Save them in the same transaction as the plan. Do not infer
+a payment, deposit or wallet from the plan. Reuse the existing bill schedule
+calculation when preparing a month, including instalment limits and annual
+dates. A projected later occurrence cannot bypass the next open payment.
+
+The owner approved the production migration, GitHub push and Vercel release
+after local testing. Apply the migration before pushing to the connected
+main branch. A null savings flag inherits the group type for writes from the
+outgoing deployment. The new editor sets an explicit flag.
+
 ## 2026-12-28 — Separate integrated monthly allocations
 
 The owner requested the same fixed, flexible and savings breakdown in the

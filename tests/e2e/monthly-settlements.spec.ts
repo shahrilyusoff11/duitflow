@@ -46,7 +46,7 @@ test("discount, mismatched plan, close, copy and mark-only stay distinct", async
   await click("Sahkan");
   await expect(main.getByText(/Bulan ditutup/)).toHaveCount(0);
   await click("Bulan seterusnya");
-  await click(/Salin daripada/);
+  await click("Sediakan bajet bulan ini");
   await expect(dialog).toContainText("Studio");
   await click("Guna dalam draf");
   await expect(main.getByLabel("Sudah dibayar Studio")).not.toBeChecked();

@@ -1,5 +1,14 @@
 # Phase 5 deployment runbook — complete
 
+**Monthly items in the budget editor, 29 December 2026.** Apply the reviewed
+`20261228000005_monthly_items` migration on the direct Neon production
+connection before pushing to the connected `main` branch. The migration
+preserves grouped rows and lets the outgoing deployment keep writing them
+while the new build starts. Keep the expanded schema if application recovery
+is needed. The older editor cannot preserve standalone items or item-level
+savings types when it saves a plan. Use a forward fix for those plans.
+Verify the canonical deployment SHA, readiness and protected budget routes.
+
 **Integrated allocation breakdown, 28 December 2026.** Use the connected
 main branch for the approved release. No migration or environment change.
 The prior production deployment `dpl_5bJiGtuRmy56vn3PwDnxHiDnw96T`

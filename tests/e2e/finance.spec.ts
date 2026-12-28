@@ -204,7 +204,7 @@ test("month shortcuts and Malay month menu work across years and supported date 
   await picker.getByRole("link", { name: "Januari 2000" }).click();
   await expect(page.locator(".net-panel time")).toHaveText("Januari 2000");
   await expect(picker.getByRole("link", { name: "Bulan sebelumnya" })).toHaveCount(0);
-  await page.goto("/budgets?month=2100-12");
+  await page.goto("/budgets/limits?month=2100-12");
   await expect(page.locator('.empty-card [data-mood="planning"]')).toBeVisible();
   await expect(picker.getByRole("link", { name: "Bulan seterusnya" })).toHaveCount(0);
   await picker.getByRole("link", { name: "Bulan sebelumnya" }).click();
@@ -273,7 +273,7 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await expect(page.getByRole("status").locator('[data-mood="saved"]')).toBeVisible();
   await expect(page.getByRole("link", { name: "Synthetic lunch", exact: true })).toBeVisible();
 
-  await page.goto("/budgets?month=2026-11");
+  await page.goto("/budgets/limits?month=2026-11");
   const addBudget = page.locator("form").filter({ has: page.getByRole("button", { name: "Tambah bajet", exact: true }) });
   await addBudget.getByRole("combobox", { name: "Kategori", exact: true }).selectOption({ label: "Synthetic meals (Perbelanjaan)" });
   await addBudget.getByLabel("Had (MYR)").fill("100");
@@ -352,7 +352,7 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await usedCategory.getByRole("button", { name: "Sahkan padam", exact: true }).click();
   await expect(usedCategory.getByRole("alert")).toContainText("Kategori masih digunakan");
 
-  await page.goto("/budgets?month=2026-11");
+  await page.goto("/budgets/limits?month=2026-11");
   await budget.getByRole("button", { name: "Padam bajet", exact: true }).click();
   await budget.getByRole("button", { name: "Sahkan padam", exact: true }).click();
   await expect(budget).toHaveCount(0);
@@ -373,7 +373,7 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
 });
 
 test("finance pages independently reject anonymous access", async ({ page }) => {
-  for (const path of ["/transactions", "/transactions/unknown", "/budgets", "/categories", "/bills", "/bills/unknown/payment"]) {
+  for (const path of ["/transactions", "/transactions/unknown", "/budgets", "/budgets/limits", "/budgets/history", "/categories", "/bills", "/bills/unknown/payment"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/sign-in$/);
   }
@@ -419,8 +419,8 @@ test("populated dashboard keeps activity, trend, bills and budgets usable", asyn
   await expect(ledger.getByRole("listitem").last()).toContainText("+RM 3,000.00");
   const trend = activity.getByRole("region", { name: "Trend enam bulan" });
   const bills = activity.getByRole("region", { name: "Bil akan datang" });
-  const budgets = activity.getByRole("region", { name: "Bajet bulanan" });
-  await expect(budgets.getByRole("link", { name: "Urus bajet" })).toHaveAttribute("href", "/budgets?month=2026-08");
+  const budgets = activity.getByRole("region", { name: "Had Kategori" });
+  await expect(budgets.getByRole("link", { name: "Urus bajet" })).toHaveAttribute("href", "/budgets/limits?month=2026-08");
   await expect(budgets.getByText("93.3%")).toBeVisible();
   await expect(budgets.getByText(/sekurang-kurangnya 80%/)).toBeVisible();
   await expect(budgets.getByRole("heading", { level: 3 }).first()).toHaveText("Makanan & Minuman");

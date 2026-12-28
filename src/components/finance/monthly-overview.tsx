@@ -7,7 +7,7 @@ import { dailyAmount } from "@/lib/finance/payday-balance";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import type { IntegratedReport } from "@/lib/finance/monthly-read";
 import { MonthlyBreakdown } from "./monthly-breakdown";
-import { linkedLimits, openAllocations } from "@/lib/finance/monthly-projection";
+import { linkedLimits, monthlyRows, openAllocations } from "@/lib/finance/monthly-projection";
 import "./monthly-overview.css";
 
 function Money({ value }: { value: string }) {
@@ -19,14 +19,14 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
 }) {
   const t = await getTranslations();
   const title = t("Bajet bersepadu") + " · " + t.month.format(monthRange(plan.month).start);
-  const href = "/planning?tab=monthly&month=" + plan.month;
+  const href = "/budgets?month=" + plan.month;
   const base = Decimal.max(1, plan.allocated, new Decimal(plan.salary).plus(plan.carry).plus(plan.reserve));
   const share = (v: string) => new Decimal(v).div(base).mul(100).toFixed(2) + "%";
   const cuts = new Decimal(plan.outside).plus(plan.over).plus(plan.upcomingExcess);
   const { pending, flexible } = openAllocations(plan);
   const categories = linkedLimits(plan);
   const totals = [
-    ...plan.groups.map(g => ({ label: g.name, planned: g.planned, actual: g.actual, balance: g.difference })),
+    ...monthlyRows(plan).map(g => ({ label: g.name, planned: g.planned, actual: g.actual, balance: g.difference })),
     { label: t("Luar bajet"), planned: null, actual: plan.outside, balance: null },
     { label: t("Pendapatan"), planned: plan.salary, actual: plan.income, balance: null },
     { label: t("Baki"), planned: plan.free, actual: plan.recordedBalance, balance: null },
@@ -75,7 +75,7 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
         <span key={i.id}> · {i.name} <Money value={i.left} /></span>)}</p>}
       <div className="integrated-table" tabIndex={0}>
         <table>
-          <thead><tr><th>{t("Kumpulan")}</th><th>{t("Dirancang")}</th><th>{t("Sebenar")}</th><th>{t("Baki peruntukan")}</th></tr></thead>
+          <thead><tr><th>{t("Item atau kumpulan")}</th><th>{t("Dirancang")}</th><th>{t("Sebenar")}</th><th>{t("Baki peruntukan")}</th></tr></thead>
           <tbody>
             {totals.map((g, i) => <tr key={i}><th scope="row">{g.label}</th>
               <td data-label={t("Dirancang")}>{g.planned ? <Money value={g.planned} /> : "—"}</td>

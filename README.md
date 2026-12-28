@@ -8,6 +8,11 @@ on the web or confirm them in a private Telegram chat. AI is optional.
 DuitFlow supports Bahasa Melayu and English, with MYR and Malaysian
 calendar dates in both languages.
 
+**Monthly budget update, 29 December 2026.** The monthly editor opens
+directly from **Bajet**. The release uses the reviewed
+`20261228000005_monthly_items` migration. See the
+[monthly editor guide](#monthly-budget-notes).
+
 **Live on Vercel Hobby:** [DuitFlow](https://duitflow-lyart.vercel.app) ·
 [read-only demo](https://duitflow-lyart.vercel.app/demo).
 **Phase 5 is complete.** Local/CI checks and hosted browser-to-Neon readiness
@@ -155,10 +160,10 @@ months. Select the month name to pick a year and month or choose **Bulan ini**
 to return to the current month in Malaysia. The 30-day forecast covers today and
 the following 29 Malaysian dates. Overdue bills are listed separately. Open **Pendapatan**,
 **Perbelanjaan** or an expense category to see its records. **Semua transaksi**
-shows the whole selected month. From **Bajet**, use **Lihat perbelanjaan** to
+shows the whole selected month. From **Bajet → Had Kategori**, use **Lihat perbelanjaan** to
 check the expenses behind a category limit.
 
-To plan a new month in **Bajet**, choose the destination month and open
+To copy limits in **Bajet → Had Kategori**, choose the destination month and open
 **Salin bajet dari**. Review the previous month's limits and warning percentages,
 select the categories you want and confirm the copy. Categories that already
 have a budget stay as they are. DuitFlow calculates spending from the selected
@@ -283,7 +288,7 @@ it in batches. See [the design decisions](docs/DECISIONS.md).
 [Adding a transaction on mobile](docs/screenshots/quick-entry-mobile.png)
 
 [Reviewing limits before copying on desktop](docs/screenshots/budget-copy-desktop.png) ·
-[Monthly budgets on mobile](docs/screenshots/budgets-mobile.png)
+[Category limits on mobile](docs/screenshots/budgets-mobile.png)
 
 ![Spending calendar on desktop](docs/screenshots/calendar-desktop.png)
 
@@ -358,8 +363,8 @@ change it under **Dompet → Urus dompet**.
 
 ## Planning
 
-Open **Perancangan** in the desktop sidebar or select a tool under **Lagi**
-on mobile.
+Use **Bajet** for your monthly plan. For the other tools open **Perancangan**
+in the desktop sidebar or select a tool under **Lagi** on mobile.
 The pages require a signed-in session. They use Malaysian dates and MYR.
 The public demo has no access to these tools.
 [Preview the debt tracker with synthetic records](docs/screenshots/planning-debts-desktop.png).
@@ -377,11 +382,34 @@ The public demo has no access to these tools.
 
 ### Monthly budget notes
 
-Open **Perancangan → Bajet Bulanan** on desktop, **Lagi → Bajet Bulanan**
-on mobile or **Rancang gaji dan komitmen** for the month selected in **Bajet**.
-Enter take-home pay if known. Type names and amounts directly in the list.
-Press Enter after an amount to start a new line. Use the arrows to reorder
-groups and select **Simpanan** for money set aside.
+Open **Bajet → Bajet Bulanan** on desktop or mobile. Type a name and
+amount and choose **Simpan bajet**. Take-home pay, sources and group
+headings are optional. Press Enter after an amount to start a new line.
+**Had Kategori** opens category limits and warnings for the selected month.
+**Sejarah Bulanan** opens saved plans, including private and closed months.
+Old links to the monthly planning tab redirect to the selected budget.
+
+[Start on a phone](docs/screenshots/monthly-items-mobile.png) ·
+[Set up a bill](docs/screenshots/monthly-bill-mobile.png) ·
+[Review a saved budget on desktop](docs/screenshots/monthly-items-desktop.png)
+
+- **⋯** opens item options. Choose the type or move the item to a new or
+  existing group. Choose **Tanpa kumpulan** to take it out. Removing a
+  heading keeps its items, receipts and individual links. The confirmation
+  explains when shared category tracking will stop.
+- New months start in **Bersepadu**. Save a standalone item, accept a
+  **Cadangan** beside the row, or choose an existing bill, expense category,
+  outgoing debt or savings goal. Selecting a bill from an empty row fills
+  in its name and regular amount. You can keep a different monthly amount.
+- To create a source in the same draft, open **⋯ → Sambungkan item**.
+  **Jadikan bil berulang** uses the item's name and amount. For names like
+  **Internet** or **Bil air**, this shortcut can also appear below the item.
+  Review the category, frequency and first due date within the selected month.
+  **Kategori baharu** adds an expense category. **Tabung baharu** creates
+  a web savings goal with a target and the item amount as its monthly plan.
+  New sources have no wallet assigned. You can set one on their own pages.
+  **Guna dalam draf** stages the choice. **Simpan bajet** saves the plan
+  and creates the requested records together. It never posts a payment.
 
 **Tampal dari Notes → Semak nota** reads up to 24,000 characters in the
 browser. Use one item per line, for example
@@ -389,6 +417,7 @@ browser. Use one item per line, for example
 ```text
 BAJET MAC 2028
 Gaji bersih RM 3,500
+Makan RM 400
 🏠 Rumah
 - Sewa RM 850
 - Air RM 32.50
@@ -426,17 +455,18 @@ draf** to apply your choices, then **Simpan bajet** to save the month.
 After saving, use **Rekod bayaran** to link a
 same-amount expense from that month or confirm a new expense. Linked
 expenses count in their own group only. Unlinking keeps the transaction.
-**Manual** is the default for existing and new notes. It leaves dashboard
+**Manual** remains available for private notes. Existing months keep their
+saved mode. Manual leaves dashboard
 and Telegram forecasts alone. Switching back to Manual pauses source
 links and keeps all real transactions, repayments and goal balances.
 
 #### Integrated monthly plans
 
-Choose **Bersepadu** for the selected month. Open **Sambungkan** on a
-group and find **Sambungkan item**. Accept **Cadangan** or select an expense
+Use **⋯** for a single item. To edit several named group items in
+**Bersepadu**, open **Sambungkan** on the group. Accept **Cadangan** or select an expense
 category, recurring bill, outgoing debt or savings goal for each item.
-Items without their own selection follow the group category when set
-(**Ikut kategori kumpulan**). Savings groups offer goal links only.
+Expense items without their own selection follow the group category when set
+(**Ikut kategori kumpulan**). Savings items can link to goals.
 The number on the button counts active selections for that group.
 A suggestion has no effect on its own.
 Unlinked items can remain a checklist. For a recorded payment, select its
@@ -447,7 +477,8 @@ source or link the receipt so it can be identified within the plan.
   shows payments and unpaid fixed items. **Bajet fleksibel** shows spending
   and the remaining allocation for everyday items such as Makan and Transport.
   **Simpanan** shows the target, recorded contributions and amount left to save.
-  Expand **Laporan bulanan** for unpaid items, flexible balances and group totals.
+  Expand **Laporan bulanan** for unpaid items, flexible balances, standalone
+  items and group totals.
   **Laporan tahunan** links to each integrated month. An empty salary uses
   the repeating salary or, if absent, recorded income for that month.
 - **Baki bebas dijangka** starts with salary and any free carry, less fixed
@@ -495,8 +526,12 @@ source or link the receipt so it can be identified within the plan.
   bill names prompt review for single expenses in the web form and bot.
   Telegram asks for explicit approval after selecting a settlement reason.
   Ask “Berapa boleh makan sehari?” for the active category's daily amount.
-- **Salin daripada** reviews integrated items and skips completed or
-  unavailable links by default. Choose **Tutup bulan** on a saved past
+- In an empty month, **Sediakan bajet bulan ini** offers items from the
+  previous month, active bills and instalments due in the chosen month,
+  and savings goals with monthly targets. Review the selection and any
+  changed bill amounts. Completed, inactive and off-schedule links are
+  skipped by default. Checkmarks and payment receipts start fresh.
+  Choose **Tutup bulan** on a saved past
   integrated plan to review the surplus supported by recorded funds.
   Keep it free, carry it into the next integrated month or earmark it for
   next month's savings goal. This records a planning decision only.
@@ -534,7 +569,7 @@ budgets, opening balances, transfers, corrections or settings.
 | Transactions | Income/expense CRUD, date/category/type/description filters, matching totals and bounded pagination |
 | Categories | Personal defaults, atomic signup seeding, owner/type constraints and in-use deletion protection |
 | Dashboard | Server-computed monthly totals, spending calendar, category breakdown, recent records and six-month trend |
-| Budgets | Monthly category limits, exact spent/remaining amounts and configurable warnings |
+| Budgets | Monthly items and optional groups, bills and savings links, history, category limits and configurable warnings |
 | Bills | Monthly, yearly, one-off and installment schedules, a 30-day forecast, and atomic expense recording |
 | Telegram | Private-chat linking, confirmed transaction edits and undo, budget limits, recent-record references, spending comparisons, reminders and weekly summaries |
 | Optional AI | Consent off by default; bounded extraction, fixed scoped queries, Postgres caps and deterministic fallback |

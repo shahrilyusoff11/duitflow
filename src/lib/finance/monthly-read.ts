@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
 import { dailyAmount } from "./payday-balance";
 import { Decimal } from "./money";
-import type { MonthlyDraft, PlanLink } from "./monthly-draft";
+import { looseItems, type MonthlyDraft, type PlanItem, type PlanLink } from "./monthly-draft";
 import { projectMonth, type Activity } from "./monthly-projection";
 
 type Tx = Prisma.TransactionClient;
@@ -14,16 +14,23 @@ export async function readPlan(tx: Tx, userId: string, month: string, integrated
   const where = key(userId, month);
   const plan = await tx.monthlyPlan.findUnique({
     where: { userId_period: where, ...(integratedOnly ? { integrated: true } : {}) },
-    include: { groups: { where, orderBy: { position: "asc" },
-      include: { items: { where, orderBy: { position: "asc" } } } } },
+    include: { groups: { where, orderBy: { position: "asc" } },
+      items: { where, orderBy: { position: "asc" } } },
   });
   if (!plan) return null;
+  const lines = (index: number | null, saving: boolean): PlanItem[] => plan.items
+    .filter(i => i.groupIndex === index).map(i => ({
+      id: i.id, name: i.name, amount: i.amount.toFixed(2), paid: i.paid,
+      ...(i.saving !== null && i.saving !== saving ? { saving: i.saving } : {}),
+      ...(i.spendingType === "fixed" || i.spendingType === "flexible" ? { spendingType: i.spendingType } : {}),
+      ...(i.linkKind && i.linkId ? { link: { kind: i.linkKind as PlanLink["kind"], id: i.linkId } } : {}),
+    }));
+  const loose = lines(null, false);
   const draft: MonthlyDraft = { integrated: plan.integrated, salary: plan.salary?.toFixed(2) ?? "",
-    groups: plan.groups.map(g => ({ name: g.name, saving: g.saving, categoryId: g.categoryId,
-      items: g.items.map(i => ({ id: i.id, name: i.name, amount: i.amount.toFixed(2), paid: i.paid,
-        ...(i.spendingType === "fixed" || i.spendingType === "flexible" ? { spendingType: i.spendingType } as const : {}),
-        ...(i.linkKind && i.linkId ? { link: { kind: i.linkKind as PlanLink["kind"], id: i.linkId } } : {}) })) })) };
-  const receipts = plan.groups.flatMap(g => g.items.flatMap(i => i.receiptId ? [{ itemId: i.id, id: i.receiptId }] : []));
+    groups: [...(loose.length ? [looseItems(loose)] : []),
+      ...plan.groups.map(g => ({ name: g.name, saving: g.saving, categoryId: g.categoryId,
+        items: lines(g.position, g.saving) }))] };
+  const receipts = plan.items.flatMap(i => i.receiptId ? [{ itemId: i.id, id: i.receiptId }] : []);
   return { draft, receipts, revision: plan.revision, closeChoice: plan.closeChoice, closeAmount: plan.closeAmount?.toFixed(2) ?? null };
 }
 
@@ -51,7 +58,7 @@ export async function monthlyActivity(tx: Tx, userId: string, month: string,
     const links = await tx.monthlyItem.findMany({ where: { userId, OR: [
       { linkKind: "bill", linkId: { in: cross.map(o => o.billId!) },
         period: { in: cross.map(o => monthRange(o.billDueOn!.toISOString().slice(0,7)).start) },
-        group: { userId, plan: { userId, integrated: true } } },
+        plan: { userId, integrated: true } },
       { receiptId: { in: cross.map(o => o.id) } },
     ] }, select: { period: true, linkId: true, receiptId: true } });
     for (const row of links) {

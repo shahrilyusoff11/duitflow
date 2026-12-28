@@ -8,7 +8,7 @@ test("review a previous month, copy selected limits and cover the remaining spen
   await context.addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: "http://127.0.0.1:3100", httpOnly: true, sameSite: "Lax" }]);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const url = "/budgets?month=2027-01";
+  const url = "/budgets/limits?month=2027-01";
   await page.goto(url);
   const overview = page.getByRole("region", { name: "Ringkasan bajet" });
   await expect(overview.getByRole("link")).toContainText("RM 416.00");
@@ -56,7 +56,7 @@ test("review a previous month, copy selected limits and cover the remaining spen
   }
   await page.setViewportSize(size);
   await outside.getByRole("button", { name: "Simpan bajet" }).click();
-  await expect(page).toHaveURL(/budgets\?month=2027-01#bajet-/);
+  await expect(page).toHaveURL(/budgets\/limits\?month=2027-01#bajet-/);
   await expect(outside).toHaveCount(0);
   await expect(toggle).toHaveCount(0);
   await expect(overview).toContainText("Tiada belanja di luar bajet");

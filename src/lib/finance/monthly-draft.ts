@@ -1,9 +1,36 @@
 import { budgetPercent, Decimal, parseMoney } from "./money";
 
 export type PlanLink = { kind: "category" | "debt" | "bill" | "goal"; id: string };
-export type PlanItem = { id: string; name: string; amount: string; paid: boolean; spendingType?: "fixed" | "flexible"; link?: PlanLink };
-export type PlanGroup = { name: string; saving: boolean; categoryId: string | null; items: PlanItem[] };
+export type NewSource =
+  | { kind: "category"; name: string }
+  | { kind: "bill"; cadence: "MONTHLY" | "YEARLY"; nextDueOn: string; categoryId?: string; categoryName?: string }
+  | { kind: "goal"; target: string };
+export type PlanItem = {
+  id: string; name: string; amount: string; paid: boolean; saving?: boolean;
+  spendingType?: "fixed" | "flexible"; link?: PlanLink; create?: NewSource;
+};
+export type PlanGroup = { name: string; saving: boolean; categoryId: string | null; items: PlanItem[]; ungrouped?: true };
 export type MonthlyDraft = { salary: string; groups: PlanGroup[]; integrated?: boolean };
+// A single editor section represents the ordered rows with NULL groupIndex.
+// It never becomes a MonthlyGroup or inherits a group category.
+export const looseItems = (items: PlanItem[]): PlanGroup =>
+  ({ ungrouped: true, name: "", saving: false, categoryId: null, items });
+export const isSaving = (group: PlanGroup, item: PlanItem) => item.saving ?? group.saving;
+export function combineSections(groups: PlanGroup[]) {
+  const items = groups.flatMap(g => g.ungrouped ? g.items : []);
+  return [...(items.length ? [looseItems(items)] : []), ...groups.filter(g => !g.ungrouped)];
+}
+
+// Moving a row retains its type even if its destination has a different default.
+export function moveItem(groups: PlanGroup[], from: number, item: PlanItem, to: number) {
+  const moved = { ...item, saving: isSaving(groups[from], item) };
+  const next = groups.map((g, i) => {
+    if (i === from) return { ...g, items: g.items.filter(row => row.id !== item.id) };
+    if (i === to) return { ...g, items: [...g.items.filter(filled), moved] };
+    return g;
+  }).filter((g, i) => i !== from || g.items.some(filled));
+  return to < 0 ? combineSections([...next, looseItems([moved])]) : next;
+}
 type Spending = {
   categories: { id: string; spent: string }[];
   receipts: { itemId: string; amount: string | null }[];
@@ -17,7 +44,7 @@ export function amountValue(input: string) {
   catch { return null; }
 }
 
-export const filled = (i: PlanItem) => !!(i.name.trim() || i.amount.trim() || i.paid || i.link);
+export const filled = (i: PlanItem) => !!(i.name.trim() || i.amount.trim() || i.paid || i.link || i.create);
 
 // Compare exactly what will be saved. Incomplete input still needs protection,
 // while the empty line created by Enter is only an editing convenience.
@@ -30,22 +57,25 @@ function editableValues(draft: MonthlyDraft) {
   }
   const salary = draft.salary.trim() ? money(draft.salary) : "";
   const groups = draft.groups.map(g => ({
-    name: g.name.trim(), saving: g.saving, categoryId: g.categoryId,
+    name: g.name.trim(), saving: g.saving, categoryId: g.categoryId, ungrouped: g.ungrouped,
     items: g.items.filter(filled).map(i => ({
       id: i.id, name: i.name.trim(), amount: money(i.amount), paid: i.paid, spendingType: i.spendingType,
-      link: i.link && { kind: i.link.kind, id: i.link.id },
+      saving: i.saving === g.saving ? undefined : i.saving,
+      link: i.link && { kind: i.link.kind, id: i.link.id }, create: i.create,
     })),
   })).filter(g => g.items.length);
-  invalid ||= groups.some(g => !g.name || g.items.some(i => !i.name));
+  invalid ||= groups.some(g => (!g.ungrouped && !g.name) || g.items.some(i => !i.name ||
+    (i.create && (!draft.integrated || (i.create.kind === "goal" && i.name.length > 60) ||
+      (i.create.kind === "bill" && i.name.length > 80)))));
   return { values: { integrated: !!draft.integrated, salary, groups }, invalid };
 }
 
-export function monthlyEdits(draft: MonthlyDraft, saved: MonthlyDraft | null, defaultGroup: string) {
+export function monthlyEdits(draft: MonthlyDraft, saved: MonthlyDraft | null) {
   const { values, invalid } = editableValues(draft);
   const empty = !values.groups.length;
   // A newly typed heading must not disappear when another complete group is saved.
-  const pendingHeading = draft.groups.some(g => !g.items.some(filled) && g.name.trim() &&
-    g.name.trim() !== defaultGroup && !saved?.groups.some(row => row.name === g.name.trim()));
+  const pendingHeading = draft.groups.some(g => !g.ungrouped && !g.items.some(filled) && g.name.trim() &&
+    !saved?.groups.some(row => row.name === g.name.trim()));
   const dirty = pendingHeading || (saved
     ? draft !== saved && JSON.stringify(values) !== JSON.stringify(editableValues(saved).values)
     : !empty || !!values.salary);
@@ -67,10 +97,12 @@ export function summarizePlan(plan: MonthlyDraft, spending?: Spending) {
         continue;
       }
       subtotal = subtotal.plus(amount);
-      if (!group.saving && item.paid) paid = paid.plus(amount);
+      if (isSaving(group, item)) savings = savings.plus(amount);
+      else {
+        commitments = commitments.plus(amount);
+        if (item.paid) paid = paid.plus(amount);
+      }
     }
-    if (group.saving) savings = savings.plus(subtotal);
-    else commitments = commitments.plus(subtotal);
     return subtotal.toFixed(2);
   });
   const total = commitments.plus(savings);
@@ -98,7 +130,7 @@ export type ParsedNote = { draft: MonthlyDraft; month: string | null; errors: nu
 
 // Never send the raw note to a provider. Totals, progress and repeated footer
 // figures cannot create lines. Ambiguous entries must be corrected in review.
-export function parseBudgetNote(text: string, defaultGroup: string): ParsedNote {
+export function parseBudgetNote(text: string): ParsedNote {
   const result: ParsedNote = { draft: { salary: "", groups: [] }, errors: [], month: null, tooLarge: text.length > maxPaste };
   if (result.tooLarge) return result;
   const { draft, errors } = result;
@@ -106,9 +138,9 @@ export function parseBudgetNote(text: string, defaultGroup: string): ParsedNote 
   let count = 0;
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   function addGroup(name: string) {
-    group = { name, saving: savingsName.test(words(name)), categoryId: null, items: [] };
+    group = name ? { name, saving: savingsName.test(words(name)), categoryId: null, items: [] } : looseItems([]);
     draft.groups.push(group);
-    if (draft.groups.length > maxGroups) result.tooLarge = true;
+    if (draft.groups.filter(g => !g.ungrouped).length > maxGroups) result.tooLarge = true;
     return group;
   }
   for (const [i, raw] of lines.entries()) {
@@ -148,9 +180,10 @@ export function parseBudgetNote(text: string, defaultGroup: string): ParsedNote 
       else draft.salary = amount;
       continue;
     }
-    const current = !bullet && savingsName.test(words(name)) && !group?.saving
-      ? addGroup(name) : group ?? addGroup(defaultGroup);
-    current.items.push({ id: crypto.randomUUID(), name, amount, paid: !!check && /✅|☑|[xX]/u.test(check[1]) });
+    const current = group ?? addGroup("");
+    const saving = (current.ungrouped || !bullet) && savingsName.test(words(name)) && !current.saving;
+    current.items.push({ id: crypto.randomUUID(), name, amount, paid: !!check && /✅|☑|[xX]/u.test(check[1]),
+      ...(saving ? { saving: true } : {}) });
     if (++count > maxItems) { result.tooLarge = true; break; }
   }
   draft.groups = draft.groups.filter(g => g.items.length);

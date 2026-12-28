@@ -15,7 +15,7 @@ test("monthly note review, free editing, payment, comparison and a clean copy", 
   const failures: string[] = [];
   page.on("pageerror", error => failures.push(error.name));
   await page.goto("/budgets?month=2024-11");
-  await page.getByRole("link", { name: "Rancang gaji dan komitmen" }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
   await expect(page).toHaveURL(new RegExp("month=2024-11"));
   const main = page.getByRole("main");
   const press = (name: string) => main.getByRole("button", { name, exact: true }).click();
@@ -64,7 +64,9 @@ test("monthly note review, free editing, payment, comparison and a clean copy", 
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.screenshot({ path: info.outputPath("monthly.png"), fullPage: true, animations: "disabled", scale: "css" });
   await press("Bulan seterusnya");
-  await press("Salin daripada Disember 2024");
+  await press("Sediakan bajet bulan ini");
+  await expect(main.getByRole("dialog")).toContainText("Salin daripada Disember 2024");
+  await press("Guna dalam draf");
   await expect(label("Sudah dibayar Buku 1")).not.toBeChecked();
   await expect(label("Sudah dibayar Lunch")).not.toBeChecked();
   await expect(page.locator(".monthly-ledger")).toContainText("RM 0.00");
@@ -184,7 +186,7 @@ test("monthly links require acceptance and only integrated months appear on the 
   await page.getByRole("button", { name: "Sembunyi amaun" }).click();
   await expect(panel).not.toContainText("RM ");
   await page.getByRole("button", { name: "Tunjuk amaun", exact: true }).click();
-  await page.goto("/budgets?month=2024-07");
+  await page.goto("/budgets/limits?month=2024-07");
   await expect(panel).toContainText("RM 110.00");
   await expect(main.getByRole("link", { name: "Ubah dalam Bajet Bulanan" })).toHaveCount(1);
   await fits();
@@ -243,4 +245,5 @@ test("group tracking and individual connections stay separate and reversible", a
   await page.reload();
   await expect(main.locator(".monthly-connect-button").first()).toHaveAttribute("data-connected", "false");
   await expect(main.locator(".monthly-source")).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Jadikan bil berulang" })).toHaveCount(0);
 });

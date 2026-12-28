@@ -2,7 +2,6 @@
 export const planningTabs = [
   ["debts", "Hutang & piutang", "net", "money"],
   ["split", "Pecah bil", "pie", "money"],
-  ["monthly", "Bajet Bulanan", "calendar", "planning"],
   ["goals", "Tabung", "sparkle", "planning"],
   ["salary", "Pelan gaji", "briefcase", "planning"],
   ["annual", "Laporan tahunan", "chart", "reports"],

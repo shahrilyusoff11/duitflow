@@ -1,4 +1,4 @@
-# Implementation status — 28 December 2026
+# Implementation status — 29 December 2026
 
 **Phases 1–5 are complete.** The approved Vercel Hobby release and public demo
 are live. Local/CI tests, automated hosted readiness and official Telegram
@@ -7,6 +7,39 @@ requested real OAuth, synthetic web CRUD, Telegram link/approval and replay
 smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
+
+## Monthly items in the main budget editor — 29 December 2026
+
+- [x] **Bajet** opens the monthly editor with a blank item. Group headings,
+  salary and connections are optional. New months default to Integrated.
+  Saved plans and reviewed copies keep their existing mode. Separate tabs
+  show category limits and history. Old monthly links retain the month.
+- [x] Add or reuse an expense category, recurring bill or savings goal in the
+  editor. The plan and its new sources save together. Payments still require
+  a separate confirmation. Review scheduled bills, goals and earlier items
+  before preparing a month. See [usage](../README.md#monthly-budget-notes).
+- [x] Tested the `20261228000005_monthly_items` migration on a disposable
+  database with pre-existing grouped items. Items now belong directly to
+  their owner's month. Savings classification, checkmarks, receipts and
+  plan revisions survived the upgrade.
+  Dashboard and Telegram summaries show standalone allocations by name.
+- [x] Node 26.11.1 passed Prisma validation, lint, type checking, 763 unit
+  and integration tests in 26 files and the production build. The release
+  regression test covers a savings item written by the outgoing app during
+  the Vercel build.
+- [x] All 93 Playwright tests passed against disposable data. The new flow
+  covers direct entry, paste, grouping, staged sources, payment confirmation,
+  history, copying across the year boundary and English labels. Checked
+  the first input above mobile navigation at 320 × 568 and 390 × 844.
+  See the [phone editor](screenshots/monthly-items-mobile.png),
+  [bill setup](screenshots/monthly-bill-mobile.png) and
+  [desktop budget](screenshots/monthly-items-desktop.png).
+- [x] Applied only `20261228000005_monthly_items` on the approved direct
+  Neon production connection before publishing to GitHub. Preflight
+  confirmed 23 previous checksums, a six-hour recovery window and WAL
+  position `0/49A7C48`. After migration, 24 checksums matched, the plan
+  foreign key was valid and Prisma reported an up-to-date schema.
+- [ ] Verify the monthly editor in an owner-authenticated production session.
 
 ## Integrated allocation breakdown — 28 December 2026
 

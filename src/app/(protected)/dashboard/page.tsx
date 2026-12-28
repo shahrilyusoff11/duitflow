@@ -62,7 +62,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   </>;
   const shortcuts = [
     { id: "bil", icon: "receipt", label: billLabel, alert: bills.overdue > 0 || billDueSoon },
-    { id: "bajet", icon: warnings ? "alert" : "wallet", label: warnings ? t("{0} amaran bajet", warnings) : budgets.length ? t("{0} bajet", budgets.length) : t("Belum ada bajet"), alert: warnings > 0 },
+    { id: "bajet", icon: warnings ? "alert" : "wallet", label: warnings ? t("{0} amaran bajet", warnings) : budgets.length ? t("{0} bajet", budgets.length) : dashboard.integrated ? t("Had Kategori") : t("Belum ada bajet"), alert: warnings > 0 },
     { id: "terkini", icon: "net", label: t("{0} transaksi", recordCount), alert: false },
     { id: hasSpending ? "kategori" : "trend", icon: hasSpending ? "pie" : "chart", label: hasSpending ? t("Pecahan belanja") : t("Trend enam bulan"), alert: false },
   ] as const;
@@ -144,9 +144,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         </div>
         <section id="bajet" tabIndex={-1} className="dashboard-card" aria-labelledby="budget-title">
           <header className="activity-heading">
-            <h2 id="budget-title"><Icon name="wallet" />{t("Bajet bulanan")}</h2>
-            <Link className="activity-link" href={`/budgets?month=${period}`}>
-              {dashboard.budgets.length ? t("Urus bajet") : t("Tetapkan bajet")} <Icon name="arrow" size={16} />
+            <h2 id="budget-title"><Icon name="wallet" />{budgets.length || dashboard.integrated ? t("Had Kategori") : t("Bajet Bulanan")}</h2>
+            <Link className="activity-link" href={`/budgets${budgets.length || dashboard.integrated ? "/limits" : ""}?month=${period}`}>
+              {budgets.length || dashboard.integrated ? t("Urus bajet") : t("Tetapkan bajet")} <Icon name="arrow" size={16} />
             </Link>
           </header>
           {budgets.length ? <div className="budget-items">{budgets.map((budget) =>
@@ -159,7 +159,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
             </section>
           )}</div> : <div className="dashboard-empty empty-hint">
             <WalletMascot mood="planning" />
-            <p>{t("Tetapkan had belanja mengikut kategori untuk memantau baki dan menerima amaran.")}</p>
+            <p>{dashboard.integrated ? t("Tetapkan had belanja mengikut kategori untuk memantau baki dan menerima amaran.") :
+              t("Mulakan bajet dengan nama item dan amaun.")}</p>
           </div>}
         </section>
       </div>

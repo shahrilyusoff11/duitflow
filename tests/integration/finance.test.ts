@@ -12,7 +12,8 @@ vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
 vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));
 
 import * as finance from "../../src/lib/finance/dal";
-import { closeMonth, getMonthlyPlan, saveMonthlyPlan, monthlyMatches, postMonthlyPayment, removeMonthlyPlan } from "../../src/lib/finance/monthly-plan";
+import { closeMonth, getMonthlyPlan, monthlyHistory, saveMonthlyPlan, monthlyMatches, postMonthlyPayment, removeMonthlyPlan } from "../../src/lib/finance/monthly-plan";
+import { looseItems, type PlanItem } from "../../src/lib/finance/monthly-draft";
 import { changeWallet, getWalletBook, getWalletOptions, getWalletPage } from "../../src/lib/finance/wallets";
 import { getGoals, getDebts, savePlanning, getSalary } from "../../src/lib/finance/planning";
 import { annualReport, projectReport } from "../../src/lib/finance/reports";
@@ -59,6 +60,93 @@ function plan(operation: string, values: Record<string, string>) {
   for (const [key, value] of Object.entries(values)) data.set(key, value);
   return data;
 }
+
+describe("item-first monthly budgets", () => {
+  const month = "2024-02";
+  const item = (name: string, amount: string, fields: Partial<PlanItem> = {}): PlanItem =>
+    ({ id: crypto.randomUUID(), name, amount, paid: false, ...fields });
+  const save = (items: PlanItem[], integrated = true) =>
+    saveMonthlyPlan(alice, { month, revision: null, draft: { integrated, salary: "", groups: [looseItems(items)] } });
+
+  it("saves without salary or a group, traces a receipt across moves, and isolates history", async () => {
+    const row = item("Desk", "87.95");
+    await save([row]);
+    expect(await db.prisma.monthlyGroup.count()).toBe(0);
+    const first = await getMonthlyPlan(alice, month);
+    expect(first.draft?.groups[0]).toMatchObject({ ungrouped: true, items: [row] });
+    expect(await monthlyHistory(alice)).toEqual([{ month, integrated: true, closed: false, count: 1 }]);
+    await expect(monthlyHistory(bob)).rejects.toThrow();
+    await signIn(bob);
+    expect(await monthlyHistory(bob)).toEqual([]);
+    await signIn(alice);
+    const post = { month, revision: first.revision, itemId: row.id, operation: "create", categoryId: expense, occurredOn: "2024-02-29" };
+    await postMonthlyPayment(alice, post);
+    await expect(postMonthlyPayment(alice, post)).rejects.toThrow("STALE");
+    const linked = await getMonthlyPlan(alice, month);
+    const paid = linked.draft!.groups[0].items[0];
+    await saveMonthlyPlan(alice, { month, revision: linked.revision, draft: { ...linked.draft,
+      groups: [{ name: "Desk", saving: false, categoryId: null, items: [paid] }] } });
+    const grouped = await getMonthlyPlan(alice, month);
+    await saveMonthlyPlan(alice, { month, revision: grouped.revision, draft: linked.draft });
+    const loose = await getMonthlyPlan(alice, month);
+    expect(loose.receipts).toEqual(linked.receipts);
+    expect(loose.projection).toMatchObject({ paid: "87.95", outside: "0.00", ledger: "87.95" });
+    await removeMonthlyPlan(alice, { month, revision: loose.revision });
+    expect(await db.prisma.monthlyItem.count()).toBe(0);
+    expect((await finance.listTransactions(alice)).total).toBe(1);
+  });
+
+  it("creates sources only once, projects bills by due month and links a category without charging it twice", async () => {
+    const rows = [
+      item("Broadband", "79", { create: { kind: "bill", categoryName: "Household", cadence: "MONTHLY", nextDueOn: "2024-02-29" } }),
+      item("Food", "300", { create: { kind: "category", name: "Household" } }),
+      item("Trip", "70", { saving: true, create: { kind: "goal", target: "1400" } }),
+    ];
+    await save(rows);
+    await expect(save(rows)).rejects.toThrow("STALE");
+    const view = await getMonthlyPlan(alice, month);
+    expect(view.projection).toMatchObject({ committed: "79.00", flexible: "300.00", savings: "70.00", ledger: "0.00", saved: "0.00" });
+    expect(view.draft?.groups[0].items.map(i => i.link?.kind)).toEqual(["bill","category","goal"]);
+    expect(await db.prisma.recurringBill.count()).toBe(1);
+    expect(await db.prisma.savingsGoal.count()).toBe(1);
+    expect(await db.prisma.category.count({ where: { userId: alice, name: "Household" } })).toBe(1);
+    expect(await db.prisma.transaction.count()).toBe(0);
+    const bill = (await getMonthlyPlan(alice, "2024-03")).targets.find(t => t.kind === "bill")!;
+    expect(bill.scheduled).toBe("2024-03-29");
+    await postMonthlyPayment(alice, { month, revision: view.revision, itemId: rows[0].id, operation: "source",
+      sourceVersion: bill.version, amount: "79", settlement: "full", occurredOn: "2024-01-31" });
+    expect((await getMonthlyPlan(alice, month)).projection).toMatchObject({ paid: "79.00", flexibleSpent: "0.00", ledger: "0.00" });
+    expect((await getMonthlyPlan(alice, "2024-01")).totalSpent).toBe("79.00");
+    expect((await finance.getBudgetPlan(alice, month)).budgets[0]).toMatchObject({ fromPlan: true, limitAmount: "300.00", spent: "0.00" });
+    expect((await finance.getDashboard(alice, month)).integrated?.saved).toBe("0.00");
+  });
+
+  it("rolls back an invalid source, duplicate, stale owner or income category with the entire draft", async () => {
+    const fresh = item("Test", "14", { create: { kind: "category", name: "New" } });
+    for (const categoryId of [foreignCategory, income]) {
+      await expect(save([fresh, item("Bill", "65", { create: { kind: "bill", cadence: "MONTHLY", nextDueOn: "2024-02-28", categoryId } })])).rejects.toThrow();
+    }
+    await expect(save([fresh], false)).rejects.toThrow();
+    await expect(save([fresh, item("Copy", "30", { create: fresh.create })])).rejects.toThrow("LINK_CONFLICT");
+    await expect(save([item("Test", "12", { create: { kind: "category", name: "makanan & minuman" } })])).rejects.toThrow("SOURCE_EXISTS");
+    expect(await monthlyHistory(alice)).toEqual([]);
+    expect(await db.prisma.category.count({ where: { name: "New" } })).toBe(0);
+    expect(await db.prisma.recurringBill.count()).toBe(0);
+  });
+
+  it("inherits the savings type for a row written without a savings flag during rollout", async () => {
+    const row = item("Trip", "70");
+    await saveMonthlyPlan(alice, { month, revision: null, draft: {
+      integrated: true, salary: "", groups: [{ name: "Goals", saving: true, categoryId: null, items: [row] }],
+    } });
+    await db.prisma.monthlyItem.updateMany({ where: { userId: alice, id: row.id }, data: { saving: null } });
+    const view = await getMonthlyPlan(alice, month);
+    expect(view.projection).toMatchObject({ savings: "70.00", committed: "0.00" });
+    await expect(monthlyMatches(alice, { month, revision: view.revision, itemId: row.id })).rejects.toThrow("STALE");
+    await expect(postMonthlyPayment(alice, { month, revision: view.revision, itemId: row.id,
+      operation: "create", categoryId: expense, occurredOn: "2024-02-29" })).rejects.toThrow("STALE");
+  });
+});
 
 describe("monthly manual plans", () => {
   const month = "2024-12";

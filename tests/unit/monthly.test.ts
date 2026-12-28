@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { maxPaste, monthlyEdits, parseBudgetNote, summarizePlan, type MonthlyDraft } from "../../src/lib/finance/monthly-draft";
 
-const parse = (text: string) => parseBudgetNote(text, "Komitmen");
+const parse = parseBudgetNote;
 
 describe("monthly edit state", () => {
   const saved = parse("Gaji RM1200\nKantin\n- Jus RM4\n- Roti RM2\nBuku\n- Komik RM9").draft;
-  const edit = (draft: MonthlyDraft) => monthlyEdits(draft, saved, "Komitmen");
+  const edit = (draft: MonthlyDraft) => monthlyEdits(draft, saved);
   const blank = { id: "unused", name: "", amount: "", paid: false };
 
   it("ignores currency formatting, trimmed text, empty lines and untouched controls", () => {
@@ -18,8 +18,8 @@ describe("monthly edit state", () => {
     draft.groups.push({ name: "", categoryId: null, saving: false, items: [blank] });
     expect(edit(draft)).toMatchObject({ dirty: false, canSave: false });
     expect(edit(draft).values.groups).toEqual(saved.groups);
-    const fresh = { salary: "", integrated: true, groups: [{ name: "Komitmen", categoryId: null, saving: false, items: [blank] }] };
-    expect(monthlyEdits(fresh, null, "Komitmen")).toMatchObject({ dirty: false, canSave: false });
+    const fresh = { salary: "", integrated: true, groups: [{ name: "", ungrouped: true as const, categoryId: null, saving: false, items: [blank] }] };
+    expect(monthlyEdits(fresh, null)).toMatchObject({ dirty: false, canSave: false });
   });
 
   it("detects meaningful changes and returns to clean when each is reverted", () => {
@@ -43,7 +43,7 @@ describe("monthly edit state", () => {
     expect(edit(draft)).toMatchObject({ dirty: true, canSave: false, deleting: false, pendingHeading: true });
     draft.groups = [];
     expect(edit(draft)).toMatchObject({ dirty: true, canSave: false, deleting: true });
-    expect(monthlyEdits(draft, null, "Komitmen")).toMatchObject({ dirty: true, canSave: false, deleting: false });
+    expect(monthlyEdits(draft, null)).toMatchObject({ dirty: true, canSave: false, deleting: false });
   });
 });
 

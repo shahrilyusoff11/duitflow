@@ -4,7 +4,7 @@ import { monthRange } from "@/lib/finance/dates";
 import { getDatabase } from "@/lib/db";
 import { botText } from "@/lib/i18n/bot";
 import { readIntegrated, type IntegratedReport } from "@/lib/finance/monthly-read";
-import { linkedLimits, openAllocations } from "@/lib/finance/monthly-projection";
+import { linkedLimits, monthlyRows, openAllocations } from "@/lib/finance/monthly-projection";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { monthSchema } from "@/lib/finance/validation";
 import { authorizeTelegram, TelegramAccessError } from "./access";
@@ -85,7 +85,7 @@ export async function telegramMonthly(userId: string, sender: string, connection
     if (link.id !== connectionId) throw new TelegramAccessError();
     const report = await readIntegrated(tx, userId, month);
     if (!report) return null;
-    const rows = report.groups.slice(0, 10).map(g => botText("{0} · Rancang {1} · Sebenar {2} · Beza {3}",
+    const rows = monthlyRows(report).slice(0, 10).map(g => botText("{0} · Rancang {1} · Sebenar {2} · Beza {3}",
       g.name, formatMyr(g.planned), formatMyr(g.actual), formatMyr(g.difference)));
     return [monthlyMessage(report, detail), ...(detail ? rows : [])].join("\n");
   }, { isolationLevel: "RepeatableRead", timeout: 15000 });

@@ -38,6 +38,34 @@ beforeEach(async () => {
 
 afterAll(async () => { await database?.close(); });
 
+it("upgrades grouped budgets without losing the checklist, receipt, savings or revision and scopes loose rows", async () => {
+  const migration = "20261228000005_monthly_items";
+  const db = await PGlite.create();
+  try {
+    await applyMigrations(db, migration);
+    await db.exec(`
+      INSERT INTO "User" ("id", "name", "email", "updatedAt") VALUES ('sample','Sample','sample@example.test',now());
+      INSERT INTO "MonthlyPlan" ("userId","period","revision") VALUES ('sample','2024-01-01','00000000-0000-4000-8000-000000000001');
+      INSERT INTO "MonthlyGroup" ("userId","period","position","name","saving") VALUES
+        ('sample','2024-01-01',0,'Bills',false), ('sample','2024-01-01',1,'Goals',true);
+      INSERT INTO "MonthlyItem" ("userId","period","groupIndex","position","id","name","amount","paid","receiptId") VALUES
+        ('sample','2024-01-01',0,0,gen_random_uuid(),'A',23.10,true,'receipt'),
+        ('sample','2024-01-01',1,0,gen_random_uuid(),'B',10,false,NULL);
+    `);
+    await db.exec(await readFile(join(migrationRoot, migration, "migration.sql"), "utf8"));
+    const rows = await db.query(`SELECT i."saving", i."paid", i."receiptId", p."revision" FROM "MonthlyItem" i
+      JOIN "MonthlyPlan" p USING ("userId","period") ORDER BY i."groupIndex"`);
+    expect(rows.rows).toMatchObject([
+      { saving: false, paid: true, receiptId: "receipt", revision: "00000000-0000-4000-8000-000000000001" },
+      { saving: true, paid: false, receiptId: null },
+    ]);
+    await db.exec('UPDATE "MonthlyItem" SET "groupIndex" = NULL');
+    await expect(db.exec(`UPDATE "MonthlyItem" SET "period" = '2024-02-01'`)).rejects.toThrow();
+    await db.exec('DELETE FROM "MonthlyGroup"');
+    expect((await db.query('SELECT "id" FROM "MonthlyItem"')).rows).toHaveLength(2);
+  } finally { await db.close(); }
+});
+
 it("defaults Telegram AI to the Super Admin and migrates explicit decisions and historical audit rows safely", async () => {
   const currentMode = async (db: PGlite) => (await db.query<{ aiMode: string }>('SELECT "aiMode" FROM "SystemSettings"')).rows[0].aiMode;
   expect(await currentMode(database)).toBe("SUPER_ADMIN_ONLY");

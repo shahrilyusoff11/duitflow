@@ -11,6 +11,7 @@ import { monthRange, todayInMalaysia } from "./dates";
 import { Decimal } from "./money";
 import { moneySchema } from "./validation";
 import type { Target } from "./monthly-projection";
+import { billsDueBetween } from "./bill-schedule";
 
 type Tx = Prisma.TransactionClient;
 
@@ -38,7 +39,8 @@ export async function trackChatSaving(tx: Tx, userId: string, connection: string
 }
 
 // Existing web and chat goals keep their original source and revision.
-export async function monthlyTargets(tx: Tx, userId: string): Promise<Target[]> {
+export async function monthlyTargets(tx: Tx, userId: string, month?: string): Promise<Target[]> {
+  const range = month ? monthRange(month) : null;
   const bills = await tx.recurringBill.findMany({ where: { userId }, orderBy: { name: "asc" } });
   const due = await amountsDue(tx, userId, bills);
   const debts = await tx.debt.findMany({ where: { userId, receivable: false },
@@ -48,6 +50,7 @@ export async function monthlyTargets(tx: Tx, userId: string): Promise<Target[]> 
     select: { id: true, planningVersion: true, planningMemory: true } });
   return [
     ...bills.map(b => ({ kind: "bill" as const, id: b.id, name: b.name, version: b.version,
+      scheduled: range && b.active ? billsDueBetween(b, range.start, range.end)[0]?.toISOString().slice(0, 10) : undefined,
       expected: b.amount.toFixed(2), outstanding: due.get(b.id)!.toFixed(2), completed: b.completed, active: b.active, wallet: b.financialAccountId,
       due: b.active && !b.completed ? b.nextDueOn.toISOString().slice(0, 10) : undefined })),
     ...debts.map(d => ({ kind: "debt" as const, id: d.id, name: d.person, version: d.version,

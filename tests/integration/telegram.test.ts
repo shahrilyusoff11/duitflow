@@ -120,6 +120,25 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
   const press = async (id: string, code = "a", identity = sender) => {
     expect((await deliver(callbackUpdate(++sequence, id, Number(identity), code))).status).toBe(200);
   };
+  it("reports ungrouped rows by name and separates savings from unpaid expenses", async () => {
+    await connect();
+    const month = todayInMalaysia().slice(0, 7);
+    const draft = { integrated: true, salary: "200", groups: [
+      { ungrouped: true, name: "", categoryId: null, saving: false, items: [
+        { id: crypto.randomUUID(), name: "Desk", amount: "50", paid: false },
+        { id: crypto.randomUUID(), name: "Trip", amount: "30", paid: false, saving: true },
+      ] },
+    ] };
+    await saveMonthlyPlan(alice, { month, revision: null, draft });
+    const message = await send("/komitmen");
+    expect(message).toContain("Belum dibayar RM 50.00");
+    expect(message).toContain("Simpanan RM 30.00");
+    expect(message).toContain("Baki bebas dijangka RM 120.00");
+    expect(message.split("Bajet fleksibel")[0]).not.toContain("Trip");
+    const report = await send("/report");
+    expect(report).toContain("Desk · Rancang RM 50.00");
+    expect(report).toContain("Trip · Rancang RM 30.00");
+  });
   it("answers integrated commitments and reports category remaining after a single approved expense", async () => {
     await connect();
     const month = todayInMalaysia().slice(0, 7);
