@@ -419,6 +419,13 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] The local Dashboard V2 shows the safe balance, daily estimate and
+  alerts before an integrated month's totals and commitments. Both sides
+  of the calculation are inspectable. Local tests cover the zero floor,
+  confirmed close, list and group controls, matched spending totals,
+  category insights, amount masking and bilingual responsive layouts.
+  See [Dashboard V2](README.md#review-a-month-in-the-signed-in-app).
+
 - [x] The local landing page and read-only demo show the same safe-to-spend
   balance and daily estimate. The example includes commitments, flexible
   allocations, savings, category alerts and an October surplus. Synthetic

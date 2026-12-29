@@ -1029,11 +1029,27 @@ describe("finance CRUD through real sessions and Prisma", () => {
     } } });
     const summary = await finance.getDashboard(alice, "2026-11", date);
     expect(summary.change).toEqual({ categoryId: expense, increased: true, percent: "12.0", days: 10 });
+    expect(summary.comparison).toEqual({ current: "11.20", previous: "10.00", difference: "1.20", percent: "12.0", days: 10 });
     expect(summary.reachedGoal).toBe(true);
     expect(summary.categories.find(c => c.id === expense)?.frequency).toBe(4);
     expect(JSON.stringify(summary)).not.toContain("Test fund");
-    expect((await finance.getDashboard(alice, "2026-11", new Date("2027-01-01"))).change).toMatchObject({ increased: false, percent: "44.4" });
-    expect((await finance.getDashboard(alice, "2026-10", date)).change).toBeNull();
+    const history = await finance.getDashboard(alice, "2026-11", new Date("2027-01-01"));
+    expect(history.change).toMatchObject({ increased: false, percent: "44.4" });
+    expect(history.comparison).toMatchObject({ current: "61.20", previous: "110.00", difference: "-48.80", percent: "44.4" });
+    expect(await finance.getDashboard(alice, "2026-10", date)).toMatchObject({ change: null, comparison: null });
+    expect((await finance.getDashboard(alice, "2026-11", new Date("2026-10-01"))).comparison).toBeNull();
+  });
+
+  it("compares all spending across a short February, even when categories differ", async () => {
+    const date = new Date("2028-03-31T04:00:00Z");
+    const other = (await db.prisma.category.findFirstOrThrow({ where: { userId: alice, transactionType: "EXPENSE", id: { not: expense } } })).id;
+    await finance.createTransaction(alice, transaction(other, "48.59", "2028-02-29"));
+    await finance.createTransaction(alice, transaction(expense, "48.59", "2028-03-29"));
+    await finance.createTransaction(alice, transaction(expense, "5.00", "2028-03-30"));
+    expect(await finance.getDashboard(alice, "2028-03", date)).toMatchObject({
+      expense: "53.59", change: null,
+      comparison: { current: "48.59", previous: "48.59", difference: "0.00", percent: "0.0", days: 29 },
+    });
   });
 
   it("guards active bill names on creation, rename and resume while allowing paused and literal names", async () => {

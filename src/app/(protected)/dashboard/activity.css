@@ -267,7 +267,4 @@
 }
 @media (max-width: 880px) {
   .dashboard-activity { grid-template-columns: 1fr; gap: 16px; margin-top: 16px; }
-  .dashboard-activity[data-integrated=true] { reading-flow: grid-rows; }
-  .dashboard-activity[data-integrated=true] > .dashboard-column:last-child { display: contents; }
-  .dashboard-activity[data-integrated=true] #bil { order: -1; }
 }

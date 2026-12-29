@@ -146,7 +146,18 @@ test("start with items, add sources in the draft, reuse them and prepare a fresh
   await fits();
   if (mobile) await page.setViewportSize({ width: 390, height: 844 });
   const panel = main.locator(".integrated-overview");
-  await expect(panel.locator(".integrated-hero > span").first()).toHaveText("Baki selamat dibelanjakan");
+  const balance = main.getByRole("region", { name: "Baki selamat dibelanjakan" });
+  await expect(balance.locator(".balance-main strong")).toHaveText("RM 0.00");
+  await expect(balance.locator(".balance-estimates")).toContainText("RM 2,030.50");
+  await balance.locator("summary").click();
+  await expect(balance).toContainText("pendapatan bulan ini belum direkod");
+  await expect(balance.locator(".balance-math")).toContainText("RM 59.00");
+  await balance.locator("summary").click();
+  const toggle = panel.locator(".allocation-toggle");
+  await toggle.click();
+  await expect(items).toBeHidden();
+  await toggle.click();
+  await expect(hobbies).toHaveAttribute("aria-expanded", "true");
   if (mobile) {
     const offset = await panel.evaluate(p => p.querySelector(".allocation-list")!.getBoundingClientRect().top - p.getBoundingClientRect().top);
     expect(offset).toBeLessThan(405);

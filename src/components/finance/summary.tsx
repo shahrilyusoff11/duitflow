@@ -76,16 +76,17 @@ async function MiniTrend({ values }: { values: string[] }) {
   </svg>;
 }
 
-export async function Summary({ totals, period, level = 2, linkRecords = false }: {
+export async function Summary({ totals, period, level = 2, linkRecords = false, deposits }: {
   totals: { income: string; expense: string; net: string; trend: { income: string; expense: string }[] };
   period: string;
   level?: 2 | 3;
   linkRecords?: boolean;
+  deposits?: string;
 }) {
   const t = await getTranslations();
   const Heading = level === 2 ? "h2" : "h3";
   const previousMonth = totals.trend.at(-2);
-  return <div className="summary-grid">
+  return <div className="summary-grid" data-savings={deposits !== undefined}>
     <section className="net-panel">
       <time className="sr-only" dateTime={period}>{t.month.format(new Date(`${period}-01T00:00:00Z`))}</time>
       <Heading><Icon name="wallet" size={22} />{t("Pendapatan bersih direkod")}</Heading>
@@ -106,5 +107,10 @@ export async function Summary({ totals, period, level = 2, linkRecords = false }
         <Icon name="outward" size={19} />
       </Link>}
     </section>)}
+    {deposits !== undefined && <section className="flow-total flow-savings">
+      <Heading><Icon name="sparkle" size={22} />{t("Simpanan")}</Heading>
+      <Amount value={deposits} />
+      <p>{t("Caruman tabung")}</p>
+    </section>}
   </div>;
 }

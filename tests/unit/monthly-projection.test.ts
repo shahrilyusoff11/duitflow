@@ -151,8 +151,14 @@ describe("monthly coverage", () => {
       items:[line("c","100",{kind:"bill",id:"c"})] }] };
     const payment: Activity = { income:"200.00",salary:null,receipts:[],debts:[],deposits:[],
       expenses:[{ billId:"c",categoryId:"a",amount:"40.00",partial:true }] };
-    expect(projectMonth(draft,{...payment,billPrices:{c:"70.00"}})).toMatchObject({ safe:"100.00",unpaid:"30.00",released:"0.00" });
+    expect(projectMonth(draft,{...payment,billPrices:{c:"70.00"}})).toMatchObject({
+      safe:"100.00",unpaid:"30.00",released:"0.00",held:"30.00",liquid:"100.00" });
     expect(projectMonth(draft,{...payment,billPrices:{c:"110.00"}})).toMatchObject({ safe:"90.00",unpaid:"70.00",projected:"90.00" });
+  });
+
+  it("keeps the before-floor balance for the dashboard when planned income hasn't arrived", () => {
+    const report = projectMonth(draft, { ...activity, income: "0.00", carry: "5.00", reserve: "35.00" });
+    expect(report).toMatchObject({ projected: "44.00", liquid: "-76.00", safe: "0.00", held: "0.00" });
   });
 
   it("defaults everyday notes to flexible and respects the user's choice", () => {

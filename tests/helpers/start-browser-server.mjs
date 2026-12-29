@@ -74,7 +74,7 @@ try {
     await embedded.query(`INSERT INTO "Transaction" ("id","userId","categoryId","type","amount","description","occurredOn","updatedAt")
       VALUES ($1 || ':pay', $1, $1 || ':default:salary', 'INCOME', 850, 'Gaji', '2024-12-15', now())`, [surplus]);
   }
-  for (const project of ["admin", "managed-desktop", "managed-mobile", "member"]) {
+  for (const project of ["admin", "managed-desktop", "managed-mobile", "member", "v2"]) {
     await embedded.query(`INSERT INTO "User" ("id","name","email","updatedAt") VALUES ($1,$2,$3,now())`,
       [`browser-${project}`, project === "admin" ? "Aina" : "Synthetic member", `${project}@example.test`]);
     await embedded.query(`INSERT INTO "Session" ("id","token","userId","expiresAt","updatedAt")
@@ -84,6 +84,29 @@ try {
   await embedded.exec(`INSERT INTO "Account" (id,"accountId","providerId","userId","updatedAt") VALUES
     ('synthetic-owner','740000001','github','browser-admin',now()),
     ('synthetic-member','740000002','github','browser-member',now())`);
+  // Current-month dashboard with a planned salary above recorded income.
+  await embedded.exec(`
+    UPDATE "User" SET "name" = 'Aina' WHERE id = 'browser-v2';
+    INSERT INTO "MonthlyPlan" ("userId",period,salary,integrated,revision)
+      VALUES ('browser-v2',date_trunc('month',now() AT TIME ZONE 'Asia/Kuala_Lumpur'),3500,true,gen_random_uuid());
+    INSERT INTO "RecurringBill" (id,"userId","categoryId",name,amount,cadence,"nextDueOn","dayOfMonth","updatedAt")
+      SELECT 'v2-bill','browser-v2','browser-v2:default:bills','Internet',120,'MONTHLY',day,extract(day from day),now()
+      FROM (SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS day) today;
+    INSERT INTO "MonthlyItem" (id,"userId",period,position,name,amount,paid,saving,"linkKind","linkId")
+      SELECT gen_random_uuid(),p."userId",p.period,i.pos,i.label,i.amount,false,i.saving,i.kind,i.link
+      FROM "MonthlyPlan" p CROSS JOIN (VALUES
+        (0,'Sewa',1000,false,null,null),(1,'Tabung cuti',300,true,null,null),
+        (2,'Makan',200,false,'category','browser-v2:default:food'),(3,'Internet',120,false,'bill','v2-bill'),
+        (4,'Elektrik',180,false,null,null),(5,'Minyak',100,false,null,null)
+      ) AS i(pos,label,amount,saving,kind,link) WHERE p."userId" = 'browser-v2';
+    INSERT INTO "Transaction" (id,"userId","categoryId",type,amount,description,"occurredOn","updatedAt")
+      SELECT i.id,p."userId",p."userId" || ':default:' || i.category,i.direction::"TransactionType",i.amount,i.label,
+        p.period - make_interval(months => i.months_back),now()
+      FROM "MonthlyPlan" p CROSS JOIN (VALUES
+        ('v2-salary','salary','INCOME',3200,'Gaji',0),('v2-food','food','EXPENSE',180,'Barang dapur',0),
+        ('v2-fuel','transport','EXPENSE',20,'Petrol',0),('v2-before','food','EXPENSE',160,'Barang dapur',1)
+      ) AS i(id,category,direction,amount,label,months_back) WHERE p."userId" = 'browser-v2';
+  `);
   // Dedicated read-only browser fixture with all the optional dashboard sections.
   await embedded.exec(`
     UPDATE "User" SET "name" = 'Aina', "walletsEnabled" = true WHERE "id" = 'browser-overview';

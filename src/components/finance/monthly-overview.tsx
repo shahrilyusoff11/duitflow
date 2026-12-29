@@ -29,7 +29,7 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
   const { pending, flexible } = openAllocations(plan);
   const categories = linkedLimits(plan);
   const dashboard = !!children;
-  const daily = dashboard && plan.days > 0 ? dailyAmount(new Decimal(plan.safe), plan.days) : plan.daily;
+  const daily = demo && plan.days > 0 ? dailyAmount(new Decimal(plan.safe), plan.days) : plan.daily;
   const primary = dashboard ? plan.closeAmount ?? plan.safe : plan.projected;
   const breakdown = <MonthlyBreakdown plan={plan} t={t} pendingCount={pending.length} />;
   const adjustments = <div className="integrated-split">
@@ -53,13 +53,13 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
         : <Link className="inline-link" prefetch={false} href={href}>{t("Lihat bajet penuh")}<Icon name="arrow" size={16} /></Link>}
     </header>
     <div className="integrated-figures" data-dashboard={dashboard}>
-      <div className="integrated-hero" data-low={primary.startsWith("-")}>
+      {(!dashboard || demo) && <div className="integrated-hero" data-low={primary.startsWith("-")}>
         <span>{dashboard ? plan.closeAmount !== null ? t("Baki akhir bulan") : t("Baki selamat dibelanjakan") : t("Baki bebas dijangka")}</span>
         <strong><Money value={primary} /></strong>
         {showDaily && daily && <span><Money value={daily} /> {t("sehari hingga akhir bulan")}</span>}
         {dashboard && <div className="dashboard-projected">{t("Baki bebas dijangka")}
           <b data-low={plan.projected.startsWith("-")}><Money value={plan.projected} /></b></div>}
-      </div>
+      </div>}
       <div className="integrated-split">
         <div><b>{t("Gaji dirancang")}</b><b><Money value={plan.salary} /></b></div>
         <PrivateAmount><div className="integrated-meter" aria-hidden="true">

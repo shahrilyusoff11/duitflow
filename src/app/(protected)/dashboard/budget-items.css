@@ -1,3 +1,11 @@
+.allocation-toggle {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  min-height: 44px; padding: 6px 12px; background: var(--sand); border-radius: 12px;
+  font-size: 14px; font-weight: 720; margin: 10px 0;
+}
+.allocation-toggle span:last-child { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.allocation-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.allocation-toggle:hover span:last-child { text-decoration: underline; }
 .allocation-list {
   width: 100%;
   margin-block: 10px 14px;

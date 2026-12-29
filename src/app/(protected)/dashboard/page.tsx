@@ -22,8 +22,11 @@ import { planningHref } from "@/components/finance/planning-links";
 import { BalanceRollover } from "./balance-rollover";
 import { BudgetItems } from "./budget-items";
 import { MonthlyOverview } from "@/components/finance/monthly-overview";
+import { DashboardBalance } from "./dashboard-balance";
+import { SpendingInsights } from "./spending-insights";
 import "./activity.css";
 import "./overview.css";
+import "./balance.css";
 
 export const metadata = { title: "Dashboard — DuitFlow" };
 
@@ -36,16 +39,20 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const period = selectedMonth(month ?? today.slice(0, 7));
   if (!period) return <p role="alert">{t(invalidFiltersMessage)} <Link href="/dashboard">{t("Tetapkan semula")}</Link></p>;
   const [dashboard, bills, wallets] = await Promise.all([getDashboard(user.id, period, now), getUpcomingBills(user.id, now), getWalletBook(user.id)]);
-  const { categories, recordCount, budgets, change, reachedGoal, planning } = dashboard;
+  const { categories, recordCount, budgets, integrated, reachedGoal, planning } = dashboard;
   const overdueDebts = planning?.debts?.overdue ?? 0;
-  const compared = categories.find(category => category.id === change?.categoryId);
   const warnings = budgets.filter(({ status }) => status !== "OK").length;
   const hasTrend = dashboard.trend.some((row) => !new Decimal(row.income).isZero() || !new Decimal(row.expense).isZero());
   const hasSpending = dashboard.breakdown.length > 0;
   const nextBill = bills.occurrences[0];
   const billDueSoon = nextBill && Date.parse(nextBill.dueOn) - Date.parse(today) <= 2 * 86_400_000;
   const hasAlerts = warnings > 0 || bills.overdue > 0 || billDueSoon || overdueDebts > 0;
-  const hasOverview = hasTrend || budgets.length > 0 || hasAlerts || bills.occurrences.length > 0;
+  const hasOverview = !!integrated || hasTrend || budgets.length > 0 || hasAlerts || bills.occurrences.length > 0;
+  const summary = planning?.partialMonth
+    ? <StartingSummary partial={planning.partialMonth} totals={dashboard} period={period} />
+    : <Summary totals={dashboard} period={period} linkRecords deposits={integrated?.deposits} />;
+  // Preserve the one-off starting balance and its calendar rollover.
+  const summaryFirst = !integrated && (!!planning?.partialMonth || !!planning?.paydayBalance || (!planning?.salary && !hasAlerts));
   const billLabel = bills.overdue ? t("{0} bil tertunggak", bills.overdue) :
     bills.occurrences.length === 1 && nextBill.dueOn === today ? t("1 bil hari ini") :
     bills.occurrences.length ? t("{0} bil akan datang", bills.occurrences.length) : t("Bil berulang");
@@ -61,6 +68,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     <span><Icon name="wallet" />{t("Baki hari ini")}</span>
     <strong>{wallets.rows.length ? <PrivateAmount>{formatMyr(wallets.total)}</PrivateAmount> : t("Tambah dompet pertama")}</strong>
   </>;
+  const walletOverview = wallets.enabled && <section className="overview-wallets" aria-label={t("Dompet")}>
+    {wallets.rows.length <= 2 && <div className="wallet-strip desktop-only">
+      <Link href="/wallets">{walletTotal}</Link>{walletLinks}
+    </div>}
+    {wallets.rows.length ? <details className={wallets.rows.length <= 2 ? "mobile-only" : undefined}>
+      <summary>{walletTotal}<Icon name="chevron" size={16} /></summary>
+      {walletLinks}
+    </details> : <Link className="mobile-only" href="/wallets">{walletTotal}</Link>}
+  </section>;
   const shortcuts = [
     { id: "bil", icon: "receipt", label: billLabel, alert: bills.overdue > 0 || billDueSoon },
     { id: "bajet", icon: warnings ? "alert" : "wallet", label: warnings ? t("{0} amaran bajet", warnings) : budgets.length ? t("{0} bajet", budgets.length) : dashboard.integrated ? t("Had Kategori") : t("Belum ada bajet"), alert: warnings > 0 },
@@ -82,26 +98,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       </div>
     </header>
     <div className="month-overview month-change" key={period}>
-      {planning?.partialMonth
-        ? <StartingSummary partial={planning.partialMonth} totals={dashboard} period={period} />
-        : <Summary totals={dashboard} period={period} linkRecords />}
+      {integrated && <DashboardBalance plan={integrated} showDaily={!planning?.paydayBalance} />}
+      {summaryFirst && summary}
       {planning?.paydayBalance && <PaydayLink plan={planning.paydayBalance} />}
-      {dashboard.integrated && <MonthlyOverview plan={dashboard.integrated} openReport={report === "monthly"} showDaily={!planning?.paydayBalance}>
-        {dashboard.budgetActions && <BudgetItems month={period} today={today} categories={categories}
-          closable={dashboard.integrated.closable} surplusSaved={dashboard.integrated.surplusSaved}
-          closeAmount={dashboard.integrated.closeAmount} groups={dashboard.integrated.groups} {...dashboard.budgetActions} />}
-      </MonthlyOverview>}
-      {!dashboard.integrated && planning?.salary && <DailyAllowance salary={planning.salary} />}
-      {!dashboard.integrated && planning && !planning.salary && !planning.paydayBalance && !planning.partialMonth && <PaydayLink plan={null} />}
-      {wallets.enabled && <section className="overview-wallets" aria-label={t("Dompet")}>
-        {wallets.rows.length <= 2 && <div className="wallet-strip desktop-only">
-          <Link href="/wallets">{walletTotal}</Link>{walletLinks}
-        </div>}
-        {wallets.rows.length ? <details className={wallets.rows.length <= 2 ? "mobile-only" : undefined}>
-          <summary>{walletTotal}<Icon name="chevron" size={16} /></summary>
-          {walletLinks}
-        </details> : <Link className="mobile-only" href="/wallets">{walletTotal}</Link>}
-      </section>}
+      {!integrated && planning?.salary && <DailyAllowance salary={planning.salary} />}
+      {!integrated && planning && !planning.salary && !planning.paydayBalance && !planning.partialMonth && <PaydayLink plan={null} />}
+      {!integrated && walletOverview}
       <nav className={hasOverview ? "dashboard-shortcuts" : "dashboard-shortcuts mobile-only"} aria-label={t("Bahagian dashboard")}>
         {hasAlerts && <strong className="attention-title">{t("Perlu perhatian")}</strong>}
         {overdueDebts > 0 && <Link href={planningHref("debts")} data-alert="true">
@@ -116,8 +118,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           </a>
         </Fragment>)}
       </nav>
+      {!summaryFirst && summary}
+      {integrated && walletOverview}
+      {integrated && <MonthlyOverview plan={integrated} openReport={report === "monthly"}>
+        {dashboard.budgetActions && <BudgetItems month={period} today={today} categories={categories}
+          closable={integrated.closable} surplusSaved={integrated.surplusSaved}
+          closeAmount={integrated.closeAmount} groups={integrated.groups} {...dashboard.budgetActions} />}
+      </MonthlyOverview>}
     </div>
-    <div className="dashboard-activity" data-integrated={!!dashboard.integrated}>
+    <div className="dashboard-activity">
       <div className="dashboard-column">
         <RecentActivity hasCategories={categories.length > 0} rows={dashboard.recent} period={period} spendingDays={dashboard.spendingDays} />
         {reachedGoal && <div className="goal-reached">
@@ -128,13 +137,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         <section id="trend" tabIndex={-1} className="dashboard-card" aria-labelledby="trend-title">
           <header className="activity-heading"><h2 id="trend-title"><Icon name="chart" />{t("Trend enam bulan")}</h2></header>
           <div className="dashboard-card-body">
-            {change && compared && <div className="spending-insight">
-              <Icon name="sparkle" />
-              <p>{t(change.increased ? "Belanja {0} naik {1}% berbanding bulan lalu." : "Belanja {0} turun {1}% berbanding bulan lalu.",
-                t.category(compared.name, compared.id), change.percent.replace(/\.0$/, ""))}
-                {change.days && <> {t("Perbandingan hingga hari ke-{0} bagi kedua-dua bulan.", change.days)}</>}
-              </p>
-            </div>}
+            <SpendingInsights dashboard={dashboard} period={period} />
             <TrendChart key={period} rows={dashboard.trend} interactive />
           </div>
         </section>

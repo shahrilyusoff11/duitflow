@@ -22,7 +22,8 @@ test("review surplus on dashboard, save part, reopen and save the remainder from
   await click("Simpan bajet");
   await expect(main.getByRole("status")).toHaveText("Perubahan disimpan.");
   await page.goto("/dashboard?month=2024-12");
-  await expect(panel.locator(".integrated-hero strong")).toHaveText("RM 500.00");
+  const balance = main.locator(".balance-main strong");
+  await expect(balance).toHaveText("RM 500.00");
   await expect(banner).toContainText("RM 850.00");
   await click("Simpan lebihan");
   await expect(confirm).toBeDisabled();
@@ -57,7 +58,8 @@ test("review surplus on dashboard, save part, reopen and save the remainder from
   await confirm.click();
   await expect(banner).toContainText("Bawa ke bulan hadapan RM 350.00");
   await expect(banner).toContainText("Simpanan daripada lebihan RM 500.00");
-  await expect(panel.locator(".integrated-hero strong")).toHaveText("RM 350.00");
+  await expect(balance).toHaveText("RM 350.00");
+  await expect(main.getByRole("heading", { name: "Baki akhir bulan" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Simpan lebihan" })).toHaveCount(0);
   await banner.getByRole("link").click();
   const history = main.locator("#surplus-history");
@@ -78,7 +80,7 @@ test("review surplus on dashboard, save part, reopen and save the remainder from
   await confirm.click();
   await expect(main.getByText(/Bulan ditutup/)).toBeVisible();
   await page.goto("/dashboard?month=2024-12");
-  await expect(panel.locator(".integrated-hero strong")).toHaveText("RM 0.00");
+  await expect(balance).toHaveText("RM 0.00");
   await expect(banner).toContainText("Simpanan daripada lebihan RM 850.00");
   await banner.getByRole("link").click();
   await history.locator("summary").click();

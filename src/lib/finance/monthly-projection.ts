@@ -163,6 +163,7 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
     marked: fixed(marked), outside: fixed(outside), over: fixed(over),
     free: fixed(free), projected: fixed(closed ? projected.plus(flexibleLeft) : projected),
     actual: fixed(cashLedger.plus(other)), recordedBalance: fixed(recorded),
+    held: fixed(held), liquid: fixed(liquid),
     released: fixed(released), carry: fixed(carry), reserve: fixed(reserve),
     safe: fixed(closed ? closable : Decimal.max(0,safe)), upcomingExcess: fixed(upcomingExcess), closable: fixed(closable),
     allocationSpend: fixed(ledger), planSpend: fixed(paid.plus(flexibleSpent).plus(outside)), ledger: fixed(cashLedger),

@@ -1,5 +1,24 @@
 # Decisions
 
+## 2026-12-29 — Dashboard V2
+
+Keep the existing theme and show the integrated spending estimate above
+alerts and monthly totals. Reuse the monthly projection for both sides of
+the balance explanation. Display the cash available after reservations
+before applying the zero floor. Exclude the previous month's earmarked
+savings from this month's deductions. Keep the confirmed closing figure
+for a closed month and the existing payday estimate when active.
+
+Fold lists longer than five visible rows by default. The list switch and
+individual group controls operate independently. Keep the surplus action
+and monthly report accessible while the list is folded.
+
+Use the same scoped expense maps for the total and category comparisons.
+Include all categories in the total. Require records in both windows and
+preserve the matched local dates for the current month. The top category
+link covers the full selected month. These summaries use local arithmetic
+without an external service, schema change or additional database query.
+
 ## 2026-12-29 — Public monthly plan and installable web app
 
 Use the same monthly projection and daily rounding for the November public

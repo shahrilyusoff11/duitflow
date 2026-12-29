@@ -178,6 +178,13 @@ Chromium and run `npx tsx scripts/render-app-icons.tsx`.
 
 ## Review a month in the signed-in app
 
+See Dashboard V2 on [phone](docs/screenshots/dashboard-v2-mobile.png)
+and [desktop](docs/screenshots/dashboard-v2-desktop.png) with synthetic records.
+For an integrated month, check **Baki selamat dibelanjakan** and the daily
+estimate first. The alerts link to bills, overdue debts and category limits.
+The summary separates recorded net income, income, expenses and savings
+contributions. Contributions are kept separate from recorded net income.
+
 The desktop sidebar has seven destinations, or eight with **Dompet** enabled.
 In the local desktop layout, the eye, language and theme controls share
 one row above your profile. Compare recent transactions with the category
@@ -235,9 +242,14 @@ using its local parser. The draft keeps the date in the form unless the
 sentence supplies a date. Expand **Projek & tag** to include optional
 comma-separated tags. Review the amount, category and date, then save.
 
-When a category has spending in both months, the dashboard can highlight
-the largest change in MYR and show its percentage. The current month uses
-the same number of elapsed days in both months. A completed savings goal
+Under **Trend enam bulan**, **Perbandingan belanja** compares total
+recorded spending and shows the difference in MYR and percent. For the
+current month the comparison runs through the same day in both months,
+capped at the end of the shorter month. Past months use full calendar
+months. The comparison needs spending on both sides and skips future
+months. The dashboard also highlights the largest change in MYR among
+categories with spending in both periods. Select the leading category
+to see its records for the selected month. A completed savings goal
 appears when a web or linked Telegram goal reaches its recorded target.
 
 On the dashboard, select the current month to see an estimated
@@ -264,22 +276,21 @@ Select **Simpan dan kira**. No salary history or wallet setup is needed.
 - For example, RM800 available on the 15th, RM100 due in bills and RM50
   set aside leave RM650 for the 10 days before payday on the 25th, or
   RM65 per day. The dashboard and Telegram `/ramal` use this estimate.
-- Start on any date after the first to see **Baki semasa** first, with
+- Start on any date after the first to see **Baki semasa** in the summary, with
   the start date and income and spending since then. For example, starting
   with RM800 and spending RM50 leaves RM750. Bills and reserves reduce the
   daily estimate only. Expand **Rekod separa bulan** to check recorded
   monthly net and open the full month's income or expense records.
 - Tap the estimate to review it or restart with a corrected balance. Starting
   over preserves the ledger. The estimate expires on payday and any saved
-  salary plan resumes. The current balance stays first until month end,
+  salary plan resumes. The current balance stays in the summary until month end,
   even if payday arrives earlier. Tap it to review or remove the starting
   balance.
 
 Starting on the first uses the regular dashboard. The regular monthly
 summary also returns automatically on the first day of the next Malaysian
-month. An active estimate continues below it until payday.
-On mobile the summary, optional salary allowance and wallet balances precede
-alerts and recent activity. Tap **Baki hari ini** in the wallet section to
+month. An active estimate continues until payday.
+Tap **Baki hari ini** in the wallet section to
 reveal the individual wallets. Overdue debts, budget warnings
 and bills due within two days or overdue appear together. Desktop also
 offers shortcuts to recent activity and spending by category or the trend.
@@ -528,10 +539,14 @@ source or link the receipt so it can be identified within the plan.
   down to the nearest sen. A separate payday estimate takes priority when
   active. **Baki bebas dijangka** remains visible for comparison. Closed
   months show the reviewed closing balance.
+  Expand **Kenapa baki saya macam ni?** to [review both calculations](docs/screenshots/dashboard-v2-calculation.png).
+  The safe amount uses the lower of the forecast and recorded funds
+  after outstanding commitments, with a minimum of zero.
 - On a phone, **Lihat pecahan bajet** expands the three-row summary to show
   unpaid amounts, remaining allocations and adjustments. Desktop shows
-  these details by default. Standalone items appear below the summary.
-  Tap a group to expand it. Each row shows planned and recorded amounts
+  these details by default. **Item bajet** collapses or expands the list.
+  Lists with more than five standalone items or group headings combined
+  start collapsed. Tap a group to expand it. Each row shows planned and recorded amounts
   and the difference. **Hampir habis** starts at 80% of a flexible item.
   Tap the item for payment, goal contribution or transaction options.
   **Ubah item** edits its name and planned amount, leaving its source,

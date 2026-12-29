@@ -54,7 +54,7 @@
   .dashboard-page .net-panel .mini-trend { width: 27%; }
   .dashboard-page .mini-trend polygon { display: block; }
   .dashboard-page .mini-trend polyline { stroke-width: 2.5; }
-  .month-overview:has(.daily-allowance):has(.overview-wallets) {
+  .month-overview:has(.daily-allowance + .overview-wallets) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.26fr);
     column-gap: var(--dashboard-gap);
   }

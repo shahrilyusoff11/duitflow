@@ -8,6 +8,34 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Dashboard V2 — 29 December 2026
+
+- [x] The [mobile](screenshots/dashboard-v2-mobile.png) and
+  [desktop](screenshots/dashboard-v2-desktop.png) dashboards lead with
+  safe spending for an integrated month. The [explanation](screenshots/dashboard-v2-calculation.png)
+  compares the plan with recorded funds after reservations. An active
+  payday estimate retains its own daily basis. Closed months show the
+  reviewed closing figure.
+- [x] Urgent links appear before the monthly budget. The summary includes
+  savings contributions. Users can collapse the list independently of
+  individual groups. Long lists start folded.
+- [x] The six-month trend includes a [spending comparison](screenshots/dashboard-v2-insights.png)
+  and a category link. Current-month comparisons use matching local days.
+  Tests cover February 29, missing baselines, different categories,
+  unreceived salary, a partial payment and the zero floor.
+- [x] An iPhone 13 WebKit profile displayed the expected safe amount,
+  comparison and privacy masks. With both the explanation and item list
+  open, the page fit 320, 375, 390, 430, 768 and 1024 CSS pixels.
+  Browser checks used synthetic sessions and an isolated database.
+- [x] Lint, type checking, the production build, 777 unit and integration
+  tests in 27 files and all 105 Playwright tests passed locally. One
+  desktop CRUD test timed out in the first targeted run. It passed in
+  isolation with the standard timeout, then in the full run using two
+  workers and a 65-second default timeout.
+- [x] The owner approved production publishing through the connected
+  main branch. This change uses the existing production schema and
+  configuration.
+
 ## Landing page, monthly demo and PWA — 29 December 2026
 
 - [x] Retained the illustrated wallet, colour palette, typography and
@@ -40,6 +68,21 @@ The hosted release offers DeepSeek Flash with per-user opt-in.
   through the existing Vercel connection. This release adds no migrations
   and uses the existing provider configuration. Follow the [GitHub checks](https://github.com/shahrilyusoff11/duitflow/actions?query=branch%3Amain)
   and [Vercel deployment](https://vercel.com/sy-74fc/duitflow/deployments).
+- [x] The canonical domain served [commit db994c4](https://github.com/shahrilyusoff11/duitflow/commit/db994c40fb8387c69417aa3b1a16c68973ffb49e)
+  from [deployment dpl_F9Tfi92xLtYgoJ8rRE5eiP9BVL3u](https://vercel.com/sy-74fc/duitflow/F9Tfi92xLtYgoJ8rRE5eiP9BVL3u).
+  Readiness returned 200. Anonymous dashboard and Settings requests
+  redirected to sign-in. The profile and webhook missing-secret checks
+  returned 401. The manifest, icon dimensions and service worker headers
+  passed on the public origin.
+- [x] Hosted desktop Chromium and iPhone 13 WebKit emulation opened the
+  updated demo from the landing page, showed the data-free offline screen
+  and reached sign-in on retry. Chromium reported no installability errors.
+  Neither browser reported a client exception. The Vercel runtime error
+  query returned zero entries in the five-minute check window.
+- [x] [GitHub Actions run 52497985695](https://github.com/shahrilyusoff11/duitflow/actions/runs/52497985695)
+  passed installation, schema validation and migrations on disposable
+  PostgreSQL, lint, type checking, 775 unit and integration tests, the
+  production build and all 103 Playwright tests.
 - [ ] Physical home screen installation, launch screen rendering and
   GitHub sign-in from the installed app remain unverified.
 

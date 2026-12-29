@@ -496,22 +496,34 @@ export async function getBudgetPlan(userId: string, month: string) {
   }, { isolationLevel: "RepeatableRead", timeout: 15000 });
 }
 
-async function spendingChange(tx: Prisma.TransactionClient, userId: string, period: string, spent: Map<string, string>, today: string) {
-  if (period <= "2000-01" || period > today.slice(0, 7) || !spent.size) return null;
+async function spendingInsights(tx: Prisma.TransactionClient, userId: string, period: string, spent: Map<string, string>, today: string) {
+  const empty = { comparison: null, change: null };
+  if (period <= "2000-01" || period > today.slice(0, 7) || !spent.size) return empty;
   const matched = period === today.slice(0, 7) ? matchedMonthRanges(today) : null;
   const prior = matched?.previous ?? monthRange(shiftMonth(period, -1));
   const previous = await categoryExpenses(tx, userId, prior.start, prior.end);
   const current = matched ? await categoryExpenses(tx, userId, matched.current.start, matched.current.end) : spent;
+  // Count every category in the total, including newly used and discontinued ones.
+  // Missing records on either side aren't evidence of a change in spending.
+  if (!current.size || !previous.size) return empty;
+  const sum = (rows: Map<string, string>) => Array.from(rows.values()).reduce((n, value) => n.plus(value), new Decimal(0));
+  const now = sum(current);
+  const then = sum(previous);
+  const delta = now.minus(then);
+  const comparison = {
+    current: now.toFixed(2), previous: then.toFixed(2), difference: delta.toFixed(2),
+    percent: delta.abs().mul(100).div(then).toFixed(1), days: matched?.days,
+  };
   // Compare only recorded categories with a real baseline. Rank by the absolute MYR change.
   const changes = Array.from(current, ([id, amount]) => {
     const before = new Decimal(previous.get(id) ?? 0);
     return { id, before, difference: new Decimal(amount).minus(before) };
   }).filter(item => item.before.gt(0) && !item.difference.isZero());
   const top = changes.sort((a, b) => b.difference.abs().cmp(a.difference.abs()) || a.id.localeCompare(b.id))[0];
-  if (!top) return null;
+  if (!top) return { comparison, change: null };
   const percent = top.difference.abs().times(100).div(top.before).toFixed(1);
-  if (percent === "0.0") return null;
-  return { categoryId: top.id, increased: top.difference.gt(0), percent, days: matched?.days };
+  const change = percent === "0.0" ? null : { categoryId: top.id, increased: top.difference.gt(0), percent, days: matched?.days };
+  return { comparison, change };
 }
 
 export async function getDashboard(userId: string, month: string, now = new Date()) {
@@ -526,7 +538,7 @@ export async function getDashboard(userId: string, month: string, now = new Date
     const spent = await categoryExpenses(tx, userId, start, end);
     const categories = await entryCategories(tx, userId);
     const today = todayInMalaysia(now);
-    const change = await spendingChange(tx, userId, period, spent, today);
+    const { change, comparison } = await spendingInsights(tx, userId, period, spent, today);
     const planning = today.startsWith(period) ? await readDashboardPlanning(tx, userId, today) : null;
     const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
     const daily = await tx.transaction.groupBy({ by: ["occurredOn", "type"], where: { userId, occurredOn: { gte: trendStart, lt: end } }, _sum: { amount: true }, _count: { _all: true } });
@@ -541,7 +553,7 @@ export async function getDashboard(userId: string, month: string, now = new Date
     const recent = await tx.transaction.findMany({ where: { userId, occurredOn: { gte: start, lt: end } }, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], take: 5 });
     const recordCount = daily.reduce((count, row) => row.occurredOn >= start ? count + row._count._all : count, 0);
     const { integrated, budgetActions } = await readDashboardMonth(tx, userId, period, today);
-    return { income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays, categories, recordCount, change,
+    return { income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays, categories, recordCount, change, comparison,
       reachedGoal: planning?.reachedGoal ?? false, planning, integrated, budgetActions,
       breakdown: Array.from(spent, ([categoryId, amount]) => ({ categoryId, name: categoryNames.get(categoryId)!, amount })),
       trend, recent: recent.map((row) => serializeTransaction({ ...row, category: { name: categoryNames.get(row.categoryId)! } })),

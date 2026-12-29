@@ -91,6 +91,8 @@ function Figures({ planned, actual, difference }: { planned: string; actual: str
 
 export function BudgetItems({ groups, transactions, categories, today, revision, month, closed, ...surplus }: Props) {
   const t = useTranslations();
+  const count = groups.reduce((total, group) => total + group.items.length, 0);
+  const [showList, setShowList] = useState(() => groups.reduce((total, group) => total + (group.name ? 1 : group.items.length), 0) <= 5);
   const [open, setOpen] = useState<string[]>([]);
   const [selected, select] = useState<{ item: Line; revision: string }>();
   const [notice, setNotice] = useState<{ id: string; text: string }>();
@@ -102,6 +104,12 @@ export function BudgetItems({ groups, transactions, categories, today, revision,
 
   return <>
     <DashboardSurplus key={revision} month={month} revision={revision} {...surplus} />
+    {count > 0 && <button type="button" className="allocation-toggle" aria-expanded={showList}
+      aria-controls="budget-list" onClick={() => setShowList(!showList)}>
+      <span>{t("Item bajet")} · {count}</span>
+      <span>{showList ? t("Tutup senarai") : t("Buka senarai")}<Icon name="chevron" size={16} /></span>
+    </button>}
+    <div id="budget-list" hidden={!showList || !count}>
     <table className="allocation-list" aria-label={t("Item bajet")}>
       <thead><tr><th>{t("Item atau kumpulan")}</th><th>{t("Dirancang")}</th><th>{t("Sebenar")}</th><th>{t("Baki peruntukan")}</th></tr></thead>
       {groups.map(group => {
@@ -131,6 +139,7 @@ export function BudgetItems({ groups, transactions, categories, today, revision,
         </tbody>;
       })}
     </table>
+    </div>
     {selected && <BudgetItemActions {...selected} today={today} month={month} closed={closed}
       categories={categories} transactions={transactions[selected.item.id] ?? []}
       close={() => select(undefined)} saved={text => { setNotice({ id: selected.item.id, text }); select(undefined); }} />}
