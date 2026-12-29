@@ -1,12 +1,18 @@
 # DuitFlow
 
-**Kewangan anda, di satu tempat.**
+**Dari hari gaji hingga hujung bulan.**
 
 DuitFlow helps people in Malaysia track spending, plan their salary, set
 savings goals, manage debts and split bills. Users can log transactions
 on the web or confirm them in a private Telegram chat. AI is optional.
 DuitFlow supports Bahasa Melayu and English, with MYR and Malaysian
 calendar dates in both languages.
+
+**Landing page and PWA update, 29 December 2026.** The updated
+[public demo](#explore-the-read-only-demo) shows a full monthly budget and
+daily spending estimate. The landing page and Settings offer
+[home screen installation](#install-duitflow). See the
+[release checks](docs/STATUS.md#landing-page-monthly-demo-and-pwa--29-december-2026).
 
 **Monthly budget update, 29 December 2026.** The monthly editor opens
 directly from **Bajet**. The release uses the reviewed
@@ -136,6 +142,39 @@ The screenshots use synthetic data from the local checkout. On the landing
 page, choose a month from June through November 2026 to compare the sample
 totals. **Lihat demo penuh** opens the November snapshot. Its six-month
 chart includes an expandable table of exact MYR values.
+
+The November example sets aside RM 1,275.40 for commitments, RM 700 for
+flexible spending and RM 450 for savings from RM 3,500 in planned pay.
+The remaining RM 1,074.60 gives RM 67.16 a day over 16 days, rounded down.
+Open each group to compare actual payments, expenses and goal contributions
+with the plan. The separate category alert for utilities leaves the plan
+unchanged. Under **Perancangan**, expand **Simpan lebihan** to see how
+RM 500 of October’s surplus counted towards a savings goal.
+
+## Install DuitFlow
+
+Run a production build on localhost with `npm run build` and
+`npm run start:local` for a disposable database, or use an HTTPS deployment
+that includes this update. Open **Pasang DuitFlow** on the landing page
+or in **Tetapan**.
+
+- On Android, confirm the install prompt or use Chrome’s **Add to Home screen** menu.
+- On iPhone or iPad, use Safari’s **Share → Add to Home Screen**. Enable
+  **Open as Web App** when offered, then tap **Add**.
+- On desktop, use the browser’s installation option where available.
+
+The icon launches the protected dashboard. A valid session is required,
+so a new installation may ask you to sign in. The app needs an internet
+connection to read or save records. After the first online visit, a
+failed page load can show a [retry screen](docs/screenshots/pwa-offline.png).
+Reconnect and tap **Cuba lagi**. Quick entry keeps the unsent amount in the
+open form if the browser reports it is offline. Submit it yourself after
+reconnecting. No background sync, transaction queue or push notifications
+are enabled. The service worker never saves pages or records to Cache Storage.
+
+The worker runs in production builds only. To regenerate the wallet icons
+and portrait launch screens from the existing logo, install Playwright’s
+Chromium and run `npx tsx scripts/render-app-icons.tsx`.
 
 ## Review a month in the signed-in app
 

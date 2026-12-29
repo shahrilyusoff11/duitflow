@@ -34,6 +34,11 @@
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--dm), sans-serif; -webkit-font-smoothing: antialiased; }
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+body:has(.home, .demo-main, .signin-page) { padding-bottom: env(safe-area-inset-bottom); }
+@media (pointer: coarse) {
+  body :is(input:not([type=radio],[type=checkbox]), select, textarea) { font-size: max(16px, 1em); }
+}
 ::selection { background: var(--sun); color: var(--ink); }
 a { color: inherit; text-decoration: none; }
 :where(a, button, input, select, summary, [tabindex]):focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }

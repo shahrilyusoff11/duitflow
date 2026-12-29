@@ -9,7 +9,8 @@ import { LanguageToggle } from "@/components/language";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Icon } from "@/components/icon";
 import { Summary } from "@/components/finance/summary";
-import { DailyAllowance, PlanningOverview } from "@/components/finance/planning-overview";
+import { PlanningOverview } from "@/components/finance/planning-overview";
+import { MonthlyOverview } from "@/components/finance/monthly-overview";
 import { BudgetStatus, ExpenseBreakdown, TrendChart } from "@/components/finance/views";
 import { getDemoSnapshot } from "@/lib/demo/snapshot";
 import { displayDate } from "@/lib/finance/dates";
@@ -26,13 +27,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function DemoPage() {
   const t = await getTranslations();
   const demo = getDemoSnapshot(t.language);
-  const { salary, bill, annual } = demo;
+  const { plan, bill, annual, closing } = demo;
   const project = demo.records.filter(row => row.tag === "#Melaka");
   const projectTotal = project.reduce((total, row) => total.plus(row.amount), new Decimal(0));
   const calculations = [
-    [t("Gaji dirancang"), salary.salary], [t("Belanja direkod"), demo.expense],
-    [bill.name + " · " + displayDate(bill.date, t.locale), bill.amount],
-    [t("Simpanan bulanan"), salary.savings], [t("Peruntukan"), salary.reserved], [t("Baki bebas"), salary.remaining],
+    [t("Gaji dirancang"), plan.salary], [t("Komitmen tetap"), plan.committed],
+    [t("Bajet fleksibel"), plan.flexible], [t("Simpanan bulanan"), plan.savings], [t("Baki selamat dibelanjakan"), plan.safe],
   ];
   return <>
     <a className="skip-link" href="#kandungan">{t("Langkau ke kandungan")}</a>
@@ -58,18 +58,39 @@ export default async function DemoPage() {
         <p>{t("Semua angka dan catatan di sini ialah data rekaan. Tiada akaun diperlukan.")}</p>
       </div>
       <section id="ringkasan" aria-labelledby="ringkasan-title" className="demo-section">
-        <h2 className="section-title" id="ringkasan-title">{t("Ringkasan November 2026")}</h2>
-        <Summary totals={demo} period={demo.period} level={3} />
-        <DailyAllowance salary={salary} demo />
+        <h2 className="section-title" id="ringkasan-title">{t("Ringkasan November 2026")} <small>{displayDate(demo.today, t.locale)}</small></h2>
+        <MonthlyOverview plan={plan} demo>
+          <div className="demo-items">
+            {plan.groups.map(group => <details key={group.name}>
+              <summary>{group.name}<Icon name="chevron" size={16} /></summary>
+              <div className="integrated-table">
+                <table aria-label={group.name}>
+                  <thead><tr><th>{t("Item")}</th><th>{t("Dirancang")}</th><th>{t("Sebenar")}</th><th>{t("Baki peruntukan")}</th></tr></thead>
+                  <tbody>{group.items.map(item => <tr key={item.id}>
+                    <th scope="row">{item.name}
+                      {item.id === "internet" && <small>{displayDate(bill.date, t.locale)}</small>}
+                      {item.checked && <small><Icon name="check" size={14} />{item.saving ? t("Sudah disimpan") : t("Sudah dibayar")}</small>}
+                    </th>
+                    <td data-label={t("Dirancang")}>{formatMyr(item.planned)}</td>
+                    <td data-label={t("Sebenar")}>{formatMyr(item.actual)}</td>
+                    <td data-label={t("Baki peruntukan")}>{formatMyr(item.difference)}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>
+            </details>)}
+          </div>
+        </MonthlyOverview>
         <details className="demo-note">
           <summary>{t("Bagaimana anggaran ini dikira?")}<Icon name="chevron" /></summary>
           <dl>{calculations.map(([label, amount], index) => <div key={label}><dt>{label}</dt>
             <dd>{index > 0 && index < calculations.length - 1 && "− "}{formatMyr(amount)}</dd></div>)}</dl>
-          <p>{t("Baki bebas dibahagi dengan {0} hari yang tinggal, termasuk hari ini. Bil akan datang belum dikira sebagai belanja.", salary.days)}</p>
+          <p>{t("Dalam contoh ini, belanja yang direkodkan sudah termasuk dalam peruntukan. Gaji yang dirancang kekal sama walaupun ada pendapatan sambilan.")}</p>
+          <p>{t("Bahagikan {0} dengan baki {1} hari termasuk hari ini. Anggarannya {2} sehari hingga akhir bulan.", formatMyr(plan.safe), plan.days, formatMyr(plan.daily))}</p>
         </details>
+        <Summary totals={demo} period={demo.period} level={3} />
       </section>
       <section id="perancangan" className="demo-section" aria-labelledby="demo-planning">
-        <h2 id="demo-planning" className="section-title">{t("Perancangan")} <small>{displayDate(demo.today, t.locale)}</small></h2>
+        <h2 id="demo-planning" className="section-title">{t("Perancangan")}</h2>
         <div className="demo-plans">
           <section className="account-card demo-wallets">
             <h3><Icon name="wallet" size={20} />{t("Baki dompet")}</h3>
@@ -77,6 +98,15 @@ export default async function DemoPage() {
           </section>
           <PlanningOverview data={demo} demo />
         </div>
+        <details className="demo-note">
+          <summary>{t("Simpan lebihan")} · {t("Oktober 2026")}<Icon name="chevron" /></summary>
+          <p>{t("Selepas semua komitmen Oktober selesai, sebahagian lebihan direkodkan dalam tabung. DuitFlow tidak memindahkan wang.")}</p>
+          <dl>
+            <div><dt>{t("Lebihan Oktober")}</dt><dd>{formatMyr(closing.surplus)}</dd></div>
+            <div><dt>{demo.goals[0].name}</dt><dd>− {formatMyr(closing.saved)}</dd></div>
+            <div><dt>{t("Baki akhir bulan")}</dt><dd>{formatMyr(closing.remaining)}</dd></div>
+          </dl>
+        </details>
         <details className="demo-note">
           <summary>{t("Contoh pecah bil")}<Icon name="chevron" /></summary>
           <p>{t("Anda bayar RM37.50 untuk tiga orang. Bahagian anda RM12.50 direkod sebagai belanja. Dua rakan masing-masing berhutang RM12.50, jadi anda akan terima RM25.00.")}</p>
@@ -106,6 +136,7 @@ export default async function DemoPage() {
       </section>
       <section id="bajet" aria-labelledby="bajet-title" className="demo-section">
         <h2 className="section-title" id="bajet-title">{t("Bajet contoh")}</h2>
+        <p className="demo-limits-note">{t("Had kategori ini memberi amaran tanpa menolak wang sekali lagi. Contohnya, bil utiliti sudah diperuntukkan dalam bajet bulanan tetapi melebihi had kategori Bil.")}</p>
         <div className="demo-budget-grid">{demo.budgets.map((budget) => <article className="account-card" key={budget.id}><h3><CategoryMark name={budget.categoryName} />{t.category(budget.categoryName, budget.categoryId)}</h3><BudgetStatus budget={budget} /></article>)}</div>
       </section>
       <section id="transaksi" aria-labelledby="transaksi-title" className="demo-section account-card">

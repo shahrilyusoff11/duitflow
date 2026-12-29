@@ -105,6 +105,10 @@ export function QuickTransaction({ categories, today, period, floating = false, 
       <form method="post" className="finance-form" aria-busy={pending} onSubmit={(event) => {
         event.preventDefault();
         if (pending || checkingDay || event.currentTarget.querySelector('.phrase-entry[data-open="true"]')) return;
+        if (!navigator.onLine) {
+          setError(t("Tiada internet. Sambung semula sebelum menyimpan perubahan."));
+          return;
+        }
         const form = new FormData(event.currentTarget);
         setError("");
         startSaving(async () => {

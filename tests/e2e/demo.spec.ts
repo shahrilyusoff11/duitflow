@@ -23,7 +23,8 @@ test("public demo shows exact synthetic totals and remains read-only", async ({ 
   await expect(page.locator(".record-amount").first()).toContainText("−RM 12.50");
   await expect(page.getByRole("progressbar", { name: "Penggunaan bajet Makanan" })).toHaveAttribute("value", "88.1");
   await expect(page.locator("#bajet")).toContainText("−RM 20.00");
-  await expect(page.locator(".daily-allowance")).toContainText("RM 67.16");
+  await expect(page.locator(".integrated-hero")).toContainText("RM 67.16");
+  await expect(page.locator(".integrated-hero strong")).toHaveText("RM 1,074.60");
   await expect(page.locator(".demo-wallets dd")).toHaveCount(3);
   await expect(page.getByRole("progressbar", { name: "Dana kecemasan" })).toHaveAttribute("value", "75");
   await expect(page.locator(".overview-debts")).toContainText("RM 25.00");
@@ -47,13 +48,25 @@ test("public demo shows exact synthetic totals and remains read-only", async ({ 
   await page.getByText("Contoh pecah bil", { exact: true }).press("Enter");
   await expect(page.getByText(/Anda bayar RM37.50/)).toBeVisible();
   await page.getByText("Bagaimana anggaran ini dikira?").click();
-  await expect(page.locator("#ringkasan dl")).toContainText("RM 1,074.60");
+  await expect(page.locator("#ringkasan .demo-note dl")).toContainText("RM 1,074.60");
+  await expect(page.locator("#ringkasan .demo-note")).toContainText("16 hari");
+  await page.locator(".demo-items summary").first().press("Enter");
+  const fixed = page.getByRole("table", { name: "Komitmen tetap" });
+  await expect(fixed.getByRole("row").filter({ hasText: "Internet rumah" })).toContainText("RM 89.90");
+  await expect(fixed.getByRole("row").filter({ hasText: "Bil utiliti" })).toContainText("Sudah dibayar");
+  await page.locator(".demo-items summary").nth(1).click();
+  await expect(page.getByRole("table", { name: "Bajet fleksibel" })).toContainText("RM 440.50");
+  await page.locator(".demo-items summary").last().click();
+  await expect(page.getByRole("table", { name: "Simpanan" })).toContainText("RM 300.00");
+  await page.getByText(/Simpan lebihan · Oktober/).click();
+  await expect(page.locator("#perancangan .demo-note dl")).toContainText("RM 969.50");
   await page.locator("#analisis summary").filter({ hasText: "#Melaka" }).click();
   await expect(page.locator("#analisis details[open] dl")).toContainText("RM 83.00");
   if (testInfo.project.name.startsWith("mobile")) {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-    await expect(page.locator(".daily-allowance strong")).toBeVisible();
+    await expect(page.locator(".breakdown-compact")).toBeVisible();
+    await expect(fixed).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("demo-small.png"), fullPage: true, scale: "css" });
     expect(await page.locator(".record-amount strong").evaluateAll(rows => rows.every(el =>
       el.getBoundingClientRect().height <= Number(getComputedStyle(el).lineHeight.replace("px", ""))))).toBe(true);

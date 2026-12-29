@@ -8,6 +8,41 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Landing page, monthly demo and PWA — 29 December 2026
+
+- [x] Retained the illustrated wallet, colour palette, typography and
+  appearance controls. The [landing page](screenshots/landing-mobile.png)
+  highlights daily spending, planning and optional Telegram entry.
+  The [demo](screenshots/demo-mobile.png) renders the integrated dashboard
+  with invented records, expandable items and a past surplus example.
+  It has no write controls, session or connected services.
+- [x] The standalone app starts at the existing protected dashboard.
+  Installation is available on the landing page and in Settings. The
+  [iPhone instructions](screenshots/pwa-iphone.png) show the Safari path.
+  The [offline page](screenshots/pwa-offline.png) uses no account data.
+  See the [installation guide](../README.md#install-duitflow).
+- [x] In a local production build, Chromium’s installability check returned
+  no errors. A Pixel 7 Chromium profile and an iPhone 13 WebKit profile
+  showed the BM and English instructions and followed the estimate link
+  to the matching demo. Expanded items fit at 320, 375, 390, 430, 768 and
+  1024 CSS pixels in both engines.
+- [x] Browser fixtures verified the icon and launch image dimensions,
+  simulated a one-time install prompt and standalone detection, and
+  exercised offline quick entry, navigation and retry. The worker had
+  no Cache Storage entries and a session removed before reconnecting
+  was redirected to sign-in.
+- [x] WebKit also returned the offline screen with HTTP 503 and sent
+  an anonymous retry to sign-in. After restoring clearance for the
+  sticky Save button at 390 × 410, the production build, lint, type
+  checking, 775 unit and integration tests in 27 files and all 103
+  Playwright tests passed locally with disposable fixtures.
+- [x] The owner approved the GitHub push and production deployment
+  through the existing Vercel connection. This release adds no migrations
+  and uses the existing provider configuration. Follow the [GitHub checks](https://github.com/shahrilyusoff11/duitflow/actions?query=branch%3Amain)
+  and [Vercel deployment](https://vercel.com/sy-74fc/duitflow/deployments).
+- [ ] Physical home screen installation, launch screen rendering and
+  GitHub sign-in from the installed app remain unverified.
+
 ## Compact integrated Dashboard and surplus contributions — 29 December 2026
 
 - [x] Dashboard highlights safe spending and keeps the projected balance

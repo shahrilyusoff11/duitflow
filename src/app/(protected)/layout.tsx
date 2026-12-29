@@ -1,5 +1,4 @@
 import { getTranslations } from "@/lib/i18n/server";
-import type { Viewport } from "next";
 import { listEntryCategories } from "@/lib/finance/dal";
 import { todayInMalaysia } from "@/lib/finance/dates";
 import { WalletProvider } from "@/components/finance/wallet-select";
@@ -13,8 +12,6 @@ import { cookies } from "next/headers";
 import { PrivacyProvider, PrivacyToggle } from "@/components/finance/privacy";
 import { FinanceNavigation, ProfileMenu } from "@/components/finance/navigation";
 import { requirePageUser } from "@/lib/auth/session";
-
-export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
   const t = await getTranslations();

@@ -50,10 +50,17 @@ Both detail views show tags and respect the wallet visibility setting.
 The annual report uses the same yellow for net as the dashboard. The
 chart staggers month labels when space is tight and keeps all 12 visible.
 The skip link goes directly to the main content. The month picker supports
-the keyboard and Escape. The landing page links budget, savings and annual
-examples to corresponding demo sections. The demo uses a fixed set of
-synthetic examples. Expand the calculation, split bill, annual report and
-project details without signing in or changing data.
+the keyboard and Escape. The landing page links the safe-to-spend estimate,
+category budget, wallet balance and annual report to the demo. Expand
+the integrated budget groups, daily calculation, past surplus, split bill,
+annual report and project details without signing in or changing data.
+All examples use a fixed set of synthetic records.
+
+The install panel uses the existing wallet mark on yellow. It appears on
+the landing page and in Settings when outside the installed app. The
+[iPhone guide](screenshots/pwa-iphone.png) follows the selected web language.
+Launch screens use the same cream paper and display face as the website.
+The navigation and quick-entry sheet account for mobile safe areas.
 
 ## Appearance and motion
 

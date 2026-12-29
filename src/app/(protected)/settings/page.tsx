@@ -1,6 +1,7 @@
 import { getTranslations } from "@/lib/i18n/server";
 import { WalletSwitch } from "../wallets/controls";
 import { Icon } from "@/components/icon";
+import { InstallApp } from "@/components/install-app";
 import { requirePageUser } from "@/lib/auth/session";
 import { isTelegramConfigured } from "@/lib/config/telegram";
 import { getTelegramSettings } from "@/lib/telegram/dal";
@@ -40,6 +41,7 @@ export default async function SettingsPage() {
           <a href="#perbualan"><Icon name="book" />{t("Mod perbualan")}</a>
           <a href="#sembang"><Icon name="chat" />{t("Sembang bebas")}</a>
         </nav>
+        <InstallApp compact />
       </div>
       <WalletSwitch />
       <section id="telegram" className="account-card" aria-label={t("Sambungan Telegram")}>

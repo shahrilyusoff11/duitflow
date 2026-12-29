@@ -1,5 +1,13 @@
 # Phase 5 deployment runbook — complete
 
+**Landing page, demo and PWA, 29 December 2026.** Push the reviewed change
+to the connected `main` branch after local checks. This release uses the
+existing schema and environment. Verify that the canonical domain serves
+the new landing page, read-only demo, manifest, service worker and icons.
+Check anonymous dashboard redirects, offline retry, readiness and the
+webhook missing-secret response. The preceding production deployment was
+`a166a68` (`dpl_2WYWinUA3HpHZPCckDqTLVVFmFfw`).
+
 **Compact Dashboard and surplus contributions, 29 December 2026.** Apply
 `20261229000001_surplus_contributions` through Prisma on the direct Neon
 production connection before pushing to the connected `main` branch.

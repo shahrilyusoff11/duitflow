@@ -56,7 +56,7 @@ test("Malay landing page supports keyboard navigation and working section links"
   await waitForArtwork(page);
   await page.screenshot({ path: testInfo.outputPath("landing.png"), fullPage: true, scale: "css", animations: "disabled" });
   await expect(page.locator("html")).toHaveAttribute("lang", "ms-MY");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Kewangan anda,");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Dari hari gaji hingga hujung bulan.");
   await expect(page.getByText("Data rekaan", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Teroka demo", exact: false }).first()).toHaveAttribute("href", "/demo");
   await page.keyboard.press("Tab");
@@ -65,8 +65,13 @@ test("Malay landing page supports keyboard navigation and working section links"
   await expect(page).toHaveURL(/#kandungan$/);
   const preview = page.getByRole("group", { name: "Pilih bulan demo" });
   const net = page.locator(".net-panel .metric-amount");
+  const safe = page.locator(".preview-safe");
+  await expect(safe).toHaveAttribute("href", "/demo#ringkasan");
+  await expect(safe).toContainText("RM 1,074.60");
+  await expect(safe).toContainText("RM 67.16");
   await expect(net).toHaveText("RM 3,104.50");
   await preview.getByRole("button", { name: "Jun 2026" }).press("Enter");
+  await expect(safe).toHaveCount(0);
   await expect(net).toHaveText("RM 1,359.70");
   await expect(page.locator(".flow-income")).not.toContainText("Bulan lalu");
   const october = preview.getByRole("button", { name: "Oktober 2026" });
@@ -78,9 +83,12 @@ test("Malay landing page supports keyboard navigation and working section links"
     await page.setViewportSize({ width: 320, height: 720 });
     await page.screenshot({ path: testInfo.outputPath("landing-small.png"), fullPage: true, scale: "css" });
   }
-  await page.getByRole("link", { name: "Lihat cara ia berfungsi" }).click();
-  await expect(page).toHaveURL(/#cara$/);
-  await expect(page.getByRole("heading", { name: "Dari hari gaji hingga hujung bulan." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Mula sekarang" })).toHaveAttribute("href", "/sign-in");
+  if (!testInfo.project.name.startsWith("mobile")) {
+    await page.getByRole("link", { name: "Cara kerja" }).click();
+    await expect(page).toHaveURL(/#cara$/);
+  }
+  await expect(page.getByRole("heading", { name: "Satu gaji, banyak tujuan." })).toBeVisible();
   await expect(page.locator(".sample-thread")).toContainText("Anda menekan Sahkan");
   await expect(page.locator(".step-grid a")).toHaveCount(3);
   await expect(page.locator(".step-grid a").nth(1)).toHaveAttribute("href", "/demo#perancangan");
@@ -96,7 +104,7 @@ test("missing pages offer a Malay recovery path", async ({ page }) => {
   await page.goto("/halaman-tidak-wujud");
   await expect(page.getByRole("heading", { name: "Tiada di sini." })).toBeVisible();
   await page.getByRole("link", { name: "Kembali ke halaman utama", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Kewangan anda,");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Dari hari gaji");
 });
 
 test("anonymous visitors cannot access the dashboard or profile", async ({ page, request }) => {

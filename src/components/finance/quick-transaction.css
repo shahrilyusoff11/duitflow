@@ -101,7 +101,8 @@ body:has(.quick-entry[open]) { overflow: hidden; }
 }
 .entry-receipt time { white-space: nowrap; font-weight: 700; }
 .entry-receipt a { display: block; text-decoration: underline; color: #ffcfb6; padding-block: 6px; }
-.transaction-sheet { scroll-padding-block: 12px 80px; }
+/* Leave room for the sticky action row when revealing a validation error. */
+.transaction-sheet { scroll-padding-block: 12px calc(80px + env(safe-area-inset-bottom)); }
 .transaction-sheet .finance-form fieldset { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
 .transaction-sheet fieldset > * { grid-column: 1 / -1; min-width: 0; }
 .transaction-sheet fieldset > .entry-amount { grid-area: 1 / 1; }
@@ -124,7 +125,8 @@ body:has(.quick-entry[open]) { overflow: hidden; }
   .entry-receipt { bottom: calc(88px + env(safe-area-inset-bottom)); }
   .transaction-sheet {
     padding: 12px 16px max(16px, env(safe-area-inset-bottom));
-    max-height: calc(100dvh - 10px);
+    max-height: calc(100dvh - 10px - env(safe-area-inset-top));
+    max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
   }
   .transaction-sheet h2 { font-size: clamp(21px, 5.8vw, 26px); }
   .transaction-sheet header { gap: 4px; }

@@ -8,6 +8,7 @@ import { Icon } from "@/components/icon";
 import { Summary } from "@/components/finance/summary";
 import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { MonthPreview } from "@/components/finance/month-preview";
+import { InstallApp } from "@/components/install-app";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { getDemoSnapshot } from "@/lib/demo/snapshot";
 import "./landing.css";
@@ -18,18 +19,19 @@ export default async function Home() {
     [t("Boleh cuba tanpa akaun?"), t("Boleh. Demo memaparkan rekod rekaan yang boleh anda terokai tanpa log masuk. Gunakan akaun GitHub untuk menyimpan rekod sendiri.")],
     [t("Perlu sambungkan akaun bank?"), t("Tidak. Anda sendiri yang merekodkan pendapatan dan perbelanjaan. DuitFlow tidak mengakses akaun bank anda atau membuat bayaran.")],
     [t("Adakah Telegram wajib?"), t("Tidak. Anda boleh mengurus semua transaksi, bajet dan bil di web. Jika anda lebih suka mencatat melalui chat, pautkan bot di Tetapan.")],
-    [t("Bila AI digunakan?"), t("AI hanya digunakan jika anda mengaktifkannya di Tetapan. Anda boleh terus mencatat belanja dan menyemak bajet tanpa AI.")],
-    [t("Bagaimana anggaran harian dikira?"), t("DuitFlow menolak belanja, bil belum dibayar, simpanan dan peruntukan daripada gaji yang dirancang. Bakinya dibahagi dengan bilangan hari sebelum gaji seterusnya.")],
+    [t("Bagaimana anggaran harian dikira?"), t("Untuk bajet bersepadu, DuitFlow mengambil kira duit yang sudah diterima dan memperuntukkan wang untuk komitmen, belanja fleksibel dan simpanan. Baki selamat dibahagi dengan bilangan hari hingga akhir bulan, termasuk hari ini.")],
+    [t("Boleh mula di tengah bulan?"), t("Boleh. Masukkan baki hari ini dan tarikh gaji seterusnya untuk menganggarkan belanja harian selepas menolak bil dan wang yang ingin diketepikan.")],
+    [t("Bila AI digunakan?"), t("Jika tersedia untuk akaun anda, AI hanya digunakan selepas anda memberikan persetujuan di Tetapan. Anda boleh mencatat belanja dan menyemak bajet tanpa AI.")],
     [t("Bagaimana bil berulang dikira?"), t("Bil yang dijadualkan muncul dalam senarai bil akan datang. Amaun hanya dikira sebagai perbelanjaan selepas anda mengesahkan rekod bayaran.")],
   ];
   const demo = getDemoSnapshot(t.language);
-  const goal = demo.goals[0];
+  const wallet = demo.wallets[1];
   const features = [
-    { icon: "wallet", title: t("Urus belanja harian"), text: t("Catat transaksi mengikut dompet. Semak bil akan datang dan lihat berapa banyak bajet yang masih ada."),
+    { icon: "calendar", title: t("Susun bajet bulanan"), text: t("Asingkan gaji untuk bil, belanja harian dan simpanan. Bandingkan jumlah yang dirancang dengan belanja sebenar."),
       label: demo.budgets[0].categoryName, value: formatMyr(demo.budgets[0].remaining), detail: t("Baki bajet"), href: "/demo#bajet" },
-    { icon: "sparkle", title: t("Rancang gaji"), text: t("Asingkan simpanan dan semak anggaran belanja sehari. Pecah bil bersama rakan dan pantau baki hutang."),
-      label: goal.name, value: goal.percent + "%", detail: t("Tabung simpanan"), href: "/demo#perancangan" },
-    { icon: "chart", title: t("Semak aliran duit"), text: t("Kumpulkan transaksi dengan tag projek, bandingkan belanja dalam laporan tahunan dan import atau eksport fail CSV."),
+    { icon: "wallet", title: t("Jejak setiap dompet"), text: t("Rekod tunai, akaun bank dan e-dompet secara manual dengan Multi-Wallet. Pecah bil dengan rakan dan semak baki hutang."),
+      label: wallet.name, value: formatMyr(wallet.balance), detail: t("Baki dompet"), href: "/demo#perancangan" },
+    { icon: "chart", title: t("Tutup bulan"), text: t("Rekod lebihan ke dalam tabung. Semak belanja mengikut projek, bandingkan laporan tahunan atau eksport rekod ke CSV."),
       label: t("Pendapatan bersih"), value: formatMyr(demo.annual.net), detail: t("Laporan tahunan") + " · 2026", href: "/demo#analisis" },
   ] as const;
   return <>
@@ -52,15 +54,15 @@ export default async function Home() {
     <main id="kandungan" tabIndex={-1} className="home">
       <section className="hero wrap" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <h1 id="hero-title">{t("Kewangan anda,")}<br /><em>{t("di satu")} <span>{t("tempat.")}
+          <h1 id="hero-title">{t("Dari hari gaji")} <br /><em>{t("hingga hujung")} <span>{t("bulan.")}
             <svg viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true">
               <path d="M2 19C42 5 183-5 280 7Q301 11 293 14C192 7 103 14 20 22Q-3 25 2 19Z" fill="currentColor"/>
             </svg>
           </span></em></h1>
-          <p>{t("Catat belanja di web atau Telegram. Rancang gaji, urus hutang dan pantau simpanan anda hingga ke sasaran.")}</p>
+          <p>{t("Rancang bajet, urus komitmen dan lihat berapa yang boleh anda belanjakan setiap hari. Catat belanja di web atau Telegram.")}</p>
           <div className="hero-actions">
             <Link className="button" href="/demo">{t("Teroka demo")} <Icon name="arrow" size={22} /></Link>
-            <a className="hero-secondary" href="#cara"><Icon name="down" size={19} />{t("Lihat cara ia berfungsi")}</a>
+            <Link className="hero-secondary" href="/sign-in">{t("Mula sekarang")}<Icon name="outward" size={19} /></Link>
           </div>
         </div>
         <Image className="hero-art" src="/wallet.png" alt="" width={1452} height={1083} sizes="(max-width: 760px) 80vw, (max-width: 1350px) 42vw, 555px" preload />
@@ -74,10 +76,18 @@ export default async function Home() {
           </div>
           <MonthPreview months={demo.trend.map(({ month, income, expense }, index) => ({
             period: month,
-            summary: <Summary level={3} period={month} totals={{
-              income, expense, net: new Decimal(income).minus(expense).toFixed(2),
-              trend: demo.trend.slice(0, index + 1),
-            }} />,
+            summary: <>
+              {month === demo.period && <Link className="preview-safe" href="/demo#ringkasan">
+                <Icon name="calendar" size={22} />
+                <span>{t("Baki selamat dibelanjakan")} <b>{formatMyr(demo.plan.safe)}</b></span>
+                <span><strong>{formatMyr(demo.plan.daily)}</strong> {t("sehari hingga akhir bulan")}</span>
+                <Icon name="arrow" size={21} />
+              </Link>}
+              <Summary level={3} period={month} totals={{
+                income, expense, net: new Decimal(income).minus(expense).toFixed(2),
+                trend: demo.trend.slice(0, index + 1),
+              }} />
+            </>,
           }))} />
           <div className="preview-footer">
             <span>{t("Jun – Nov 2026")}</span>
@@ -86,7 +96,7 @@ export default async function Home() {
         </div>
       </section>
       <section id="cara" className="how wrap" aria-labelledby="how-title">
-        <h2 id="how-title">{t("Dari hari gaji")} <em>{t("hingga hujung bulan.")}</em></h2>
+        <h2 id="how-title">{t("Satu gaji,")} <em>{t("banyak tujuan.")}</em></h2>
         <div className="step-grid">{features.map(({ icon, title, text, label, value, detail, href }) => <article key={icon}>
           <span><Icon name={icon} size={28} /></span>
           <h3>{title}</h3><p>{text}</p>
@@ -101,7 +111,7 @@ export default async function Home() {
           <span><Icon name="chat" size={21} /> Telegram</span>
           <h2 id="chat-title">{t("Baru lepas makan?")} {t("Terus catat.")}</h2>
           <p>{t("Taip dalam chat peribadi dan semak butiran sebelum tekan Sahkan. Anda juga boleh tanya berapa banyak yang sudah dibelanjakan.")}</p>
-          <p>{t("Aktifkan AI jika anda mahu pembantu memahami soalan yang lebih bebas.")}</p>
+          <p>{t("Telegram ialah pilihan. Semua rekod juga boleh diurus di web.")}</p>
         </div>
         <figure className="sample-thread">
           <figcaption>{t("Contoh perbualan")}</figcaption>
@@ -112,6 +122,7 @@ export default async function Home() {
           <p><b>DuitFlow</b>{t("Anda dah belanja {0} bulan ini.", formatMyr(demo.expense))}</p>
         </figure>
       </section>
+      <div className="wrap"><InstallApp /></div>
       <section id="soalan" className="faq wrap" aria-labelledby="faq-title">
         <h2 id="faq-title">{t("Soalan lazim")}</h2>
         <div>{questions.map(([question, answer]) =>

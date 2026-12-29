@@ -15,8 +15,8 @@ function Money({ value }: { value: string }) {
   return <PrivateAmount>{formatMyr(value)}</PrivateAmount>;
 }
 
-export async function MonthlyOverview({ plan, showDaily = true, limits = false, openReport = false, children }: {
-  plan: IntegratedReport; showDaily?: boolean; limits?: boolean; openReport?: boolean;
+export async function MonthlyOverview({ plan, showDaily = true, limits = false, openReport = false, demo = false, children }: {
+  plan: IntegratedReport; showDaily?: boolean; limits?: boolean; openReport?: boolean; demo?: boolean;
   children?: React.ReactNode;
 }) {
   const t = await getTranslations();
@@ -49,7 +49,8 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
   return <section className="integrated-overview" aria-label={title}>
     <header data-dashboard={dashboard}><strong><Icon name="calendar" />
       <span>{t("Bajet bersepadu")}<span className="overview-month">{month}</span></span></strong>
-      <Link className="inline-link" prefetch={false} href={href}>{t("Lihat bajet penuh")}<Icon name="arrow" size={16} /></Link>
+      {demo ? <a className="inline-link" href="#bajet">{t("Had kategori")}<Icon name="down" size={16} /></a>
+        : <Link className="inline-link" prefetch={false} href={href}>{t("Lihat bajet penuh")}<Icon name="arrow" size={16} /></Link>}
     </header>
     <div className="integrated-figures" data-dashboard={dashboard}>
       <div className="integrated-hero" data-low={primary.startsWith("-")}>
@@ -74,7 +75,7 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
             [t("Simpanan"),plan.savings,plan.saved]].map(([label, planned, used]) =>
               <tr key={label}><th scope="row">{label}</th><td><Money value={planned} /></td><td><Money value={used} /></td></tr>)}</tbody>
         </table>
-        <BreakdownToggle />
+        {!demo && <BreakdownToggle />}
         <div id="dashboard-breakdown">{adjustments}{breakdown}</div>
       </> : adjustments}
     </div>

@@ -419,6 +419,18 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] The local landing page and read-only demo show the same safe-to-spend
+  balance and daily estimate. The example includes commitments, flexible
+  allocations, savings, category alerts and an October surplus. Synthetic
+  checks cover both languages and phone and desktop layouts.
+- [x] The local production build includes a standalone manifest, icons,
+  portrait startup images, installation controls on the landing page and
+  in Settings, and a network-only worker with an offline retry page.
+  Local browser checks cover the dashboard session gate, offline launch,
+  retry, quick entry and installation guidance. See [evidence](docs/STATUS.md).
+- [ ] Confirm home screen installation, launch, GitHub sign-in and offline
+  recovery on physical Android and iOS devices after release.
+
 - [x] The integrated Dashboard prioritises safe spending and a compact mobile breakdown. A past month's surplus can be saved from the Dashboard or the closing review. Local tests cover the remaining balance, goal limits, replay, reopening, cross-user access and Telegram unlinking. See [usage](README.md#bill-settlement-and-month-end).
 
 - [x] Integrated dashboard rows show standalone items and expandable groups, planned and actual amounts, balances and status. Local checks cover quick edits, receipts, partial bills, goal deposits, masking and two items sharing a category. Closed and stale plans reject quick edits.

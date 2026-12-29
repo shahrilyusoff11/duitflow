@@ -1,5 +1,27 @@
 # Decisions
 
+## 2026-12-29 — Public monthly plan and installable web app
+
+Use the same monthly projection and daily rounding for the November public
+sample as for the integrated dashboard. Only the invented snapshot supplies
+the inputs. The demo uses native disclosures for item groups, a separate
+October close example and an explanation of category alerts. Keep the
+existing artwork, colour tokens, bilingual text and read-only boundary.
+
+Launch the installed app at `/dashboard` through the existing session checks.
+Reuse the brand mark for standard, maskable and Apple icons and portrait
+launch screens. Capture the optional browser install prompt at the root
+so it survives client navigation. Only show it after a user action.
+Offer manual instructions in other browsers and hide the invitation
+in standalone windows.
+
+Serve a self-contained bilingual retry page from the worker on failed
+same-origin document GETs. Pass HTTP statuses and redirects through unchanged.
+Skip API routes, framework requests, writes and cross-origin traffic.
+The worker keeps no response cache or queue. Never replay a transaction
+on reconnect. The owner approved publishing through the connected
+`main` branch. The release uses the existing schema and provider settings.
+
 ## 2026-12-29 — Dashboard balances and saving a monthly surplus
 
 Lead the integrated Dashboard with safe spending. Use the same balance

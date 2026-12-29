@@ -336,7 +336,7 @@ span.month-step { opacity: .3; }
 .ai-settings { display: grid; gap: 16px; min-width: 0; }
 .ai-settings .finance-form { border-top: 1px solid var(--line); padding-top: 18px; }
 .settings-title { font: 800 32px/1.15 var(--display); letter-spacing: -.025em; margin-top: 8px; }
-@media (min-width: 721px) and (min-height: 640px) {
+@media (min-width: 1025px) and (min-height: 880px) {
   .settings-index { position: sticky; top: 32px; }
 }
 .settings-profile { display: grid; gap: 10px; }

@@ -1,5 +1,8 @@
 import "server-only";
 import { budgetProgress, Decimal } from "@/lib/finance/money";
+import { projectMonth } from "@/lib/finance/monthly-projection";
+import { dailyAmount } from "@/lib/finance/payday-balance";
+import { translations } from "@/lib/i18n/web";
 
 // Public, invented portfolio examples only. This module never reads a session,
 // database, user input or provider configuration.
@@ -33,6 +36,7 @@ const sampleLabels = new Map([
 ]);
 
 export function getDemoSnapshot(language: "ms" | "en" = "ms") {
+  const t = translations[language];
   const label = (value: string) => language === "en" ? sampleLabels.get(value) ?? value : value;
   const sum = (type: "INCOME" | "EXPENSE") => records
     .filter((record) => record.type === type)
@@ -50,20 +54,49 @@ export function getDemoSnapshot(language: "ms" | "en" = "ms") {
     { name: "Percutian", saved: "400.00", target: "1000.00", monthly: "150.00" },
   ].map(g => ({ ...g, name: label(g.name), telegram: false,
     percent: new Decimal(g.saved).mul(100).div(g.target).floor().toFixed(0) }));
-  const savings = goals.reduce((sum, goal) => sum.plus(goal.monthly), new Decimal(0));
   const bill = { name: label("Internet rumah"), date: "2026-11-20", amount: "89.90" };
-  const reserved = "1250.00";
   const salary = records.find(row => row.categoryName === "Gaji")!.amount;
-  const remaining = new Decimal(salary).minus(expense).minus(bill.amount).minus(savings).minus(reserved);
+  const limits = [
+    { categoryName: "Makanan", limitAmount: "500.00" },
+    { categoryName: "Pengangkutan", limitAmount: "200.00" },
+    { categoryName: "Bil", limitAmount: "100.00" },
+  ];
+  // Use the dashboard calculation. The separate bill category warning does
+  // not reserve a second allocation for an already linked utility payment.
+  const report = projectMonth({ salary, integrated: true, groups: [
+    { name: t("Komitmen tetap"), saving: false, categoryId: null, items: [
+      { id: "utilities", name: label("Bil utiliti contoh"), amount: "120.00", paid: false, link: { kind: "bill", id: "utilities" } },
+      { id: "internet", name: bill.name, amount: bill.amount, paid: false, link: { kind: "bill", id: "internet" } },
+      { id: "rent", name: t("Sewa rumah"), amount: "950.00", paid: false },
+      { id: "debt", name: t("Bayaran hutang"), amount: "115.50", paid: false, link: { kind: "debt", id: "loan" } },
+    ] },
+    { name: t("Bajet fleksibel"), saving: false, categoryId: null, items: limits.slice(0, 2).map(({ categoryName, limitAmount }) => ({
+      id: categoryName, name: label(categoryName), amount: limitAmount, paid: false,
+      link: { kind: "category", id: categoryName },
+    })) },
+    { name: t("Simpanan"), saving: true, categoryId: null, items: goals.map((goal, index) => ({
+      id: "goal-" + index, name: goal.name, amount: goal.monthly, paid: false,
+      link: { kind: "goal", id: "goal-" + index },
+    })) },
+  ] }, {
+    income: income.toFixed(2), salary, receipts: [], debts: [],
+    deposits: [{ id: "goal-0", amount: goals[0].monthly }],
+    expenses: records.filter(r => r.type === "EXPENSE").map(r => ({
+      categoryId: r.categoryName, amount: r.amount, billId: r.categoryName === "Bil" ? "utilities" : null,
+    })),
+  });
+  const plan = { ...report, month: period, days, end, closeAmount: null, daily: dailyAmount(new Decimal(report.safe), days) };
+  const october = priorMonths.at(-1)!;
+  const surplus = new Decimal(october.income).minus(october.expense);
+  const saved = "500.00";
   const categorySpend = (name: string) => records
     .filter((record) => record.type === "EXPENSE" && record.categoryName === name)
     .reduce((total, record) => total.plus(record.amount), new Decimal(0)).toFixed(2);
 
   return {
     period,
-    today, bill, goals,
-    salary: { salary, days, end, reserved, savings: savings.toFixed(2), remaining: remaining.toFixed(2),
-      daily: remaining.div(days).toFixed(2, Decimal.ROUND_DOWN) },
+    today, bill, goals, plan,
+    closing: { surplus: surplus.toFixed(2), saved, remaining: surplus.minus(saved).toFixed(2) },
     debts: { outgoing: "150.00", incoming: "25.00", overdue: 0 },
     wallets: [
       { name: "Bank", balance: "3810.00" }, { name: label("E-dompet"), balance: "164.50" },
@@ -78,11 +111,7 @@ export function getDemoSnapshot(language: "ms" | "en" = "ms") {
       tag: row.description === "Petrol contoh" || row.description === "Kopi contoh" ? "#Melaka" : null })),
     breakdown: ["Makanan", "Bil", "Pengangkutan"].map((name) => ({ name: label(name), amount: categorySpend(name) })),
     trend,
-    budgets: [
-      { categoryName: "Makanan", limitAmount: "500.00" },
-      { categoryName: "Pengangkutan", limitAmount: "200.00" },
-      { categoryName: "Bil", limitAmount: "100.00" },
-    ].map((budget) => {
+    budgets: limits.map((budget) => {
       const spent = categorySpend(budget.categoryName);
       return {
         ...budget, categoryName: label(budget.categoryName), id: `sample-${budget.categoryName}`, categoryId: `sample-${budget.categoryName}`,
