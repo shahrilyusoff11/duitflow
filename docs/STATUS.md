@@ -8,6 +8,40 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Compact integrated Dashboard and surplus contributions — 29 December 2026
+
+- [x] Dashboard highlights safe spending and keeps the projected balance
+  in the same panel. On mobile a compact three-row table precedes the item
+  list. **Lihat pecahan bajet** opens the full figures. In the 390 px
+  synthetic example the first item label moved from about 688 px to
+  398 px below the top of the panel. See the [phone](screenshots/dashboard-items-mobile.png)
+  and [desktop](screenshots/dashboard-items-desktop.png) views.
+- [x] **Simpan lebihan** is available for past integrated months from
+  Dashboard and **Tutup bulan**. It records a contribution to a web or
+  linked Telegram goal, closes the month and lets the user keep or carry
+  the remaining balance. Reopening preserves confirmed savings. See
+  [month-end instructions](../README.md#bill-settlement-and-month-end).
+- [x] Local tests covered saving RM 500 from RM 850, carrying RM 350 to
+  the next month, reopening, saving the remainder, amount masking, goal
+  capacity, stale submissions, user isolation and Telegram unlinking. See
+  [phone review](screenshots/dashboard-surplus-mobile.png) and
+  [desktop review](screenshots/dashboard-surplus-desktop.png).
+- [x] Prisma validation and generation, lint, type checking, 771 unit and
+  integration tests in 26 files, the production build and all 95 Playwright
+  tests passed locally. The migration tests verified positive amounts,
+  month boundaries, per-user uniqueness and account deletion on disposable data.
+- [x] The owner approved migration, GitHub push and Vercel release.
+  Preflight matched the 25 previous migration checksums and confirmed six
+  hours of Neon recovery history. The WAL position before applying the
+  migration was `0/4BB5C20`.
+- [x] Prisma applied `20261229000001_surplus_contributions` to the direct
+  production connection. All 26 checksums and the new table constraints
+  matched after migration. The migration adds a table without rewriting
+  existing plans, monthly savings or goals.
+- Follow the [commit checks](https://github.com/shahrilyusoff11/duitflow/actions?query=branch%3Amain)
+  and [production deployment](https://vercel.com/sy-74fc/duitflow/deployments)
+  for this release.
+
 ## Integrated dashboard items and shared categories — 29 December 2026
 
 - [x] Multiple items can select one expense category. The shared calculation

@@ -20,6 +20,7 @@ import { annualReport, projectReport } from "../../src/lib/finance/reports";
 import { reviewLedger, exportLedger, header, parseCsv } from "../../src/lib/finance/csv";
 import { parseDate, todayInMalaysia } from "../../src/lib/finance/dates";
 import { runTelegramNotifications } from "../../src/lib/telegram/notifications";
+import { unlinkTelegram } from "../../src/lib/telegram/dal";
 import { draftTransaction, mutateFinance } from "../../src/app/(protected)/actions";
 
 const environment = {
@@ -385,6 +386,75 @@ describe("integrated plans", () => {
     await closeMonth(alice,{...initial,choice:"save",revision:(await view()).revision});
     expect((await getMonthlyPlan(alice,next)).projection).toMatchObject({carry:"0.00",reserve:"220.00",projected:"200.00",income:"0.00"});
     expect((await finance.listTransactions(alice)).total).toBe(2);
+  });
+
+  it("posts reviewed surplus once, carries only the remainder and preserves history on reopening", async () => {
+    await savePlanning(alice, plan("addGoal", { name: "Bike", target: "800", saved: "100" }));
+    const other = await db.prisma.savingsGoal.create({ data: { userId: bob, name: "Bike", target: "800" } });
+    await finance.createTransaction(alice, transaction(income,"850",day,"INCOME"));
+    const draft = { integrated: true, salary: "850", groups: [looseItems([
+      { id: crypto.randomUUID(), name: "Makan", amount: "350", paid: false, spendingType: "flexible" },
+    ])] };
+    await saveMonthlyPlan(alice, { month, revision: null, draft });
+    const next = "2024-04";
+    await saveMonthlyPlan(alice, { month: next, revision: null, draft });
+    expect((await dashboard()).budgetActions).toMatchObject({ canSave: false, goals: [] });
+    const report = await finance.getDashboard(alice, month, new Date("2024-04-01T00:00:00Z"));
+    expect(report.integrated).toMatchObject({ safe: "500.00", flexibleLeft: "350.00", closable: "850.00" });
+    expect(report.budgetActions).toMatchObject({ canSave: true, goals: [{ name: "Bike", available: "700.00" }] });
+    const goal = report.budgetActions!.goals[0];
+    const deposit = { goalId: goal.id, version: goal.version, amount: "500.00" };
+    const request = { month, revision: report.budgetActions!.revision, choice: "carry", amount: "850.00", deposit };
+    await expect(closeMonth(alice, { ...request, deposit: { ...deposit, amount: "850.01" } })).rejects.toThrow("SURPLUS_LIMIT");
+    await expect(closeMonth(alice, { ...request, deposit: { ...deposit, amount: "700.01" } })).rejects.toThrow("GOAL_LIMIT");
+    await expect(closeMonth(alice, { ...request, deposit: { ...deposit, amount: "0" } })).rejects.toThrow();
+    await expect(closeMonth(alice, { ...request, deposit: { ...deposit, version: goal.version + 1 } })).rejects.toThrow("STALE");
+    await expect(closeMonth(alice, { ...request, deposit: { ...deposit, goalId: other.id } })).rejects.toThrow("STALE");
+    await expect(closeMonth(alice, { ...request, choice: "save" })).rejects.toThrow("STALE");
+    await expect(closeMonth(alice, { ...request, month: todayInMalaysia().slice(0,7) })).rejects.toThrow("STALE");
+    expect((await getGoals(alice)).surplusHistory).toEqual([]);
+    await closeMonth(alice, request);
+    await expect(closeMonth(alice, request)).rejects.toThrow("STALE");
+    expect(await getGoals(alice)).toMatchObject({ rows: [{ saved: "600.00" }],
+      surplusHistory: [{ name: "Bike", month, amount: "500.00", telegram: false }] });
+    const closed = await view();
+    expect(closed.activity).toMatchObject({ closeChoice: "carry", closeAmount: "350.00" });
+    expect(closed.projection).toMatchObject({ closable: "350.00", saved: "500.00", deposits: "500.00", outside: "0.00" });
+    expect((await getMonthlyPlan(alice, next)).projection).toMatchObject({ carry: "350.00", income: "0.00" });
+    await closeMonth(alice, { month, revision: closed.revision, choice: "reopen", amount: "350.00" });
+    expect((await view()).projection).toMatchObject({ closable: "350.00", surplusSaved: "500.00" });
+    expect((await getMonthlyPlan(alice, next)).projection?.carry).toBe("0.00");
+    await expect(closeMonth(alice, { ...request, revision: (await view()).revision })).rejects.toThrow("STALE");
+    expect((await finance.listTransactions(alice)).total).toBe(1);
+    await signIn(bob);
+    expect(await getGoals(bob)).toMatchObject({ surplusHistory: [] });
+  });
+
+  it("validates the next month and credits a linked Telegram goal using its reviewed version", async () => {
+    await db.prisma.telegramConnection.create({ data: { userId: alice, telegramUserId: "1234",
+      planningMemory: { goal: { name: "Bike", target: "500" } } } });
+    const { draft } = await scheduledPlan();
+    await finance.createTransaction(alice, transaction(income, "300", day, "INCOME"));
+    const next = "2024-04";
+    await saveMonthlyPlan(alice, { month: next, revision: null, draft });
+    const closeNext = async (choice: string) => closeMonth(alice, { month: next, choice,
+      revision: (await getMonthlyPlan(alice, next)).revision, amount: "0.00" });
+    const current = await view();
+    const goal = current.targets.find(g => g.telegram)!;
+    const request = { month, revision: current.revision, amount: "200.00", choice: "carry",
+      deposit: { goalId: goal.id, version: goal.version, amount: "200.00" } };
+    await closeNext("free");
+    await expect(closeMonth(alice, request)).rejects.toThrow("CLOSED");
+    expect((await getGoals(alice)).surplusHistory).toEqual([]);
+    await closeNext("reopen");
+    await closeMonth(alice, request);
+    expect((await view()).activity).toMatchObject({ closeChoice: "free", closeAmount: "0.00" });
+    expect(await getGoals(alice)).toMatchObject({ rows: [{ saved: "200.00", telegram: true }],
+      surplusHistory: [{ name: "Bike", month, amount: "200.00", telegram: true }] });
+    await unlinkTelegram(alice);
+    expect((await db.prisma.surplusContribution.findFirstOrThrow({ where: { userId: alice } })).goalId).toBeNull();
+    expect((await getGoals(alice)).surplusHistory[0].name).toBeUndefined();
+    expect((await view()).projection?.surplusSaved).toBe("200.00");
   });
 
   it("reserves only the unused portion, isolates excess per source and follows edits, wallet and mode changes", async () => {

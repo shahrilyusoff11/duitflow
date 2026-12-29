@@ -17,9 +17,9 @@ export function Money({ value }: { value: string | null }) {
   return <PrivateAmount>{value === null ? "—" : formatMyr(value)}</PrivateAmount>;
 }
 
-export function Dialog({ title, close, children, busy = false, confirm, connect }: {
+export function Dialog({ title, close, children, busy = false, confirm, connect, icon = "link" }: {
   title: string; close: () => void; children: ReactNode; busy?: boolean;
-  connect?: string;
+  connect?: string; icon?: "link" | "sparkle";
   confirm?: { description: string; icon: "alert" | "calendar" | "book" };
 }) {
   const t = useTranslations();
@@ -36,7 +36,7 @@ export function Dialog({ title, close, children, busy = false, confirm, connect 
     <header>
       {confirm && <span className="monthly-confirm-icon" data-icon={confirm.icon}><Icon name={confirm.icon} size={21} /></span>}
       {connect ? <div className="monthly-connect-title">
-        <span><Icon name="link" size={23} /></span><div><h2>{title}</h2><p>{connect}</p></div>
+        <span><Icon name={icon} size={23} /></span><div><h2>{title}</h2><p>{connect}</p></div>
       </div> : <h2>{title}</h2>}
       <button type="button" disabled={busy} aria-label={t("Tutup")} onClick={close}><Icon name="close" /></button>
     </header>

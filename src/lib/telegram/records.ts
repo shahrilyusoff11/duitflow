@@ -9,7 +9,7 @@ import { activeBillNameTaken, getBillRestoration, lockLedgerRecord, nextLedgerTi
 import { paymentDateSchema } from "@/lib/finance/validation";
 import { monthRange, parseDate } from "@/lib/finance/dates";
 import { Decimal, formatMyr } from "@/lib/finance/money";
-import { trackChatSaving } from "@/lib/finance/monthly-sources";
+import { clearChatSavings, trackChatSaving } from "@/lib/finance/monthly-sources";
 import { planningSchema } from "./schemas";
 import { historySchema, type HistoryQuery } from "@/lib/ai/schemas";
 import type { Focus } from "@/lib/ai/assistant";
@@ -316,7 +316,7 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
         ...((payload.field === "extendedChat" || payload.field === "all") && !payload.next.extendedChat ? { dialogue: null } : {}) },
     });
     if (changed.count) {
-      if (payload.field === "all") await tx.monthlySaving.deleteMany({ where: { userId, goalId: { startsWith: "tg:" } } });
+      if (payload.field === "all") await clearChatSavings(tx, userId);
       else await trackChatSaving(tx, userId, connectionId, planningSchema.parse(prior.planningMemory ?? {}), payload.next);
     }
     if (changed.count && payload.field === "language") {

@@ -5,6 +5,7 @@ import { dailyAmount } from "./payday-balance";
 import { Decimal } from "./money";
 import { looseItems, type MonthlyDraft, type PlanItem, type PlanLink } from "./monthly-draft";
 import { projectMonth, type Activity } from "./monthly-projection";
+import { monthlyGoals } from "./monthly-sources";
 
 type Tx = Prisma.TransactionClient;
 const key = (userId: string, month: string) => ({ userId, period: monthRange(month).start });
@@ -88,6 +89,7 @@ export async function monthlyActivity(tx: Tx, userId: string, month: string,
   const debts = await tx.debtPayment.groupBy({ by: ["debtId"], where: {
     userId, debt: { userId, receivable: false }, paidOn: where.occurredOn }, _sum: { amount: true } });
   const savings = await tx.monthlySaving.findMany({ where: key(userId, month) });
+  const surplus = await tx.surplusContribution.aggregate({ where: key(userId, month), _sum: { amount: true } });
   const cash = occurrences.filter(o => o.occurredOn.toISOString().startsWith(month)).reduce((sum, o) => sum.plus(o.amount), new Decimal(0));
   const cashExpenses = totals.reduce((sum, t) => sum.plus(t._sum.amount!), cash).plus(linked.reduce((sum, t) => sum.plus(t.amount), new Decimal(0)));
   return { carry: previous?.closeChoice === "carry" ? previous.closeAmount!.toFixed(2) : "0.00",
@@ -98,6 +100,7 @@ export async function monthlyActivity(tx: Tx, userId: string, month: string,
     expenses: [...totals.map(t => ({ categoryId: t.categoryId, billId: null, amount: t._sum.amount!.toFixed(2) })), ...expensesByDue],
     receipts: receipts.map(r => ({ ...r, amount: linked.find(l => l.id === r.id)?.amount.toFixed(2) ?? null })),
     debts: debts.map(d => ({ id: d.debtId, amount: d._sum.amount!.toFixed(2) })),
+    surplusSaved: surplus._sum.amount?.toFixed(2) ?? "0.00",
     deposits: savings.map(s => ({ id: s.goalId, amount: s.amount.toFixed(2) })) };
 }
 
@@ -108,7 +111,7 @@ async function integratedSnapshot(tx: Tx, userId: string, month: string, today: 
   const report = projectMonth(plan.draft, activity);
   const { end } = monthRange(month);
   const days = today.startsWith(month) ? (end.getTime() - parseDate(today).getTime()) / 86400000 : 0;
-  const integrated = { ...report, month, days, end: end.toISOString().slice(0, 10),
+  const integrated = { ...report, month, days, end: end.toISOString().slice(0, 10), closeAmount: plan.closeAmount,
     daily: days ? dailyAmount(new Decimal(report.projected), days) : null };
   return { integrated, activity, plan };
 }
@@ -131,6 +134,9 @@ export async function readDashboardMonth(tx: Tx, userId: string, month: string, 
     if (itemId && row.transactionId) (transactions[itemId] ??= []).push(row.transactionId);
   }
   for (const receipt of activity.receipts) if (receipt.amount) transactions[receipt.itemId] = [receipt.id];
-  return { integrated, budgetActions: { revision: plan.revision, closed: !!plan.closeChoice, transactions } };
+  const canSave = month < today.slice(0, 7) && !plan.closeChoice && integrated.closable !== "0.00";
+  const goals = canSave ? (await monthlyGoals(tx, userId)).filter(g => g.available !== "0.00") : [];
+  return { integrated, budgetActions: { revision: plan.revision, closed: !!plan.closeChoice, transactions, goals,
+    closeChoice: plan.closeChoice, canSave } };
 }
 export type DashboardBudgetActions = NonNullable<Awaited<ReturnType<typeof readDashboardMonth>>["budgetActions"]>;

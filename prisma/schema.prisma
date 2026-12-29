@@ -65,6 +65,7 @@ model User {
   salaryPlan         SalaryPlan?
   monthlyPlans       MonthlyPlan[]
   monthlySavings     MonthlySaving[]
+  surplusContributions SurplusContribution[]
   paydayBalance      PaydayBalance?
   recurringBills     RecurringBill[]
   telegramConnection TelegramConnection?
@@ -361,6 +362,20 @@ model MonthlySaving {
   user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, period, goalId])
+}
+
+// The reviewed plan revision identifies a single close operation. Contributions
+// survive reopening the plan, as well as deletion of the plan or its goal.
+model SurplusContribution {
+  userId    String
+  period    DateTime @db.Date
+  revision  String   @db.Uuid
+  goalId    String?
+  amount    Decimal  @db.Decimal(12, 2)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, period, revision])
 }
 
 model SalaryPlan {

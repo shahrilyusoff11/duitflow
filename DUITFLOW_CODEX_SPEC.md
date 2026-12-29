@@ -419,6 +419,8 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 
 ## 12. Acceptance criteria
 
+- [x] The integrated Dashboard prioritises safe spending and a compact mobile breakdown. A past month's surplus can be saved from the Dashboard or the closing review. Local tests cover the remaining balance, goal limits, replay, reopening, cross-user access and Telegram unlinking. See [usage](README.md#bill-settlement-and-month-end).
+
 - [x] Integrated dashboard rows show standalone items and expandable groups, planned and actual amounts, balances and status. Local checks cover quick edits, receipts, partial bills, goal deposits, masking and two items sharing a category. Closed and stale plans reject quick edits.
 
 - [x] **Bajet** opens the monthly editor. Synthetic desktop and mobile checks cover saving with just a name and amount, adding or removing a heading, creating and reusing sources, confirming payments, category limits, history and preparing the next month. The local upgrade test preserves existing monthly data. See [monthly budget notes](README.md#monthly-budget-notes).

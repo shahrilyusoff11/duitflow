@@ -88,7 +88,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       {planning?.paydayBalance && <PaydayLink plan={planning.paydayBalance} />}
       {dashboard.integrated && <MonthlyOverview plan={dashboard.integrated} openReport={report === "monthly"} showDaily={!planning?.paydayBalance}>
         {dashboard.budgetActions && <BudgetItems month={period} today={today} categories={categories}
-          groups={dashboard.integrated.groups} {...dashboard.budgetActions} />}
+          closable={dashboard.integrated.closable} surplusSaved={dashboard.integrated.surplusSaved}
+          closeAmount={dashboard.integrated.closeAmount} groups={dashboard.integrated.groups} {...dashboard.budgetActions} />}
       </MonthlyOverview>}
       {!dashboard.integrated && planning?.salary && <DailyAllowance salary={planning.salary} />}
       {!dashboard.integrated && planning && !planning.salary && !planning.paydayBalance && !planning.partialMonth && <PaydayLink plan={null} />}

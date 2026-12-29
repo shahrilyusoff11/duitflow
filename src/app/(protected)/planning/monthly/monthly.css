@@ -160,6 +160,25 @@ body:has(.monthly-dialog[open]) { overflow: hidden; }
 .monthly-connect-row button:hover { background: var(--lilac); }
 .monthly-connect-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
 .monthly-connect-actions .button { flex: 1; }
+.monthly-connect-body .surplus-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; font-size: 14px; padding-block: 14px; }
+.monthly-dialog .surplus-notice { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.4; }
+.surplus-form label { font-weight: 650; }
+.surplus-form input { width: 100%; margin-top: 7px; padding: 10px; border-radius: 10px; border: var(--outline);
+  font-size: 16px; background: var(--surface); color: inherit; }
+.surplus-form select { border-radius: 10px; }
+.surplus-form p { margin: 0; }
+.surplus-total, .surplus-room { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; }
+.surplus-room { font-size: 13px; }
+.surplus-total { background: var(--mint); padding: 10px 12px; border-radius: 12px; font-weight: 600; }
+.surplus-total strong { display: block; font-variant-numeric: tabular-nums; }
+.surplus-total > div { flex: 1; }
+.surplus-total small { display: block; font-weight: 500; font-size: 12px; margin-top: 2px; }
+.surplus-total .privacy-toggle { width: 44px; justify-content: center; padding: 0; border-radius: 50%; }
+.surplus-total .privacy-toggle span { display: none; }
+.surplus-form > div:has(select) { border-top: 1px solid var(--line); padding-top: 10px; }
+.surplus-picks { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; }
+.surplus-picks button { font-size: 13px; font-weight: 650; min-height: 40px; background: var(--sand); border-radius: 10px; border: 1px solid var(--line); }
+.surplus-picks button[aria-pressed=true] { background: var(--mint); border-color: var(--green); }
 .monthly-connect-actions .button:disabled { background: var(--sand); color: var(--muted); border-color: var(--line);
   opacity: 1; box-shadow: none; transform: none; scale: 1; }
 .monthly-dialog > fieldset { min-width: 0; border: 0; padding: 0; }

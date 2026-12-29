@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { getDatabase } from "@/lib/db";
 import { linkKey, projectMonth } from "./monthly-projection";
-import { monthlyTargets, postSource } from "./monthly-sources";
+import { creditGoal, monthlyGoals, monthlyTargets, postSource } from "./monthly-sources";
 import { expenses, monthlyActivity, readIntegrated, readPlan } from "./monthly-read";
 import { authorize } from "./dal";
 import { monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
@@ -100,8 +100,15 @@ export async function removeMonthlyPlan(userId: string, input: unknown) {
 
 export async function closeMonth(userId: string, input: unknown) {
   await authorize(userId, true);
-  const { month, revision, choice, amount } = z.strictObject({ ...identity,
-    choice: z.enum(["carry","save","free","reopen"]), amount: z.string().regex(/^\d{1,10}\.\d{2}$/) }).parse(input);
+  const { month, revision, choice, amount, deposit } = z.strictObject({
+    ...identity,
+    choice: z.enum(["carry","save","free","reopen"]),
+    amount: z.string().regex(/^\d{1,10}\.\d{2}$/),
+    deposit: z.strictObject({
+      goalId: idSchema, version: z.number().int().nonnegative(), amount: moneySchema,
+    }).optional(),
+  }).parse(input);
+  if (deposit && choice !== "free" && choice !== "carry") stale();
   if (month >= todayInMalaysia().slice(0,7)) stale();
   await getDatabase().$transaction(async tx => {
     await lockWalletOwner(tx, userId);
@@ -110,10 +117,21 @@ export async function closeMonth(userId: string, input: unknown) {
     if (month < "2100-12" && await tx.monthlyPlan.findFirst({ where: {
       ...key(userId,shiftMonth(month,1)), closeChoice: { not: null } } })) throw new Error("CLOSED");
     const snapshot = await readIntegrated(tx,userId,month);
-    if (!snapshot || snapshot.closable !== amount) stale();
+    if (!snapshot || snapshot.closable !== amount) throw new Error("STALE");
+    const remaining = new Decimal(snapshot.closable).minus(deposit?.amount ?? 0);
+    if (remaining.lt(0)) throw new Error("SURPLUS_LIMIT");
+    if (deposit) {
+      const goal = (await monthlyGoals(tx, userId)).find(g => g.id === deposit.goalId);
+      if (!goal || goal.version !== deposit.version) throw new Error("STALE");
+      if (new Decimal(deposit.amount).gt(goal.available)) throw new Error("GOAL_LIMIT");
+      await creditGoal(tx, userId, goal, deposit.amount);
+      await tx.surplusContribution.create({ data: {
+        ...key(userId, month), revision, goalId: goal.id, amount: new Decimal(deposit.amount),
+      } });
+    }
     const result = await tx.monthlyPlan.updateMany({ where: { ...key(userId,month), revision },
-      data: { revision: crypto.randomUUID(), closeChoice: choice === "reopen" ? null : choice,
-        closeAmount: choice === "reopen" ? null : new Decimal(snapshot!.closable) } });
+      data: { revision: crypto.randomUUID(), closeChoice: choice === "reopen" ? null : remaining.isZero() ? "free" : choice,
+        closeAmount: choice === "reopen" ? null : remaining } });
     if (!result.count) stale();
   }, { isolationLevel: "Serializable", timeout: 15000 });
 }

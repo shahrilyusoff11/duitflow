@@ -12,6 +12,7 @@ import { matchedMonthRanges, monthRange, parseDate, shiftMonth, todayInMalaysia 
 import { literalMatch, transactionKey } from "@/lib/finance/duplicates";
 import { budgetPercent, Decimal } from "@/lib/finance/money";
 import { readIntegrated } from "@/lib/finance/monthly-read";
+import { clearChatSavings } from "@/lib/finance/monthly-sources";
 import { categoryUpdate, readBotLimits } from "./monthly";
 import { idSchema, monthSchema, transactionSchema } from "@/lib/finance/validation";
 import { botCategory, botLanguage } from "@/lib/i18n/bot";
@@ -111,7 +112,7 @@ export async function unlinkTelegram(userId: string) {
     await tx.telegramLinkToken.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: new Date(), pendingTelegramUserId: null } });
     await tx.debt.updateMany({ where: { userId, reminderConnectionId: { not: null } },
       data: { reminderConnectionId: null, version: { increment: 1 } } });
-    await tx.monthlySaving.deleteMany({ where: { userId, goalId: { startsWith: "tg:" } } });
+    await clearChatSavings(tx, userId);
     await tx.telegramConnection.deleteMany({ where: { userId } });
   });
 }

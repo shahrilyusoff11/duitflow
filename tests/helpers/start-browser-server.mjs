@@ -56,7 +56,7 @@ try {
   });
   if (migrationCode !== 0) throw new Error("Browser test migration failed");
 
-  for (const project of ["item-desktop", "item-mobile", "integrated-desktop", "integrated-mobile", "monthly-desktop", "monthly-mobile", "rollover-desktop", "rollover-mobile", "payday-desktop", "payday-mobile", "overview", "wallets-desktop", "wallets-mobile", "planning-desktop", "planning-mobile", "desktop", "mobile", "language-desktop", "language-mobile", "finance-desktop", "finance-mobile", "activity-desktop", "activity-mobile", "quick-desktop", "quick-mobile", "entry-desktop", "entry-mobile", "workspace-desktop", "workspace-mobile", "budget-desktop", "budget-mobile", "bills-desktop", "bills-mobile", "finite-bills-desktop", "finite-bills-mobile", "telegram-desktop", "telegram-mobile", "telegram-linked-desktop", "telegram-linked-mobile", "telegram-confirm-desktop", "telegram-confirm-mobile", "ai-desktop", "ai-mobile"]) {
+  for (const project of ["surplus-desktop", "surplus-mobile", "item-desktop", "item-mobile", "integrated-desktop", "integrated-mobile", "monthly-desktop", "monthly-mobile", "rollover-desktop", "rollover-mobile", "payday-desktop", "payday-mobile", "overview", "wallets-desktop", "wallets-mobile", "planning-desktop", "planning-mobile", "desktop", "mobile", "language-desktop", "language-mobile", "finance-desktop", "finance-mobile", "activity-desktop", "activity-mobile", "quick-desktop", "quick-mobile", "entry-desktop", "entry-mobile", "workspace-desktop", "workspace-mobile", "budget-desktop", "budget-mobile", "bills-desktop", "bills-mobile", "finite-bills-desktop", "finite-bills-mobile", "telegram-desktop", "telegram-mobile", "telegram-linked-desktop", "telegram-linked-mobile", "telegram-confirm-desktop", "telegram-confirm-mobile", "ai-desktop", "ai-mobile"]) {
     await embedded.query(`INSERT INTO "User" ("id", "name", "email", "updatedAt") VALUES ($1, $2, $3, now())`,
       [`browser-${project}`, project.startsWith("quick-") || project.startsWith("wallets-") ? "Aina" : `${project === "desktop" ? "Desktop" : "Mobile"} Test`, `${project}@example.test`]);
     await embedded.query(`INSERT INTO "Session" ("id", "token", "userId", "expiresAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '1 hour', now())`,
@@ -68,6 +68,11 @@ try {
       ["studio-" + device, "browser-integrated-" + device]);
     await embedded.query(`INSERT INTO "SavingsGoal" ("id","userId","name","target","monthly") VALUES ($1,$2,'Trip',800,45)`,
       ["trip-" + device, "browser-integrated-" + device]);
+    const surplus = "browser-surplus-" + device;
+    await embedded.query(`INSERT INTO "SavingsGoal" ("id","userId","name","target") VALUES ($1,$2,'Dana kecemasan',1000),($3,$2,'Cuti',200)`,
+      ["goal-" + device, surplus, "holiday-" + device]);
+    await embedded.query(`INSERT INTO "Transaction" ("id","userId","categoryId","type","amount","description","occurredOn","updatedAt")
+      VALUES ($1 || ':pay', $1, $1 || ':default:salary', 'INCOME', 850, 'Gaji', '2024-12-15', now())`, [surplus]);
   }
   for (const project of ["admin", "managed-desktop", "managed-mobile", "member"]) {
     await embedded.query(`INSERT INTO "User" ("id","name","email","updatedAt") VALUES ($1,$2,$3,now())`,

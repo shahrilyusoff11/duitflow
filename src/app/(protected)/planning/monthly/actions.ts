@@ -32,6 +32,8 @@ export async function monthlyAction(operation: "save" | "matches" | "source" | "
   } catch (e) {
     if (e instanceof PaymentMatch) return { error: t("Bayaran serupa ditemui. Semak dahulu."), match: { token: e.token, reusable: e.reusable } };
     if (e instanceof Error && e.message === "CLOSED") return { error: t("Buka semula bulan yang ditutup dahulu, bermula dengan bulan terkini.") };
+    if (e instanceof Error && e.message === "SURPLUS_LIMIT") return { error: t("Amaun melebihi lebihan bulan ini.") };
+    if (e instanceof Error && e.message === "GOAL_LIMIT") return { error: t("Amaun melebihi baki sasaran tabung.") };
     if (e instanceof AccessError) return { error: t("Sesi tidak sah. Sila log masuk semula.") };
     if (e instanceof WalletError) return { error: t("Dompet berubah. Muat semula dan semak pilihan anda.") };
     if (e instanceof Error && e.message === "LINK_CONFLICT") return { error: t("Bil, hutang, tabung dan transaksi yang sama hanya boleh dipaut sekali dalam satu bulan.") };

@@ -484,7 +484,14 @@ source or link the receipt so it can be identified within the plan.
   income and spending comparison.
   **Laporan tahunan** links to each integrated month. An empty salary uses
   the repeating salary or, if absent, recorded income for that month.
-- On **Dashboard**, standalone items appear directly below these totals.
+- **Dashboard** leads with **Baki selamat dibelanjakan**. Its daily figure
+  divides this amount by the remaining days including today and rounds
+  down to the nearest sen. A separate payday estimate takes priority when
+  active. **Baki bebas dijangka** remains visible for comparison. Closed
+  months show the reviewed closing balance.
+- On a phone, **Lihat pecahan bajet** expands the three-row summary to show
+  unpaid amounts, remaining allocations and adjustments. Desktop shows
+  these details by default. Standalone items appear below the summary.
   Tap a group to expand it. Each row shows planned and recorded amounts
   and the difference. **Hampir habis** starts at 80% of a flexible item.
   Tap the item for payment, goal contribution or transaction options.
@@ -546,13 +553,25 @@ source or link the receipt so it can be identified within the plan.
   and savings goals with monthly targets. Review the selection and any
   changed bill amounts. Completed, inactive and off-schedule links are
   skipped by default. Checkmarks and payment receipts start fresh.
-  Choose **Tutup bulan** on a saved past
-  integrated plan to review the surplus supported by recorded funds.
-  Keep it free, carry it into the next integrated month or earmark it for
-  next month's savings goal. This records a planning decision only.
-  It does not create a transaction, post a deposit or transfer money.
-  To revise the decision, reopen closed months starting from the latest.
-  A changed historical balance is flagged for review.
+- Choose **Tutup bulan** on a saved past integrated plan to review
+  **Boleh diperuntukkan**. The calculation releases unused flexible
+  allocations while protecting outstanding commitments and planned savings.
+  Recorded funds and the plan both limit the amount. Keeping it free,
+  carrying it forward or earmarking it for next month's savings changes
+  the plan only.
+- To record a contribution, choose **Simpan lebihan** on the Dashboard for
+  that past month or under **Tutup bulan → Gunakan lebihan**. Select a web
+  or linked Telegram goal. Enter an amount or pick 25%, 50%, 75% or **Semua**.
+  Review the remaining goal capacity and decide whether to carry the rest
+  forward. For example, saving RM 500 of RM 850 leaves RM 350 to carry
+  or keep free. **Sahkan simpanan** credits the goal and closes the month.
+  No bank transfer, wallet movement or ledger transaction occurs.
+- See **Perancangan → Tabung → Sejarah simpanan lebihan** for the recorded
+  amounts. Reopen closed months starting with the latest to change what
+  happens to the remainder. Confirmed contributions stay recorded and
+  reduce the amount available on the next review. Clearing Telegram data
+  removes the goal link from this history. A changed closing balance is
+  flagged for review.
 - Idle visible dashboard and monthly views request fresh data on focus and
   once per minute. Refresh waits during draft edits and open dialogs.
 

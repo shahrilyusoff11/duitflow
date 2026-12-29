@@ -14,6 +14,7 @@ export type Activity = {
   expenses: { categoryId: string; billId: string | null; amount: string; partial?: boolean; transactionId?: string }[];
   debts: { id: string; amount: string }[];
   deposits: { id: string; amount: string }[];
+  surplusSaved?: string;
 };
 export const linkKey = (link: PlanLink) => link.kind + ":" + link.id;
 const sum = (values: { amount: string | null }[]) => values.reduce((n, v) => n.plus(v.amount ?? 0), new Decimal(0));
@@ -48,8 +49,11 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
   }
   const ledger = sum(expenses).plus(sum(receipts));
   const cashLedger = new Decimal(activity.cashExpenses ?? ledger);
-  const other = sum(debts).plus(sum(deposits));
-  const totalActual = ledger.plus(other);
+  // Surplus is extra even when the same goal has a regular budget item.
+  const surplusSaved = new Decimal(activity.surplusSaved ?? 0);
+  const regular = sum(debts).plus(sum(deposits));
+  const totalActual = ledger.plus(regular);
+  const other = regular.plus(surplusSaved);
   const carry = new Decimal(activity.carry ?? 0);
   const reserve = new Decimal(activity.reserve ?? 0);
   let held = zero(), upcomingExcess = zero();
@@ -141,7 +145,7 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
   // Carry and earmarked savings are allocations, never new ledger income.
   const allocated = committed.plus(flexible).plus(savings);
   const free = plannedSalary.plus(carry).minus(allocated);
-  const projected = free.plus(released).minus(over).minus(outside).minus(upcomingExcess);
+  const projected = free.plus(released).minus(over).minus(outside).minus(upcomingExcess).minus(surplusSaved);
   const recorded = new Decimal(activity.income).minus(cashLedger).minus(other);
   const marked = fixedMarked.plus(flexibleMarked);
   const liquid = recorded.plus(carry).minus(unpaid).minus(flexibleLeft).minus(held).minus(marked).minus(unspentSavings);
@@ -149,16 +153,20 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
   // Only recorded, unreserved cash can go to the next month. Unused flexible
   // envelopes expire at close. Fixed obligations and savings stay reserved.
   const closable = Decimal.max(0, safe.plus(flexibleLeft));
+  const closed = !!activity.closeChoice;
   return { groups, salary: fixed(plannedSalary), income: activity.income, allocated: fixed(allocated.plus(reserve)),
     committed: fixed(committed), paid: fixed(paid), unpaid: fixed(unpaid),
     flexible: fixed(flexible), flexibleSpent: fixed(flexibleSpent), flexibleLeft: fixed(flexibleLeft),
-    savings: fixed(savings.plus(reserve)), saved: fixed(saved), savingsLeft: fixed(unspentSavings.plus(reserve)),
+    savings: fixed(savings.plus(reserve)), saved: fixed(saved.plus(surplusSaved)), savingsLeft: fixed(unspentSavings.plus(reserve)),
+    surplusSaved: fixed(surplusSaved),
     fixedMarked: fixed(fixedMarked), flexibleMarked: fixed(flexibleMarked),
     marked: fixed(marked), outside: fixed(outside), over: fixed(over),
-    free: fixed(free), projected: fixed(projected), actual: fixed(cashLedger.plus(other)), recordedBalance: fixed(recorded),
-    released: fixed(released), carry: fixed(carry), reserve: fixed(reserve), safe: fixed(Decimal.max(0,safe)), upcomingExcess: fixed(upcomingExcess), closable: fixed(closable),
+    free: fixed(free), projected: fixed(closed ? projected.plus(flexibleLeft) : projected),
+    actual: fixed(cashLedger.plus(other)), recordedBalance: fixed(recorded),
+    released: fixed(released), carry: fixed(carry), reserve: fixed(reserve),
+    safe: fixed(closed ? closable : Decimal.max(0,safe)), upcomingExcess: fixed(upcomingExcess), closable: fixed(closable),
     allocationSpend: fixed(ledger), planSpend: fixed(paid.plus(flexibleSpent).plus(outside)), ledger: fixed(cashLedger),
-    deposits: fixed(sum(deposits)), repayments: fixed(sum(debts)) };
+    deposits: fixed(sum(deposits).plus(surplusSaved)), repayments: fixed(sum(debts)) };
 }
 export type Projection = ReturnType<typeof projectMonth>;
 

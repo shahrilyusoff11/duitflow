@@ -145,6 +145,20 @@ test("start with items, add sources in the draft, reuse them and prepare a fresh
   await main.locator(".integrated-overview > header strong").click();
   await fits();
   if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+  const panel = main.locator(".integrated-overview");
+  await expect(panel.locator(".integrated-hero > span").first()).toHaveText("Baki selamat dibelanjakan");
+  if (mobile) {
+    const offset = await panel.evaluate(p => p.querySelector(".allocation-list")!.getBoundingClientRect().top - p.getBoundingClientRect().top);
+    expect(offset).toBeLessThan(405);
+    await expect(panel.getByRole("table", { name: "Pecahan bajet" })).toBeVisible();
+    await expect(panel.locator(".monthly-breakdown")).toBeHidden();
+    await button("Lihat pecahan bajet").click();
+    await expect(panel.locator(".monthly-breakdown")).toBeVisible();
+    await button("Tutup pecahan bajet").click();
+  } else {
+    await expect(panel.locator(".monthly-breakdown")).toBeVisible();
+    await expect(panel.locator(".breakdown-compact")).toBeHidden();
+  }
   await page.mouse.move(0, 0);
   await main.locator(".integrated-overview").screenshot({ path: info.outputPath("dashboard-items.png"), scale: "css", animations: "disabled" });
   if (mobile) await page.setViewportSize(start);

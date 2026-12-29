@@ -516,8 +516,8 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
       </div>
       </fieldset>
     </fieldset>
-    {closing && report && <EndMonth month={month} report={report} choice={closed} busy={busy} error={error}
-      close={() => { setClosing(false); setError(""); }} submit={choice => send("close",{ choice,amount: report.closable })} />}
+    {closing && report && <EndMonth month={month} report={report} choice={closed} goals={data.targets} busy={busy} error={error}
+      close={() => { setClosing(false); setError(""); }} submit={(choice,deposit) => send("close",{ choice,amount: report.closable,deposit })} />}
     {copying && <CopyReview targets={targets} previous={previous?.draft} integrated={!!draft.integrated}
       month={month} close={() => setCopying(false)}
       onCopy={copy => { change(copy); setCopied(previous?.revision); setCopying(false); }} />}

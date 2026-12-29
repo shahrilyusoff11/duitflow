@@ -7,6 +7,7 @@ import { dailyAmount } from "@/lib/finance/payday-balance";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import type { IntegratedReport } from "@/lib/finance/monthly-read";
 import { MonthlyBreakdown } from "./monthly-breakdown";
+import { BreakdownToggle } from "./breakdown-toggle";
 import { linkedLimits, monthlyRows, openAllocations } from "@/lib/finance/monthly-projection";
 import "./monthly-overview.css";
 
@@ -19,13 +20,26 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
   children?: React.ReactNode;
 }) {
   const t = await getTranslations();
-  const title = t("Bajet bersepadu") + " · " + t.month.format(monthRange(plan.month).start);
+  const month = t.month.format(monthRange(plan.month).start);
+  const title = t("Bajet bersepadu") + " · " + month;
   const href = "/budgets?month=" + plan.month;
   const base = Decimal.max(1, plan.allocated, new Decimal(plan.salary).plus(plan.carry).plus(plan.reserve));
   const share = (v: string) => new Decimal(v).div(base).mul(100).toFixed(2) + "%";
   const cuts = new Decimal(plan.outside).plus(plan.over).plus(plan.upcomingExcess);
   const { pending, flexible } = openAllocations(plan);
   const categories = linkedLimits(plan);
+  const dashboard = !!children;
+  const daily = dashboard && plan.days > 0 ? dailyAmount(new Decimal(plan.safe), plan.days) : plan.daily;
+  const primary = dashboard ? plan.closeAmount ?? plan.safe : plan.projected;
+  const breakdown = <MonthlyBreakdown plan={plan} t={t} pendingCount={pending.length} />;
+  const adjustments = <div className="integrated-split">
+    {!dashboard && <div><span>{t("Baki selamat dibelanjakan")}</span><b><Money value={plan.safe} /></b></div>}
+    {dashboard && <div><span>{t("Baki dirancang")}</span><b><Money value={plan.free} /></b></div>}
+    <div><span>{t("Penjimatan bil")}</span><b><Money value={plan.released} /></b></div>
+    {plan.carry !== "0.00" && <div><span>{t("Baki dibawa")}</span><b><Money value={plan.carry} /></b></div>}
+    {plan.reserve !== "0.00" && <div><span>{t("Sasaran tambahan")}</span><b><Money value={plan.reserve} /></b></div>}
+    <div data-low={cuts.gt(0)}><span>{t("Lebihan dan luar bajet")}</span><b><Money value={cuts.toFixed(2)} /></b></div>
+  </div>;
   const totals = [
     ...(children ? [] : monthlyRows(plan)).map(g => ({ label: g.name, planned: g.planned, actual: g.actual, balance: g.difference })),
     { label: t("Luar bajet"), planned: null, actual: plan.outside, balance: null },
@@ -33,14 +47,17 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
     { label: t("Baki"), planned: plan.free, actual: plan.recordedBalance, balance: null },
   ];
   return <section className="integrated-overview" aria-label={title}>
-    <header><strong><Icon name="calendar" /><span>{title}</span></strong>
+    <header data-dashboard={dashboard}><strong><Icon name="calendar" />
+      <span>{t("Bajet bersepadu")}<span className="overview-month">{month}</span></span></strong>
       <Link className="inline-link" prefetch={false} href={href}>{t("Lihat bajet penuh")}<Icon name="arrow" size={16} /></Link>
     </header>
-    <div className="integrated-figures">
-      <div className="integrated-hero" data-low={plan.projected.startsWith("-")}>
-        <span>{t("Baki bebas dijangka")}</span>
-        <strong><Money value={plan.projected} /></strong>
-        {showDaily && plan.daily && <span><Money value={plan.daily} /> {t("sehari hingga akhir bulan")}</span>}
+    <div className="integrated-figures" data-dashboard={dashboard}>
+      <div className="integrated-hero" data-low={primary.startsWith("-")}>
+        <span>{dashboard ? plan.closeAmount !== null ? t("Baki akhir bulan") : t("Baki selamat dibelanjakan") : t("Baki bebas dijangka")}</span>
+        <strong><Money value={primary} /></strong>
+        {showDaily && daily && <span><Money value={daily} /> {t("sehari hingga akhir bulan")}</span>}
+        {dashboard && <div className="dashboard-projected">{t("Baki bebas dijangka")}
+          <b data-low={plan.projected.startsWith("-")}><Money value={plan.projected} /></b></div>}
       </div>
       <div className="integrated-split">
         <div><b>{t("Gaji dirancang")}</b><b><Money value={plan.salary} /></b></div>
@@ -48,17 +65,20 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
           <i style={{ width: share(plan.committed) }} /><i style={{ width: share(plan.flexible) }} /><i style={{ width: share(plan.savings) }} />
         </div></PrivateAmount>
         <div><span>{t("Jumlah diperuntukkan")}</span><b><Money value={plan.allocated} /></b></div>
-        <div><span>{t("Baki dirancang")}</span><b><Money value={plan.free} /></b></div>
+        {!dashboard && <div><span>{t("Baki dirancang")}</span><b><Money value={plan.free} /></b></div>}
       </div>
-      <div className="integrated-split">
-        <div><span>{t("Baki selamat dibelanjakan")}</span><b><Money value={plan.safe} /></b></div>
-        <div><span>{t("Penjimatan bil")}</span><b><Money value={plan.released} /></b></div>
-        {plan.carry !== "0.00" && <div><span>{t("Baki dibawa")}</span><b><Money value={plan.carry} /></b></div>}
-        {plan.reserve !== "0.00" && <div><span>{t("Sasaran tambahan")}</span><b><Money value={plan.reserve} /></b></div>}
-        <div data-low={cuts.gt(0)}><span>{t("Lebihan dan luar bajet")}</span><b><Money value={cuts.toFixed(2)} /></b></div>
-      </div>
+      {dashboard ? <>
+        <table className="breakdown-compact" aria-label={t("Pecahan bajet")}>
+          <thead><tr><th>{t("Jenis")}</th><th>{t("Dirancang")}</th><th>{t("Digunakan")}</th></tr></thead>
+          <tbody>{[[t("Tetap"),plan.committed,plan.paid],[t("Fleksibel"),plan.flexible,plan.flexibleSpent],
+            [t("Simpanan"),plan.savings,plan.saved]].map(([label, planned, used]) =>
+              <tr key={label}><th scope="row">{label}</th><td><Money value={planned} /></td><td><Money value={used} /></td></tr>)}</tbody>
+        </table>
+        <BreakdownToggle />
+        <div id="dashboard-breakdown">{adjustments}{breakdown}</div>
+      </> : adjustments}
     </div>
-    <MonthlyBreakdown plan={plan} t={t} pendingCount={pending.length} />
+    {!dashboard && breakdown}
     {children}
     {limits && categories.length > 0 && <div className="integrated-limits">
       <strong>{t("Peruntukan kategori dalam pelan")}</strong>

@@ -7,6 +7,7 @@ import { monthRange, shiftMonth } from "@/lib/finance/dates";
 import { linkKey, type Projection, type Target } from "@/lib/finance/monthly-projection";
 import { MonthlyBreakdown } from "@/components/finance/monthly-breakdown";
 import { Dialog, Money } from "./dialogs";
+import { SurplusDialog, type SurplusDecision } from "./surplus";
 
 export function CopyReview({ previous, month, integrated, targets, close, onCopy }: {
   previous?: MonthlyDraft; month: string; integrated: boolean; targets: Map<string,Target>; close: () => void; onCopy: (draft: MonthlyDraft) => void;
@@ -63,11 +64,14 @@ export function CopyReview({ previous, month, integrated, targets, close, onCopy
   </Dialog>;
 }
 
-export function EndMonth({ report, choice, month, close, submit, busy, error }: {
-  report: Projection; choice?: string | null; month: string; close: () => void; submit: (choice: string) => void; busy: boolean; error: string;
+export function EndMonth({ report, choice, month, goals, close, submit, busy, error }: {
+  report: Projection; choice?: string | null; month: string; goals: Target[]; close: () => void;
+  submit: (choice: string, deposit?: SurplusDecision["deposit"]) => void; busy: boolean; error: string;
 }) {
   const t = useTranslations();
   const [next,setNext] = useState("free");
+  if (next === "deposit") return <SurplusDialog month={month} goals={goals} total={report.closable}
+    busy={busy} error={error} close={() => setNext("free")} submit={data => submit(data.choice, data.deposit)} />;
   const figures = [[t("Penjimatan bil"),report.released],[t("Luar bajet"),report.outside],
     [t("Baki sebenar"),report.recordedBalance],[t("Boleh diperuntukkan"),report.closable]];
   return <Dialog title={choice ? t("Buka semula bulan") : t("Tutup bulan")} connect={month} close={close} busy={busy}>
@@ -75,10 +79,12 @@ export function EndMonth({ report, choice, month, close, submit, busy, error }: 
       <MonthlyBreakdown plan={report} t={t} />
       <dl className="plan-list">{figures.map(([k,v]) => <div key={k}><dt>{k}</dt><dd><Money value={v} /></dd></div>)}</dl>
       <p>{t("Baki fleksibel dilepaskan. Komitmen tetap dan simpanan yang belum selesai kekal diperuntukkan.")}</p>
-      {choice ? <p>{t("Buka semula akan membatalkan peruntukan penutup ini.")}</p> :
+      {choice ? <p>{t("Buka semula akan membatalkan peruntukan penutup ini.")}
+        {report.surplusSaved !== "0.00" && " " + t("Caruman yang disahkan kekal dalam tabung.")}</p> :
         <label>{t("Gunakan lebihan")}
           <select value={next} onChange={e => setNext(e.target.value)}>
             <option value="free">{t("Kekalkan sebagai baki bebas")}</option>
+            <option disabled={report.closable === "0.00"} value="deposit">{t("Simpan lebihan")}</option>
             <option disabled={report.closable === "0.00"} value="carry">{t("Bawa ke bulan hadapan")}</option>
             <option disabled={report.closable === "0.00"} value="save">{t("Tambah sasaran simpanan bulan hadapan")}</option>
           </select>

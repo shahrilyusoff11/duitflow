@@ -38,6 +38,22 @@ beforeEach(async () => {
 
 afterAll(async () => { await database?.close(); });
 
+it("accepts one positive surplus contribution per owner, month and reviewed revision", async () => {
+  const revision = crypto.randomUUID();
+  const insert = (owner: string, period: string, amount: string) => database.query(`
+    INSERT INTO "SurplusContribution" ("userId","period","revision","goalId","amount")
+    VALUES ($1, $2, $3, 'synthetic-goal', $4)`, [owner, period, revision, amount]);
+  await expect(insert("alice", "2024-01-02", "1.01")).rejects.toThrow();
+  await expect(insert("alice", "2024-01-01", "0")).rejects.toThrow();
+  await expect(insert("missing", "2024-01-01", "1.01")).rejects.toThrow();
+  await insert("alice", "2024-01-01", "1.01");
+  await expect(insert("alice", "2024-01-01", "2.00")).rejects.toThrow();
+  await insert("bob", "2024-01-01", "2.03");
+  await database.exec(`DELETE FROM "User" WHERE "id" = 'alice'`);
+  expect((await database.query('SELECT "userId", "amount"::text FROM "SurplusContribution"')).rows)
+    .toEqual([{ userId: "bob", amount: "2.03" }]);
+});
+
 it("upgrades grouped budgets without losing the checklist, receipt, savings or revision and scopes loose rows", async () => {
   const migration = "20261228000005_monthly_items";
   const db = await PGlite.create();

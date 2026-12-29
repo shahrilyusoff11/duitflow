@@ -48,7 +48,20 @@ export async function getDebts(userId: string) {
 
 export async function getGoals(userId: string) {
   await authorize(userId);
-  return getDatabase().$transaction(tx => readGoalProgress(tx, userId), { isolationLevel: "RepeatableRead" });
+  return getDatabase().$transaction(async tx => {
+    const goals = await readGoalProgress(tx, userId);
+    const history = await tx.surplusContribution.findMany({
+      where: { userId }, orderBy: [{ period: "desc" }, { createdAt: "desc" }],
+      select: { revision: true, period: true, goalId: true, amount: true },
+    });
+    const names = new Map(goals.rows.map(g => [
+      g.telegram ? chatGoalId(goals.connection!, g.name) : g.id, g.name,
+    ]));
+    return { ...goals, surplusHistory: history.map(row => ({
+      id: row.revision, month: iso(row.period).slice(0, 7), name: row.goalId ? names.get(row.goalId) : undefined,
+      telegram: !!row.goalId?.startsWith("tg:"), amount: row.amount.toFixed(2),
+    })) };
+  }, { isolationLevel: "RepeatableRead" });
 }
 
 export async function getSalary(userId: string, today = todayInMalaysia()) {

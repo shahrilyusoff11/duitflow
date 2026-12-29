@@ -1,5 +1,16 @@
 # Phase 5 deployment runbook — complete
 
+**Compact Dashboard and surplus contributions, 29 December 2026.** Apply
+`20261229000001_surplus_contributions` through Prisma on the direct Neon
+production connection before pushing to the connected `main` branch.
+Check the production endpoint, recovery window and prior migration checksums.
+The new table stores confirmed contributions separately from regular deposits.
+Verify the canonical deployment SHA, hosted readiness and the protected routes.
+The previous deployment was `d128c14` (`dpl_H4iHgUmC3UFH2JSCVFHctJXWiK7D`).
+Keep the new table if application recovery is needed. After users record
+surplus, prefer a forward fix because the previous build does not subtract
+these contributions from its budget calculations.
+
 **Dashboard items and shared categories, 29 December 2026.** After
 checking the existing migration checksums and Neon recovery history,
 apply `20261229000000_shared_monthly_item_categories` on the direct

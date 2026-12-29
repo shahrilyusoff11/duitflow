@@ -1,5 +1,24 @@
 # Decisions
 
+## 2026-12-29 — Dashboard balances and saving a monthly surplus
+
+Lead the integrated Dashboard with safe spending. Use the same balance
+for its daily estimate and keep the projection as a secondary figure.
+Show the reviewed balance for a closed month. On narrow screens the
+three allocation types share a compact table above the items. The full
+breakdown stays available through an expandable control.
+
+Only a past integrated month can contribute surplus. The server checks
+the live session, plan revision, reviewed available amount, goal owner,
+version and remaining capacity in the same serializable transaction as
+the goal credit and close. The reviewed revision identifies one contribution
+per user and month. Reopening releases only the closing decision. Count
+surplus separately from ordinary deposits to preserve regular savings
+reservations even when both use the same goal. Removing the Telegram
+profile clears its goal references while retaining the web close amounts.
+The existing option to earmark next month's savings remains a planning
+decision. No bank, wallet or ledger transfer occurs.
+
 ## 2026-12-29 — Shared categories on monthly items
 
 Multiple budget items can use the same expense category. Count its spending

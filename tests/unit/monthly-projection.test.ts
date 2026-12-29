@@ -15,6 +15,22 @@ const activity: Activity = {
 };
 
 describe("monthly coverage", () => {
+  it("keeps surplus separate from linked savings and reserves the unpaid part exactly once", () => {
+    const draft = { salary: "950.01", integrated: true, groups: [
+      { name: "Goals", categoryId: null, saving: true, items: [line("bike", "100", { kind: "goal", id: "bike" })] },
+      { name: "Everyday", categoryId: null, saving: false, items: [line("Makan", "350")] },
+    ] };
+    const activity = { salary: null, income: "950.01", expenses: [], receipts: [], debts: [],
+      deposits: [{ id: "bike", amount: "25.00" }], surplusSaved: "500.01" };
+    const open = projectMonth(draft, activity);
+    expect(open).toMatchObject({ saved: "525.01", surplusSaved: "500.01", savingsLeft: "75.00",
+      recordedBalance: "425.00", projected: "0.00", over: "0.00", outside: "0.00", closable: "350.00" });
+    expect(open.groups[0].items[0]).toMatchObject({ actual: "25.00", left: "75.00" });
+    expect(projectMonth(draft, { ...activity, closeChoice: "carry" })).toMatchObject({
+      projected: "350.00", closable: "350.00", safe: "350.00",
+    });
+    expect(projectMonth(draft, { ...activity, income: "600.01" }).closable).toBe("0.00");
+  });
   it("keeps a heading-free paste flat and excludes savings from shared spending after moving a row", () => {
     const { draft } = parseBudgetNote("Makan RM 30\nSimpanan RM 80\nPasar\n- Sayur RM 10");
     expect(draft.groups[0]).toMatchObject({ ungrouped: true, name: "" });

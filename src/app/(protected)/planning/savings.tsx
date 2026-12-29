@@ -2,7 +2,7 @@ import { WalletSelect, WalletName } from "@/components/finance/wallet-select";
 import { MonthlyOverview } from "@/components/finance/monthly-overview";
 import Link from "next/link";
 import { getTranslations } from "@/lib/i18n/server";
-import { displayDate } from "@/lib/finance/dates";
+import { displayDate, monthRange } from "@/lib/finance/dates";
 import { getGoals, getSalary } from "@/lib/finance/planning";
 import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { Icon } from "@/components/icon";
@@ -43,6 +43,15 @@ export async function Savings({ userId }: { userId: string }) {
     <div className="plan-columns">
       <div className="plan-stack">
         <div className="plan-row"><h2>{t("Tabung")}</h2><a className="inline-link" href="#new-goal"><Icon name="plus" />{t("Tambah tabung")}</a></div>
+        {goals.surplusHistory.length > 0 && <details className="account-card plan-item" id="surplus-history">
+          <summary>{t("Sejarah simpanan lebihan")}</summary>
+          <dl className="plan-list">{goals.surplusHistory.map(row =>
+            <div key={row.id}>
+              <dt>{t.month.format(monthRange(row.month).start)} · {row.name ?? t("Tabung terdahulu")}{row.telegram && " · Telegram"}</dt>
+              <dd><Money value={row.amount} /></dd>
+            </div>)}
+          </dl>
+        </details>}
         {!goals.rows.length && <div className="account-card plan-empty"><WalletMascot mood="planning" />
           <h3>{t("Apa yang anda nak capai?")}</h3>
           <p>{t("Tetapkan sasaran dan jumlah bulanan untuk melihat anggaran tempoh simpanan.")}</p>

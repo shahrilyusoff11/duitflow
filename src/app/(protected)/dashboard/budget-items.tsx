@@ -1,20 +1,61 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useState, useTransition } from "react";
+import { planningHref } from "@/components/finance/planning-links";
 import { useTranslations } from "@/components/language";
 import { Icon } from "@/components/icon";
 import type { Categories } from "@/components/finance/views";
 import type { DashboardBudgetActions, IntegratedReport } from "@/lib/finance/monthly-read";
 import { Decimal } from "@/lib/finance/money";
 import { Money } from "../planning/monthly/dialogs";
+import { monthlyAction } from "../planning/monthly/actions";
+import { SurplusDialog, type SurplusDecision } from "../planning/monthly/surplus";
 import { BudgetItemActions } from "./budget-item-actions";
 import "./budget-items.css";
 
 type Group = IntegratedReport["groups"][number];
 export type Line = Group["items"][number];
-type Props = Pick<IntegratedReport, "month" | "groups"> & DashboardBudgetActions & {
+type SurplusProps = Pick<IntegratedReport, "month" | "closable" | "surplusSaved" | "closeAmount"> &
+  Omit<DashboardBudgetActions, "transactions" | "closed">;
+type Props = Pick<IntegratedReport, "groups"> & DashboardBudgetActions & SurplusProps & {
   today: string; categories: Categories;
 };
+
+function DashboardSurplus({ month, revision, canSave, goals, closable, closeChoice, closeAmount, surplusSaved }: SurplusProps) {
+  const t = useTranslations();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, start] = useTransition();
+  if (!canSave && !closeChoice && surplusSaved === "0.00") return null;
+  function save(decision: SurplusDecision) {
+    setError("");
+    start(async () => {
+      try {
+        const result = await monthlyAction("close", { month, revision, amount: closable, ...decision });
+        if (result.error) setError(result.error);
+        else if (result.saved) setOpen(false);
+      } catch {
+        setError(t("Sambungan terganggu. Sila cuba lagi."));
+      }
+    });
+  }
+  return <div className="dashboard-surplus">
+    <div role="status">
+      {canSave && <span>{t("Boleh diperuntukkan")} <b><Money value={closable} /></b></span>}
+      {closeChoice && <span>{t("Bulan ditutup")}{closeAmount !== "0.00" && <> · {closeChoice === "carry"
+        ? t("Bawa ke bulan hadapan") : closeChoice === "save" ? t("Tambah sasaran simpanan bulan hadapan") : t("Baki bebas")}
+        {" "}<b><Money value={closeAmount} /></b></>}</span>}
+      {surplusSaved !== "0.00" && <Link className="inline-link" href={planningHref("goals") + "#surplus-history"}>
+        {t("Simpanan daripada lebihan")} <Money value={surplusSaved} /><Icon name="arrow" size={15} /></Link>}
+      {closeChoice && closeAmount !== closable && <b data-low="true">{t("Rekod berubah. Semak semula baki penutup.")}</b>}
+    </div>
+    {canSave && <button type="button" className="button" aria-haspopup="dialog"
+      onClick={() => { setError(""); setOpen(true); }}>{t("Simpan lebihan")}</button>}
+    {open && canSave && <SurplusDialog month={month} total={closable} goals={goals} busy={busy} error={error}
+      close={() => setOpen(false)} submit={save} />}
+  </div>;
+}
 
 function ItemStatus({ item }: { item: Line }) {
   const t = useTranslations();
@@ -48,7 +89,7 @@ function Figures({ planned, actual, difference }: { planned: string; actual: str
   </>;
 }
 
-export function BudgetItems({ groups, transactions, categories, today, revision, month, closed }: Props) {
+export function BudgetItems({ groups, transactions, categories, today, revision, month, closed, ...surplus }: Props) {
   const t = useTranslations();
   const [open, setOpen] = useState<string[]>([]);
   const [selected, select] = useState<{ item: Line; revision: string }>();
@@ -60,6 +101,7 @@ export function BudgetItems({ groups, transactions, categories, today, revision,
   }, [notice]);
 
   return <>
+    <DashboardSurplus key={revision} month={month} revision={revision} {...surplus} />
     <table className="allocation-list" aria-label={t("Item bajet")}>
       <thead><tr><th>{t("Item atau kumpulan")}</th><th>{t("Dirancang")}</th><th>{t("Sebenar")}</th><th>{t("Baki peruntukan")}</th></tr></thead>
       {groups.map(group => {
