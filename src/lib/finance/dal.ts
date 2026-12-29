@@ -10,7 +10,7 @@ import {
 } from "./validation";
 import { matchedMonthRanges, monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
 import { readDashboardPlanning } from "./insights";
-import { readIntegrated, type IntegratedReport } from "./monthly-read";
+import { readDashboardMonth, readIntegrated, type IntegratedReport } from "./monthly-read";
 import { linkedLimits } from "./monthly-projection";
 import { budgetPercent, budgetProgress, Decimal } from "./money";
 import { billAfterPayment, billDueDate, billForecastWindow, billsDueBetween } from "./bill-schedule";
@@ -451,7 +451,7 @@ async function readBudgetProgress(tx: Prisma.TransactionClient, userId: string, 
     const amount = spent.get(row.categoryId) ?? "0.00";
     return { ...row, period, fromPlan: false, spent: amount, ...budgetProgress(amount, row.limitAmount, row.warningAt) };
   });
-  // Category overrides are independent. Never create, copy or sum two limits for a category.
+  // A saved category limit overrides the combined allocation in the monthly plan.
   const fallback = integrated ? linkedLimits(integrated).flatMap(row => {
     const categoryName = categoryNames?.get(row.id);
     if (!categoryName || budgets.some(b => b.categoryId === row.id)) return [];
@@ -540,9 +540,9 @@ export async function getDashboard(userId: string, month: string, now = new Date
       .sort((a, b) => a.date.localeCompare(b.date));
     const recent = await tx.transaction.findMany({ where: { userId, occurredOn: { gte: start, lt: end } }, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], take: 5 });
     const recordCount = daily.reduce((count, row) => row.occurredOn >= start ? count + row._count._all : count, 0);
-    const integrated = await readIntegrated(tx, userId, period, today);
+    const { integrated, budgetActions } = await readDashboardMonth(tx, userId, period, today);
     return { income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays, categories, recordCount, change,
-      reachedGoal: planning?.reachedGoal ?? false, planning, integrated,
+      reachedGoal: planning?.reachedGoal ?? false, planning, integrated, budgetActions,
       breakdown: Array.from(spent, ([categoryId, amount]) => ({ categoryId, name: categoryNames.get(categoryId)!, amount })),
       trend, recent: recent.map((row) => serializeTransaction({ ...row, category: { name: categoryNames.get(row.categoryId)! } })),
       budgets: await readBudgetProgress(tx, userId, period, spent, categoryNames, integrated) };

@@ -123,7 +123,8 @@ Before writing auth code, check the current status and recommended usage of Auth
   planned savings, subtotal and balance simulations, monthly history, copy
   with clear payment states, checklists, optional ledger posting and actual
   spending comparisons. Offer existing sources and reviewed creation of bills,
-  expense categories and web goals from an item. Keep planned amounts out of
+  expense categories and web goals from an item. Items can share an expense
+  category, with spending allocated once in item order. Keep planned amounts out of
   recorded financial totals. Start new months in Integrated mode. Preserve
   existing modes and keep Manual available for private notes.
 
@@ -417,6 +418,8 @@ See the planning decisions and local acceptance evidence in docs/.
 Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV export, Telegram proposal editing, expanded Playwright suite.
 
 ## 12. Acceptance criteria
+
+- [x] Integrated dashboard rows show standalone items and expandable groups, planned and actual amounts, balances and status. Local checks cover quick edits, receipts, partial bills, goal deposits, masking and two items sharing a category. Closed and stale plans reject quick edits.
 
 - [x] **Bajet** opens the monthly editor. Synthetic desktop and mobile checks cover saving with just a name and amount, adding or removing a heading, creating and reusing sources, confirming payments, category limits, history and preparing the next month. The local upgrade test preserves existing monthly data. See [monthly budget notes](README.md#monthly-budget-notes).
 

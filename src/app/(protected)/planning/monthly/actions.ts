@@ -4,20 +4,22 @@ import { revalidatePath } from "next/cache";
 import { AccessError, requireUser } from "@/lib/auth/session";
 import { getTranslations } from "@/lib/i18n/server";
 import { PaymentMatch } from "@/lib/finance/bill-payments";
-import { closeMonth, monthlyMatches, postMonthlyPayment, removeMonthlyPlan, saveMonthlyPlan } from "@/lib/finance/monthly-plan";
+import { closeMonth, editMonthlyItem, monthlyMatches, monthlyPaymentSource, postMonthlyPayment, removeMonthlyPlan, saveMonthlyPlan } from "@/lib/finance/monthly-plan";
 import { WalletError } from "@/lib/finance/wallet-core";
 import { Prisma } from "@/generated/prisma/client";
 
-export async function monthlyAction(operation: "save" | "matches" | "pay" | "remove" | "close", input: unknown) {
+export async function monthlyAction(operation: "save" | "matches" | "source" | "edit" | "pay" | "remove" | "close", input: unknown) {
   const t = await getTranslations();
   try {
     const user = await requireUser();
     if (operation === "matches") return { matches: await monthlyMatches(user.id, input) };
+    if (operation === "source") return { source: await monthlyPaymentSource(user.id, input) };
     if (operation === "save") {
       await saveMonthlyPlan(user.id, input);
       revalidatePath("/bills");
       revalidatePath("/categories");
     }
+    else if (operation === "edit") await editMonthlyItem(user.id, input);
     else if (operation === "close") await closeMonth(user.id,input);
     else if (operation === "remove") await removeMonthlyPlan(user.id, input);
     else if (operation === "pay") {
@@ -32,7 +34,7 @@ export async function monthlyAction(operation: "save" | "matches" | "pay" | "rem
     if (e instanceof Error && e.message === "CLOSED") return { error: t("Buka semula bulan yang ditutup dahulu, bermula dengan bulan terkini.") };
     if (e instanceof AccessError) return { error: t("Sesi tidak sah. Sila log masuk semula.") };
     if (e instanceof WalletError) return { error: t("Dompet berubah. Muat semula dan semak pilihan anda.") };
-    if (e instanceof Error && e.message === "LINK_CONFLICT") return { error: t("Pilih setiap pautan sekali sahaja dalam satu bulan.") };
+    if (e instanceof Error && e.message === "LINK_CONFLICT") return { error: t("Bil, hutang, tabung dan transaksi yang sama hanya boleh dipaut sekali dalam satu bulan.") };
     if (e instanceof Error && e.message === "SOURCE_EXISTS") return { error: t("Nama ini sudah digunakan. Pilih rekod sedia ada dalam pilihan item.") };
     if (e instanceof Error && e.message === "DUPLICATE") return { error: t("Bayaran serupa sudah direkod. Semak transaksi sedia ada.") };
     if (e instanceof Error && e.message === "LINKED") return { error: t("Putuskan pautan transaksi sebelum membuang item ini.") };

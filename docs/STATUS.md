@@ -8,6 +8,34 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Integrated dashboard items and shared categories — 29 December 2026
+
+- [x] Multiple items can select one expense category. The shared calculation
+  allocates category spending once in item order and combines the category
+  limits. Individual bill, debt and savings links remain unique.
+- [x] Integrated Dashboard shows standalone items and independently expandable
+  groups. Each row shows planned, actual and remaining amounts. Actions allow
+  name and amount edits, payment review, goal contributions and category
+  expense entry. See [usage](../README.md#integrated-monthly-plans).
+- [x] Prisma validation, lint, type checking, 767 unit and integration tests
+  in 26 files and the production build passed locally. Quick edits check
+  ownership, revision and closed months. The dashboard links bill payments
+  to the due month even when a transaction falls in another month.
+- [x] All 93 Playwright tests passed on disposable data. Both desktop and
+  mobile fixtures saved two loans in one category, verified a single limit,
+  split RM 125 into RM 100 and RM 25 and checked near and over-budget states.
+  The fixtures also covered partial payment, a linked receipt, a savings
+  contribution, multiple expanded groups, hidden amounts and English labels.
+  See [desktop](screenshots/dashboard-items-desktop.png) and
+  [phone](screenshots/dashboard-items-mobile.png) with synthetic data.
+- [x] The owner approved the production migration, GitHub push and Vercel
+  deployment. Preflight matched all 24 applied migration checksums and
+  identified `20261229000000_shared_monthly_item_categories` as the sole
+  pending migration. Neon reported six hours of recovery history. The
+  database reported WAL position `0/4A044E0` during preflight.
+- Release status is tracked on [GitHub Actions](https://github.com/shahrilyusoff11/duitflow/actions)
+  and [Vercel](https://vercel.com/sy-74fc/duitflow/deployments).
+
 ## Monthly items in the main budget editor — 29 December 2026
 
 - [x] **Bajet** opens the monthly editor with a blank item. Group headings,
@@ -39,6 +67,17 @@ The hosted release offers DeepSeek Flash with per-user opt-in.
   confirmed 23 previous checksums, a six-hour recovery window and WAL
   position `0/49A7C48`. After migration, 24 checksums matched, the plan
   foreign key was valid and Prisma reported an up-to-date schema.
+- [x] GitHub `main` and the canonical production domain serve
+  [`9373151`](https://github.com/shahrilyusoff11/duitflow/commit/93731511cf919577283fbc862da462b877283e02).
+  Vercel deployed `dpl_GFo2k96idJD84Uw46tunNdBByGsc` in 2m 10s.
+  Hosted health, sign-in and demo returned 200. Dashboard, all three budget
+  pages and the old planning entry redirected anonymous visitors to sign-in.
+  Profile and the Telegram webhook without its secret returned 401.
+  The smoke test recorded zero browser errors. The production error query
+  returned zero entries for this deployment during the smoke window.
+- [x] [GitHub CI run 52407283599](https://github.com/shahrilyusoff11/duitflow/actions/runs/52407283599)
+  passed on `9373151`, including migration on disposable PostgreSQL,
+  lint, type checking, unit and integration tests, build and Playwright.
 - [ ] Verify the monthly editor in an owner-authenticated production session.
 
 ## Integrated allocation breakdown — 28 December 2026

@@ -20,8 +20,9 @@ function entryDate(today: string, period: string | null) {
   return `${period}-01`;
 }
 
-export function QuickTransaction({ categories, today, period, floating = false }: {
+export function QuickTransaction({ categories, today, period, floating = false, preset }: {
   categories: Categories; today: string; period: string | null; floating?: boolean;
+  preset?: { categoryId: string; description: string; onSaved: (date: string) => void };
 }) {
   const t = useTranslations();
   const pathname = usePathname();
@@ -83,9 +84,9 @@ export function QuickTransaction({ categories, today, period, floating = false }
   }
 
   return <>
-    <button className={floating ? "button nav-add" : "button desktop-only"} type="button" aria-haspopup="dialog" disabled={!ready} onClick={openEntry}>
+    <button className={preset ? "button" : floating ? "button nav-add" : "button desktop-only"} type="button" aria-haspopup="dialog" disabled={!ready} onClick={openEntry}>
       <Icon name="plus" size={floating ? 26 : 18} />
-      {floating ? <>
+      {preset ? t("Catat belanja") : floating ? <>
         <span className="desktop-only">{t("Catat pantas")}</span>
         <span className="mobile-only sr-only">{t("Tambah transaksi")}</span>
       </> : t("Tambah transaksi")}
@@ -117,13 +118,15 @@ export function QuickTransaction({ categories, today, period, floating = false }
             return;
           }
           setReview({});
-          setSavedDate(String(form.get("occurredOn")));
+          const saved = String(form.get("occurredOn"));
           dialog.current?.close();
+          if (preset) preset.onSaved(saved);
+          else setSavedDate(saved);
         });
       }}>
         <input type="hidden" name="operation" value="createTransaction" />
         <fieldset disabled={pending}>
-          <EntryFields quick categories={categories} initialDate={date} />
+          <EntryFields quick categories={categories} initialDate={date} preset={preset} />
           {error && <PaymentReview {...review} />}
           {error && <p className="form-error" role="alert">{error}</p>}
           <footer>

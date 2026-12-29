@@ -75,7 +75,7 @@ export async function monthlyActivity(tx: Tx, userId: string, month: string,
     const cash = o.occurredOn.toISOString().slice(0,7);
     const linked = allocated.has(due + ":" + o.billId);
     if (pinned.has(o.id) || (linked ? due : cash) !== month) return [];
-    return [{ categoryId: o.categoryId, billId: due === month ? o.billId : null,
+    return [{ categoryId: o.categoryId, billId: due === month ? o.billId : null, transactionId: o.id,
       amount: o.amount.toFixed(2), partial: o.billSettlement === "partial" }];
   });
   const previous = month > "2000-01" ? await tx.monthlyPlan.findFirst({
@@ -101,14 +101,36 @@ export async function monthlyActivity(tx: Tx, userId: string, month: string,
     deposits: savings.map(s => ({ id: s.goalId, amount: s.amount.toFixed(2) })) };
 }
 
-export async function readIntegrated(tx: Tx, userId: string, month: string, today = todayInMalaysia()) {
+async function integratedSnapshot(tx: Tx, userId: string, month: string, today: string) {
   const plan = await readPlan(tx, userId, month, true);
   if (!plan) return null;
   const activity = await monthlyActivity(tx, userId, month, plan.receipts, plan);
   const report = projectMonth(plan.draft, activity);
   const { end } = monthRange(month);
   const days = today.startsWith(month) ? (end.getTime() - parseDate(today).getTime()) / 86400000 : 0;
-  return { ...report, month, days, end: end.toISOString().slice(0, 10),
+  const integrated = { ...report, month, days, end: end.toISOString().slice(0, 10),
     daily: days ? dailyAmount(new Decimal(report.projected), days) : null };
+  return { integrated, activity, plan };
+}
+
+export async function readIntegrated(tx: Tx, userId: string, month: string, today = todayInMalaysia()) {
+  return (await integratedSnapshot(tx, userId, month, today))?.integrated ?? null;
 }
 export type IntegratedReport = NonNullable<Awaited<ReturnType<typeof readIntegrated>>>;
+
+export async function readDashboardMonth(tx: Tx, userId: string, month: string, today: string) {
+  const snapshot = await integratedSnapshot(tx, userId, month, today);
+  if (!snapshot) return { integrated: null, budgetActions: null };
+  const { integrated, activity, plan } = snapshot;
+  // Keep the same due-month and pinned-receipt rules as the amounts above.
+  const transactions: Record<string, string[]> = {};
+  const bills = new Map(integrated.groups.flatMap(g => g.items.flatMap(i =>
+    i.link?.kind === "bill" ? [[i.link.id, i.id] as const] : [])));
+  for (const row of activity.expenses) {
+    const itemId = row.billId && bills.get(row.billId);
+    if (itemId && row.transactionId) (transactions[itemId] ??= []).push(row.transactionId);
+  }
+  for (const receipt of activity.receipts) if (receipt.amount) transactions[receipt.itemId] = [receipt.id];
+  return { integrated, budgetActions: { revision: plan.revision, closed: !!plan.closeChoice, transactions } };
+}
+export type DashboardBudgetActions = NonNullable<Awaited<ReturnType<typeof readDashboardMonth>>["budgetActions"]>;

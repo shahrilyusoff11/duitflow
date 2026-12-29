@@ -11,15 +11,16 @@ import type { Categories } from "./views";
 
 type Draft = NonNullable<Awaited<ReturnType<typeof draftTransaction>>["draft"]>;
 
-export function EntryFields({ categories, initialDate, quick = false }: {
+export function EntryFields({ categories, initialDate, quick = false, preset }: {
   categories: Categories; initialDate: string; quick?: boolean;
+  preset?: { categoryId: string; description: string };
 }) {
   const t = useTranslations();
   const hidden = useAmountsHidden();
   const [composing, setComposing] = useState(false);
   const [text, setText] = useState("");
   const [suggestion, setSuggestion] = useState("");
-  const [description, setDescription] = useState<string>();
+  const [description, setDescription] = useState(preset?.description);
   const date = useRef<HTMLInputElement>(null);
   const [parsed, setParsed] = useState<{ revision: number; draft: Draft }>();
   const [pending, start] = useTransition();
@@ -44,7 +45,7 @@ export function EntryFields({ categories, initialDate, quick = false }: {
     });
   }
   const direction = <TypeCategoryFields categories={categories} initialType={type}
-    initialCategory={draft?.categoryId} segmented={quick} shortcuts onCategoryChange={quick ? setSuggestion : undefined} />;
+    initialCategory={draft ? draft.categoryId : preset?.categoryId} segmented={quick} shortcuts onCategoryChange={quick ? setSuggestion : undefined} />;
   const dateField = <label>{t("Tarikh")}<input ref={date} name="occurredOn" type="date"
     defaultValue={draft?.occurredOn ?? initialDate} min="2000-01-01" max="2100-12-31" required /></label>;
   const wallet = <WalletSelect initial={draft?.walletId} />;

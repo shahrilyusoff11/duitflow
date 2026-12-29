@@ -12,7 +12,7 @@ vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
 vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));
 
 import * as finance from "../../src/lib/finance/dal";
-import { closeMonth, getMonthlyPlan, monthlyHistory, saveMonthlyPlan, monthlyMatches, postMonthlyPayment, removeMonthlyPlan } from "../../src/lib/finance/monthly-plan";
+import { closeMonth, editMonthlyItem, getMonthlyPlan, monthlyHistory, monthlyPaymentSource, saveMonthlyPlan, monthlyMatches, postMonthlyPayment, removeMonthlyPlan } from "../../src/lib/finance/monthly-plan";
 import { looseItems, type PlanItem } from "../../src/lib/finance/monthly-draft";
 import { changeWallet, getWalletBook, getWalletOptions, getWalletPage } from "../../src/lib/finance/wallets";
 import { getGoals, getDebts, savePlanning, getSalary } from "../../src/lib/finance/planning";
@@ -113,12 +113,42 @@ describe("item-first monthly budgets", () => {
     expect(await db.prisma.transaction.count()).toBe(0);
     const bill = (await getMonthlyPlan(alice, "2024-03")).targets.find(t => t.kind === "bill")!;
     expect(bill.scheduled).toBe("2024-03-29");
+    const key = { month, revision: view.revision, itemId: rows[0].id };
+    expect(await monthlyPaymentSource(alice, key)).toMatchObject({ id: bill.id, version: bill.version });
+    await expect(monthlyPaymentSource(bob, key)).rejects.toThrow();
+    await expect(monthlyPaymentSource(alice, { ...key, itemId: rows[1].id })).rejects.toThrow("STALE");
     await postMonthlyPayment(alice, { month, revision: view.revision, itemId: rows[0].id, operation: "source",
       sourceVersion: bill.version, amount: "79", settlement: "full", occurredOn: "2024-01-31" });
     expect((await getMonthlyPlan(alice, month)).projection).toMatchObject({ paid: "79.00", flexibleSpent: "0.00", ledger: "0.00" });
     expect((await getMonthlyPlan(alice, "2024-01")).totalSpent).toBe("79.00");
     expect((await finance.getBudgetPlan(alice, month)).budgets[0]).toMatchObject({ fromPlan: true, limitAmount: "300.00", spent: "0.00" });
-    expect((await finance.getDashboard(alice, month)).integrated?.saved).toBe("0.00");
+    const dashboard = await finance.getDashboard(alice, month);
+    expect(dashboard.integrated?.saved).toBe("0.00");
+    expect(dashboard.budgetActions?.transactions).toEqual({ [rows[0].id]: [(await db.prisma.transaction.findFirstOrThrow()).id] });
+    await expect(monthlyPaymentSource(alice, key)).rejects.toThrow("STALE");
+  });
+
+  it("quick edits check the owner, active month and revision, retaining the original receipt", async () => {
+    const row = item("Desk", "75");
+    await save([row]);
+    const first = (await getMonthlyPlan(alice, month)).revision;
+    await postMonthlyPayment(alice, { month, revision: first, itemId: row.id, operation: "create",
+      categoryId: expense, occurredOn: "2024-02-10" });
+    const before = (await finance.getDashboard(alice, month)).budgetActions!;
+    const edit = { month, revision: before.revision, itemId: row.id, name: "Office", amount: "82.95" };
+    await expect(editMonthlyItem(bob, edit)).rejects.toThrow();
+    await expect(editMonthlyItem(alice, { ...edit, amount: "0" })).rejects.toThrow();
+    await expect(editMonthlyItem(alice, { ...edit, month: "2024-01" })).rejects.toThrow("STALE");
+    await expect(editMonthlyItem(alice, { ...edit, itemId: crypto.randomUUID() })).rejects.toThrow("STALE");
+    await editMonthlyItem(alice, edit);
+    await expect(editMonthlyItem(alice, edit)).rejects.toThrow("STALE");
+    const after = await finance.getDashboard(alice, month);
+    expect(after.budgetActions?.transactions).toEqual(before.transactions);
+    expect(after.integrated?.groups[0].items[0]).toMatchObject({ name: "Office", planned: "82.95", actual: "75.00" });
+    await closeMonth(alice, { month, revision: after.budgetActions!.revision, choice: "carry", amount: after.integrated!.closable });
+    const closed = (await finance.getDashboard(alice, month)).budgetActions!;
+    expect(closed.closed).toBe(true);
+    await expect(editMonthlyItem(alice, { ...edit, revision: closed.revision })).rejects.toThrow("STALE");
   });
 
   it("rolls back an invalid source, duplicate, stale owner or income category with the entire draft", async () => {
@@ -127,11 +157,23 @@ describe("item-first monthly budgets", () => {
       await expect(save([fresh, item("Bill", "65", { create: { kind: "bill", cadence: "MONTHLY", nextDueOn: "2024-02-28", categoryId } })])).rejects.toThrow();
     }
     await expect(save([fresh], false)).rejects.toThrow();
-    await expect(save([fresh, item("Copy", "30", { create: fresh.create })])).rejects.toThrow("LINK_CONFLICT");
     await expect(save([item("Test", "12", { create: { kind: "category", name: "makanan & minuman" } })])).rejects.toThrow("SOURCE_EXISTS");
     expect(await monthlyHistory(alice)).toEqual([]);
     expect(await db.prisma.category.count({ where: { name: "New" } })).toBe(0);
     expect(await db.prisma.recurringBill.count()).toBe(0);
+  });
+
+  it("saves both loans in one category and shows their combined category limit", async () => {
+    const link = { kind: "category", id: expense } as const;
+    await save([item("Loan 1", "100", { link }), item("Loan 2", "150", { link })]);
+    await finance.createTransaction(alice, transaction(expense, "125", "2024-02-10"));
+    const view = await getMonthlyPlan(alice, month);
+    expect(view.projection?.groups[0].items).toMatchObject([
+      { name: "Loan 1", actual: "100.00", left: "0.00" },
+      { name: "Loan 2", actual: "25.00", left: "125.00" },
+    ]);
+    const { budgets } = await finance.getBudgetPlan(alice, month);
+    expect(budgets).toMatchObject([{ categoryId: expense, limitAmount: "250.00", spent: "125.00" }]);
   });
 
   it("inherits the savings type for a row written without a savings flag during rollout", async () => {
@@ -427,7 +469,9 @@ describe("integrated plans", () => {
       month, revision: null, draft: { salary: "", integrated: true, groups: [{ name: "Test", saving: false, categoryId: null, items }] },
     });
     await expect(save([row("category", foreignCategory, "12")])).rejects.toThrow("STALE");
-    await expect(save([row("category", expense, "10"), row("category", expense, "11")])).rejects.toThrow("LINK_CONFLICT");
+    const debt = await db.prisma.debt.create({ data: { userId: alice, openedOn: parseDate(day),
+      amount: "200", person: "Synthetic loan", receivable: false, note: "" } });
+    await expect(save([row("debt", debt.id, "10"), row("debt", debt.id, "11")])).rejects.toThrow("LINK_CONFLICT");
     const foreign = await db.prisma.debt.create({ data: { userId: bob, openedOn: parseDate(day),
       amount: "200", person: "Synthetic", receivable: false, note: "" } });
     await expect(save([row("debt", foreign.id, "100")])).rejects.toThrow("STALE");

@@ -11,7 +11,7 @@ export type Activity = {
   carry?: string; reserve?: string; cashExpenses?: string;
   closeChoice?: string | null; closeAmount?: string | null;
   receipts: { id: string; itemId: string; amount: string | null }[];
-  expenses: { categoryId: string; billId: string | null; amount: string; partial?: boolean }[];
+  expenses: { categoryId: string; billId: string | null; amount: string; partial?: boolean; transactionId?: string }[];
   debts: { id: string; amount: string }[];
   deposits: { id: string; amount: string }[];
 };
@@ -59,12 +59,22 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
   let released = zero(), over = zero(), matched = zero();
   let fixedMarked = zero(), flexibleMarked = zero();
   const pinned = new Map(receipts.map(r => [r.itemId, r]));
+  const categoryByItem = new Map<string, string>();
+  const lastByCategory = new Map<string, string>();
+  const sharedCategories = new Set<string>();
+  // Categories are shared across explicit links and group defaults. Reserve
+  // category overflow for the last eligible row in the editor's order.
+  for (const group of draft.groups) for (const item of group.items) {
+    if (isSaving(group, item) || item.create || !amountValue(item.amount)) continue;
+    const category = item.link?.kind === "category" ? item.link.id
+      : !item.link && !pinned.has(item.id) ? group.categoryId : null;
+    if (!category) continue;
+    categoryByItem.set(item.id, category);
+    if (lastByCategory.has(category)) sharedCategories.add(category);
+    lastByCategory.set(category, item.id);
+  }
   const groups = draft.groups.map(g => {
     let planned = zero(), actual = zero(), excess = zero();
-    // Route overflow to the last eligible row so its type and the category
-    // total agree. With no eligible row the expense stays outside the plan.
-    const lastShared = g.categoryId && g.items.findLast(i => !i.link && !i.create && !isSaving(g,i) && !pinned.has(i.id) && amountValue(i.amount));
-    let poolLeft = lastShared ? take("category:" + g.categoryId) : zero();
     const items = g.items.map(item => {
       const limit = amountValue(item.amount) ?? zero();
       const receipt = pinned.get(item.id);
@@ -72,10 +82,15 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
       const shared = !saving && !item.link && !item.create && !receipt && !!g.categoryId;
       const tracked = !!(receipt || item.link || item.create || shared);
       let used = new Decimal(receipt?.amount ?? 0);
-      if (item.link) used = used.plus(take(linkKey(item.link)));
-      if (shared) {
-        used = item === lastShared ? poolLeft : Decimal.min(poolLeft, limit);
-        poolLeft = poolLeft.minus(used);
+      if (item.link && item.link.kind !== "category") used = used.plus(take(linkKey(item.link)));
+      const category = categoryByItem.get(item.id);
+      if (category) {
+        const key = "category:" + category;
+        const remaining = amounts.get(key) ?? zero();
+        const share = lastByCategory.get(category) === item.id ? remaining
+          : Decimal.min(remaining, Decimal.max(0, limit.minus(used)));
+        amounts.set(key, remaining.minus(share));
+        used = used.plus(share);
       }
       const bill = item.link?.kind === "bill" ? item.link.id : null;
       const fixedCost = !saving && spendingType(item, !!g.categoryId) === "fixed";
@@ -113,6 +128,8 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
       actual = actual.plus(used);
       excess = excess.plus(Decimal.max(0, used.minus(limit)));
       return { id: item.id, name: item.name, link: item.link, tracked, checked, shared, saving,
+        categoryId: category ?? null, sharedCategory: !!category && sharedCategories.has(category),
+        difference: fixed(limit.minus(used)),
         planned: fixed(limit), actual: fixed(used), left: fixed(left), released: fixed(release), flexible: !saving && !fixedCost };
     });
     over = over.plus(excess);
@@ -154,20 +171,26 @@ export function openAllocations(report: Projection) {
 export function monthlyRows(report: Projection) {
   return report.groups.flatMap(g => g.name
     ? [{ name: g.name, planned: g.planned, actual: g.actual, difference: g.difference }]
-    : g.items.map(i => ({ name: i.name, planned: i.planned, actual: i.actual,
-      difference: fixed(new Decimal(i.planned).minus(i.actual)) })));
+    : g.items.map(({ name, planned, actual, difference }) => ({ name, planned, actual, difference })));
 }
 
 export function linkedLimits(report: Projection) {
-  return report.groups.flatMap(g => {
-    const rows = g.items.flatMap(i => i.link?.kind === "category" ?
-      [{ id: i.link.id, limit: i.planned, spent: i.actual, name: i.name }] : []);
-    const shared = g.items.filter(i => i.shared);
-    if (g.categoryId && shared.length) {
-      const total = (key: "planned" | "actual") => shared.reduce((n, i) => n.plus(i[key]), zero());
-      rows.push({ id: g.categoryId, name: g.name, limit: fixed(total("planned")), spent: fixed(total("actual")) });
-    }
-    return rows;
+  const totals = new Map<string, { limit: Decimal; spent: Decimal; labels: Set<string> }>();
+  for (const group of report.groups) for (const item of group.items) {
+    const category = item.categoryId;
+    if (!category) continue;
+    const total = totals.get(category) ?? { limit: zero(), spent: zero(), labels: new Set<string>() };
+    total.limit = total.limit.plus(item.planned);
+    total.spent = total.spent.plus(item.actual);
+    total.labels.add(item.shared ? group.name : item.name);
+    totals.set(category, total);
+  }
+  return Array.from(totals, ([id, total]) => {
+    const labels = Array.from(total.labels);
+    return {
+      id, limit: fixed(total.limit), spent: fixed(total.spent),
+      name: labels.slice(0, 2).join(" / ") + (labels.length > 2 ? " …" : ""),
+    };
   });
 }
 

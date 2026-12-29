@@ -350,7 +350,6 @@ model MonthlyItem {
 
   @@id([userId, period, id])
   @@unique([userId, receiptId])
-  @@unique([userId, period, linkKind, linkId])
 }
 
 // Only confirmed contributions, never the opening balance of a goal.

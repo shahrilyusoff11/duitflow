@@ -25,11 +25,12 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
     const before = original.items[i].link;
     return original.items[i].amount !== item.amount || original.items[i].spendingType !== item.spendingType || original.items[i].paid !== item.paid || before?.kind !== item.link?.kind || before?.id !== item.link?.id;
   });
+  const groupCategories = new Set<string>();
   const used = new Set<string>();
   draft.groups.forEach((saved, i) => {
     const current = i === index ? group : saved;
-    if (current.categoryId) used.add("category:" + current.categoryId);
-    for (const item of current.items) if (item.link) used.add(linkKey(item.link));
+    if (current.categoryId) groupCategories.add(current.categoryId);
+    for (const item of current.items) if (item.link && item.link.kind !== "category") used.add(linkKey(item.link));
   });
   const receipts = new Set(data.receipts.map(r => r.itemId));
   const rows = group.items.filter(item => !item.create && (item.name.trim() || item.link || receipts.has(item.id)));
@@ -48,7 +49,7 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
             onChange={e => setGroup({ ...group, categoryId: e.target.value || null })}>
             <option value="">{manual}</option>
             {data.categories.map(c => <option key={c.id} value={c.id}
-              disabled={group.categoryId !== c.id && used.has("category:" + c.id)}>{t.category(c.name, c.id)}</option>)}
+              disabled={group.categoryId !== c.id && groupCategories.has(c.id)}>{t.category(c.name, c.id)}</option>)}
           </select>
         </label>
         <p>{draft.integrated ? t("Belanja kategori ini mengisi item tanpa pautan sendiri mengikut turutan.")
@@ -57,7 +58,7 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
       {draft.integrated && <section>
         <strong>{t("Sambungkan item")}</strong>
         <p>{!rows.length ? t("Taip nama item dahulu untuk menyambungkannya.")
-          : !group.saving ? t("Pilih kategori, bil atau hutang. Setiap pautan hanya boleh digunakan sekali sebulan.")
+          : !group.saving ? t("Beberapa item boleh berkongsi kategori. Belanja kategori diagih mengikut turutan item.")
           : options.length ? t("Pilih tabung untuk menjejak caruman setiap item.")
           : t("Tambah tabung di Perancangan untuk mula menjejak simpanan.")}</p>
         {rows.map((item, i) => {
@@ -69,7 +70,8 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
           const bill = target?.kind === "bill" ? target : null;
           const mismatch = bill?.expected && !amountValue(item.amount)?.eq(bill.expected);
           const patch = (fields: Partial<typeof item>) => setGroup({ ...group, items: group.items.map(row => row.id === item.id ? { ...row, ...fields } : row) });
-          const choices = options.filter(o => (o.kind === "goal") === saving && (linkKey(o) === selected || !used.has(linkKey(o))));
+          const choices = options.filter(o => (o.kind === "goal") === saving && (linkKey(o) === selected ||
+            (o.kind === "category" ? o.id !== group.categoryId : !used.has(linkKey(o)))));
           const suggestion = !selected && !group.categoryId && !receipt
             ? suggestLink(item, saving, choices.filter(o => o.available !== "0.00" &&
               (o.kind !== "bill" || !!o.scheduled))) : undefined;

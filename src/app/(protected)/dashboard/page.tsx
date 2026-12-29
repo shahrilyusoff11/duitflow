@@ -20,6 +20,7 @@ import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { DailyAllowance, PaydayLink, PlanningOverview } from "@/components/finance/planning-overview";
 import { planningHref } from "@/components/finance/planning-links";
 import { BalanceRollover } from "./balance-rollover";
+import { BudgetItems } from "./budget-items";
 import { MonthlyOverview } from "@/components/finance/monthly-overview";
 import "./activity.css";
 import "./overview.css";
@@ -85,7 +86,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         ? <StartingSummary partial={planning.partialMonth} totals={dashboard} period={period} />
         : <Summary totals={dashboard} period={period} linkRecords />}
       {planning?.paydayBalance && <PaydayLink plan={planning.paydayBalance} />}
-      {dashboard.integrated && <MonthlyOverview plan={dashboard.integrated} openReport={report === "monthly"} showDaily={!planning?.paydayBalance} />}
+      {dashboard.integrated && <MonthlyOverview plan={dashboard.integrated} openReport={report === "monthly"} showDaily={!planning?.paydayBalance}>
+        {dashboard.budgetActions && <BudgetItems month={period} today={today} categories={categories}
+          groups={dashboard.integrated.groups} {...dashboard.budgetActions} />}
+      </MonthlyOverview>}
       {!dashboard.integrated && planning?.salary && <DailyAllowance salary={planning.salary} />}
       {!dashboard.integrated && planning && !planning.salary && !planning.paydayBalance && !planning.partialMonth && <PaydayLink plan={null} />}
       {wallets.enabled && <section className="overview-wallets" aria-label={t("Dompet")}>
@@ -112,7 +116,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         </Fragment>)}
       </nav>
     </div>
-    <div className="dashboard-activity">
+    <div className="dashboard-activity" data-integrated={!!dashboard.integrated}>
       <div className="dashboard-column">
         <RecentActivity hasCategories={categories.length > 0} rows={dashboard.recent} period={period} spendingDays={dashboard.spendingDays} />
         {reachedGoal && <div className="goal-reached">
@@ -136,11 +140,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       </div>
       <div className="dashboard-column">
         <div className="dashboard-review">
+          {dashboard.integrated && <UpcomingBills bills={bills} today={today} />}
           {hasSpending && <section id="kategori" tabIndex={-1} className="dashboard-card" aria-labelledby="breakdown-title">
             <header className="activity-heading"><h2 id="breakdown-title"><Icon name="pie" />{t("Perbelanjaan mengikut kategori")}</h2></header>
             <div className="dashboard-card-body"><ExpenseBreakdown rows={dashboard.breakdown} total={dashboard.expense} period={period} /></div>
           </section>}
-          <UpcomingBills bills={bills} today={today} />
+          {!dashboard.integrated && <UpcomingBills bills={bills} today={today} />}
         </div>
         <section id="bajet" tabIndex={-1} className="dashboard-card" aria-labelledby="budget-title">
           <header className="activity-heading">

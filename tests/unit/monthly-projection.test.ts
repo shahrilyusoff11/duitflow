@@ -42,6 +42,20 @@ describe("monthly coverage", () => {
       planSpend: "73.02", over: "4.01", outside: "4.01", projected: "1.98", recordedBalance: "16.98" });
     expect(linkedLimits(plan)[0].spent).toBe("38.01");
   });
+  it("uses one category pool across explicit links and group defaults", () => {
+    const link: PlanLink = { kind: "category", id: "loan" };
+    const report = projectMonth({ salary: "900", groups: [
+      { name: "", ungrouped: true, saving: false, categoryId: null, items: [
+        line("Loan 1", "100", link), line("Loan 2", "160", link),
+      ] },
+      { name: "Other loan", saving: false, categoryId: "loan", items: [line("Loan 3", "40")] },
+    ] }, { ...activity, receipts: [], expenses: [{ categoryId: "loan", billId: null, amount: "315.25" }] });
+    expect(report.groups.flatMap(g => g.items.map(i => i.actual))).toEqual(["100.00", "160.00", "55.25"]);
+    expect(report.groups.flatMap(g => g.items).every(i => i.categoryId === "loan" && i.sharedCategory)).toBe(true);
+    expect(report.groups[1].items[0].difference).toBe("-15.25");
+    expect(report).toMatchObject({ flexible: "300.00", flexibleSpent: "315.25", ledger: "315.25", over: "15.25", outside: "0.00" });
+    expect(linkedLimits(report)).toEqual([{ id: "loan", name: "Loan 1 / Loan 2 …", limit: "300.00", spent: "315.25" }]);
+  });
   it("keeps a deleted receipt out of actuals and leaves a manual check out of the ledger", () => {
     const plan = projectMonth(draft, { ...activity, receipts: [{ ...activity.receipts[0], amount: null }], expenses: [] });
     expect(plan).toMatchObject({ paid: "0.00", marked: "15.00", unpaid: "20.00", flexibleLeft: "45.00", actual: "0.00", projected: "40.00" });

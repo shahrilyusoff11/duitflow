@@ -1,5 +1,25 @@
 # Decisions
 
+## 2026-12-29 — Shared categories on monthly items
+
+Multiple budget items can use the same expense category. Count its spending
+once by allocating it in editor order after matching receipts and separately
+linked sources. The last eligible item takes any excess. Derive a single
+category limit from the combined allocations. Individual bills, debts and
+goals still have one link per month, backed by a partial unique index.
+
+## 2026-12-29 — Integrated dashboard items
+
+Show standalone rows immediately. Keep groups collapsed until opened and
+calculate their figures from the same monthly projection as the editor.
+The balance column is planned minus actual. A bill can still be due when
+its scheduled price differs from the plan. Show payment status separately.
+Category allocations follow the editor order, so only source payments and
+linked receipts identify individual payments. Quick edits change the item
+name and amount under the open plan's revision. Use the existing confirmation
+flows for payments and deposits. Keep the revision and transaction links in
+the dashboard response, separate from financial totals.
+
 ## 2026-12-29 — Monthly items in the main budget editor
 
 The owner approved the budget-first flow and retained the existing theme,

@@ -66,6 +66,19 @@ it("upgrades grouped budgets without losing the checklist, receipt, savings or r
   } finally { await db.close(); }
 });
 
+it("allows repeated category links while keeping bill, debt and goal links unique", async () => {
+  await database.exec(`INSERT INTO "MonthlyPlan" ("userId", "period", "revision") VALUES ('alice', '2024-01-01', gen_random_uuid())`);
+  const insert = (kind: string, id: string) => database.query(`
+    INSERT INTO "MonthlyItem" ("userId", "period", "id", "position", "name", "amount", "paid", "linkKind", "linkId")
+    VALUES ('alice', '2024-01-01', gen_random_uuid(), 0, 'Loan', 100, false, $1, $2)`, [kind, id]);
+  await insert("category", "alice-food");
+  await insert("category", "alice-food");
+  for (const kind of ["bill", "debt", "goal"]) {
+    await insert(kind, "synthetic-source");
+    await expect(insert(kind, "synthetic-source")).rejects.toMatchObject({ code: "23505" });
+  }
+});
+
 it("defaults Telegram AI to the Super Admin and migrates explicit decisions and historical audit rows safely", async () => {
   const currentMode = async (db: PGlite) => (await db.query<{ aiMode: string }>('SELECT "aiMode" FROM "SystemSettings"')).rows[0].aiMode;
   expect(await currentMode(database)).toBe("SUPER_ADMIN_ONLY");

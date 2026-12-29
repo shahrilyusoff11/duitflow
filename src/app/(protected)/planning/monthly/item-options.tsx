@@ -88,6 +88,7 @@ export function ItemOptions({ draft, index, item, data, choices, targetName, clo
             </optgroup>
           </select>
         </label>}
+        {target?.kind === "category" && <p>{t("Beberapa item boleh berkongsi kategori. Belanja kategori diagih mengikut turutan item.")}</p>}
         {receipt && <p>{t("Transaksi sudah dipautkan.")}</p>}
         {!draft.integrated && <p>{t("Pilih Bersepadu untuk menyambungkan item.")}</p>}
         <div className="item-fields">

@@ -1,5 +1,16 @@
 # Phase 5 deployment runbook — complete
 
+**Dashboard items and shared categories, 29 December 2026.** After
+checking the existing migration checksums and Neon recovery history,
+apply `20261229000000_shared_monthly_item_categories` on the direct
+production connection. The migration replaces the all-source uniqueness
+constraint with a partial unique index for bills, debts and goals. It
+preserves existing items and transactions. Push the reviewed commit to
+the connected `main` branch and verify the canonical deployment SHA and
+hosted readiness. The preceding build was `9373151`
+(`dpl_GFo2k96idJD84Uw46tunNdBByGsc`). Once users save shared categories,
+use a forward fix to retain edits to those plans.
+
 **Monthly items in the budget editor, 29 December 2026.** Apply the reviewed
 `20261228000005_monthly_items` migration on the direct Neon production
 connection before pushing to the connected `main` branch. The migration

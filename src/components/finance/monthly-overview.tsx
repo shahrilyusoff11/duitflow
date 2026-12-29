@@ -14,8 +14,9 @@ function Money({ value }: { value: string }) {
   return <PrivateAmount>{formatMyr(value)}</PrivateAmount>;
 }
 
-export async function MonthlyOverview({ plan, showDaily = true, limits = false, openReport = false }: {
+export async function MonthlyOverview({ plan, showDaily = true, limits = false, openReport = false, children }: {
   plan: IntegratedReport; showDaily?: boolean; limits?: boolean; openReport?: boolean;
+  children?: React.ReactNode;
 }) {
   const t = await getTranslations();
   const title = t("Bajet bersepadu") + " · " + t.month.format(monthRange(plan.month).start);
@@ -26,7 +27,7 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
   const { pending, flexible } = openAllocations(plan);
   const categories = linkedLimits(plan);
   const totals = [
-    ...monthlyRows(plan).map(g => ({ label: g.name, planned: g.planned, actual: g.actual, balance: g.difference })),
+    ...(children ? [] : monthlyRows(plan)).map(g => ({ label: g.name, planned: g.planned, actual: g.actual, balance: g.difference })),
     { label: t("Luar bajet"), planned: null, actual: plan.outside, balance: null },
     { label: t("Pendapatan"), planned: plan.salary, actual: plan.income, balance: null },
     { label: t("Baki"), planned: plan.free, actual: plan.recordedBalance, balance: null },
@@ -58,6 +59,7 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
       </div>
     </div>
     <MonthlyBreakdown plan={plan} t={t} pendingCount={pending.length} />
+    {children}
     {limits && categories.length > 0 && <div className="integrated-limits">
       <strong>{t("Peruntukan kategori dalam pelan")}</strong>
       {categories.map(c => <div key={c.id}><span>{c.name}</span><b><Money value={c.spent} /> / <Money value={c.limit} /></b></div>)}
@@ -74,15 +76,15 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
       {flexible.length > 0 && <p><b>{t("Baki fleksibel")}</b> {flexible.map(i =>
         <span key={i.id}> · {i.name} <Money value={i.left} /></span>)}</p>}
       <div className="integrated-table" tabIndex={0}>
-        <table>
-          <thead><tr><th>{t("Item atau kumpulan")}</th><th>{t("Dirancang")}</th><th>{t("Sebenar")}</th><th>{t("Baki peruntukan")}</th></tr></thead>
+        <table aria-label={t("Laporan bulanan")}>
+          <thead><tr><th>{children ? t("Laporan bulanan") : t("Item atau kumpulan")}</th><th>{t("Dirancang")}</th><th>{t("Sebenar")}</th>{!children && <th>{t("Baki peruntukan")}</th>}</tr></thead>
           <tbody>
             {totals.map((g, i) => <tr key={i}><th scope="row">{g.label}</th>
               <td data-label={t("Dirancang")}>{g.planned ? <Money value={g.planned} /> : "—"}</td>
               <td data-label={t("Sebenar")}><Money value={g.actual} /></td>
-              <td data-label={t("Baki peruntukan")} data-low={g.balance?.startsWith("-")}>
+              {!children && <td data-label={t("Baki peruntukan")} data-low={g.balance?.startsWith("-")}>
                 {g.balance ? <Money value={g.balance} /> : "—"}
-              </td></tr>)}
+              </td>}</tr>)}
           </tbody>
         </table>
       </div>

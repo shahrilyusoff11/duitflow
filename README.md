@@ -465,6 +465,9 @@ links and keeps all real transactions, repayments and goal balances.
 Use **⋯** for a single item. To edit several named group items in
 **Bersepadu**, open **Sambungkan** on the group. Accept **Cadangan** or select an expense
 category, recurring bill, outgoing debt or savings goal for each item.
+Multiple items can share a category. Its transactions fill the items in order,
+and **Had Kategori** shows their combined allocation. Link a distinct bill
+or debt to each item when you want to track each payment by its source.
 Expense items without their own selection follow the group category when set
 (**Ikut kategori kumpulan**). Savings items can link to goals.
 The number on the button counts active selections for that group.
@@ -477,10 +480,22 @@ source or link the receipt so it can be identified within the plan.
   shows payments and unpaid fixed items. **Bajet fleksibel** shows spending
   and the remaining allocation for everyday items such as Makan and Transport.
   **Simpanan** shows the target, recorded contributions and amount left to save.
-  Expand **Laporan bulanan** for unpaid items, flexible balances, standalone
-  items and group totals.
+  Expand **Laporan bulanan** for unpaid items, flexible balances and an
+  income and spending comparison.
   **Laporan tahunan** links to each integrated month. An empty salary uses
   the repeating salary or, if absent, recorded income for that month.
+- On **Dashboard**, standalone items appear directly below these totals.
+  Tap a group to expand it. Each row shows planned and recorded amounts
+  and the difference. **Hampir habis** starts at 80% of a flexible item.
+  Tap the item for payment, goal contribution or transaction options.
+  **Ubah item** edits its name and planned amount, leaving its source,
+  group and receipts intact. Use **Ubah dalam Bajet Bulanan** to change
+  a link. Closed months have no quick edit or payment controls.
+- **Agihan kategori** shows how much category spending went to each item.
+  For example, with Loan 1 at RM 100 and Loan 2 at RM 150, RM 125 of
+  spending fills Loan 1 and uses RM 25 of Loan 2. **Catat belanja**
+  preselects the category and suggests the item name. The allocation
+  still follows item order even when the description mentions Loan 2.
 - **Baki bebas dijangka** starts with salary and any free carry, less fixed
   commitments, flexible budgets and this month's savings allocation.
   A savings target carried from the last close is already funded separately.

@@ -109,10 +109,8 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
     const options: Target[] = [...categories.map(c => ({ ...c, kind: "category" as const, version: 0 })), ...data.targets];
     return new Map(options.map(o => [linkKey(o), o]));
   }, [categories, data.targets]);
-  const used = new Set(draft.groups.flatMap(g => [
-    ...(g.categoryId ? ["category:" + g.categoryId] : []),
-    ...g.items.flatMap(i => i.link ? [linkKey(i.link)] : []),
-  ]));
+  const used = new Set(draft.groups.flatMap(g => g.items.flatMap(i =>
+    i.link && i.link.kind !== "category" ? [linkKey(i.link)] : [])));
   const available = Array.from(targets.values()).filter(o => !used.has(linkKey(o)) &&
     o.available !== "0.00" && (o.kind !== "bill" || !!o.scheduled));
   const loose = draft.groups[0]?.ungrouped;

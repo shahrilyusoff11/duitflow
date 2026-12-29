@@ -118,7 +118,8 @@ export function PasteDialog({ month, close, apply, hasEntries, initial, busy, er
 export type Payment = { item: PlanItem; categoryId: string | null; matches: Awaited<ReturnType<typeof monthlyMatches>>;
   source?: Target; left?: string; match?: Review["match"] };
 export function PaymentDialog({ data, today, payment, close, submit, busy, error }: {
-  data: MonthlyView; today: string; payment: Payment; close: () => void;
+  data: { month: string; categories: { id: string; name: string }[]; receipts: MonthlyView["receipts"] };
+  today: string; payment: Payment; close: () => void;
   submit: (fields: object) => void; busy: boolean; error: string;
 }) {
   const t = useTranslations();

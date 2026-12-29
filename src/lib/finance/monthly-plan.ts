@@ -143,16 +143,19 @@ export async function saveMonthlyPlan(userId: string, input: unknown) {
       await tx.monthlyPlan.create({ data: { ...where, salary, integrated: draft.integrated, revision: crypto.randomUUID() } });
     }
     await createDraftSources(tx, userId, month, draft);
-    const categories = draft.groups.flatMap(g => g.categoryId ? [g.categoryId] : []);
     const links = draft.groups.flatMap(g => g.items.flatMap(i => i.link ? [i.link] : []));
-    const keys = [...categories.map(id => "category:" + id), ...links.map(linkKey)];
+    const sources = links.filter(l => l.kind !== "category");
+    const keys = sources.map(linkKey);
     if (keys.length !== new Set(keys).size) throw new Error("LINK_CONFLICT");
-    categories.push(...links.flatMap(l => l.kind === "category" ? [l.id] : []));
-    const targets = links.some(l => l.kind !== "category") ? await monthlyTargets(tx, userId) : [];
-    if (links.some(l => l.kind !== "category" && !targets.some(o => linkKey(o) === linkKey(l)))) stale();
-    if (categories.length && await tx.category.count({ where: {
-      userId, id: { in: categories }, transactionType: "EXPENSE",
-    } }) !== categories.length) stale();
+    const categories = new Set([
+      ...draft.groups.flatMap(g => g.categoryId ? [g.categoryId] : []),
+      ...links.flatMap(l => l.kind === "category" ? [l.id] : []),
+    ]);
+    const targets = sources.length ? await monthlyTargets(tx, userId) : [];
+    if (sources.some(l => !targets.some(o => linkKey(o) === linkKey(l)))) stale();
+    if (categories.size && await tx.category.count({ where: {
+      userId, id: { in: [...categories] }, transactionType: "EXPENSE",
+    } }) !== categories.size) stale();
     const linked = await tx.monthlyItem.findMany({ where: { ...where, receiptId: { not: null } } });
     const receipts = new Map(linked.map(i => [i.id, i.receiptId]));
     const bills = links.filter(l => l.kind === "bill").map(l => l.id);
@@ -185,6 +188,36 @@ async function paymentItem(tx: Tx, userId: string, data: z.output<typeof itemKey
     include: { group: { select: { categoryId: true, saving: true } }, plan: { select: { integrated: true } } } });
   if (!item) throw new Error("STALE");
   return { ...item, saving: item.saving ?? item.group?.saving ?? false };
+}
+
+// Dashboard edits are deliberately narrow. Keep the existing source, position,
+// checklist and any linked ledger entry intact.
+export async function editMonthlyItem(userId: string, input: unknown) {
+  await authorize(userId, true);
+  const data = itemKey.extend({ name: name(120), amount: moneySchema }).parse(input);
+  await getDatabase().$transaction(async tx => {
+    await lockWalletOwner(tx, userId);
+    const item = await paymentItem(tx, userId, data);
+    if (!item.plan.integrated) stale();
+    await claim(tx, userId, data.month, data.revision);
+    const updated = await tx.monthlyItem.updateMany({
+      where: { ...key(userId, data.month), id: data.itemId },
+      data: { name: data.name, amount: new Decimal(data.amount) },
+    });
+    if (updated.count !== 1) stale();
+  });
+}
+
+export async function monthlyPaymentSource(userId: string, input: unknown) {
+  await authorize(userId);
+  const data = itemKey.parse(input);
+  return getDatabase().$transaction(async tx => {
+    const item = await paymentItem(tx, userId, data);
+    if (!item.plan.integrated || item.receiptId || !item.linkKind || item.linkKind === "category") stale();
+    const target = (await monthlyTargets(tx, userId)).find(t => t.kind === item.linkKind && t.id === item.linkId);
+    if (!target) throw new Error("STALE");
+    return target;
+  }, { isolationLevel: "RepeatableRead", timeout: 15000 });
 }
 
 // Same-amount expenses are offered for review before making a new ledger entry.
