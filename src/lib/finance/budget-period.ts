@@ -1,4 +1,4 @@
-import { monthRange, parseDate } from "./dates";
+import { displayDate, monthRange, parseDate } from "./dates";
 
 // The next payday belongs to the following budget. All DB ranges are [start, end).
 export type BudgetCycle = { start: string; end: string };
@@ -40,6 +40,16 @@ export function periodDates(range: BudgetCycle) {
   const last = new Date(range.end + "T00:00:00Z");
   last.setUTCDate(last.getUTCDate() - 1);
   return { from: range.start, to: isoDay(last) };
+}
+
+// A budget label already supplies its year. Show any different year explicitly.
+export function displayCycleDates(cycle: BudgetCycle, locale: string, budgetMonth?: string) {
+  const { from, to } = periodDates(cycle);
+  const short = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
+  const year = budgetMonth?.slice(0, 4);
+  const start = from.slice(0, 4) === (year ?? to.slice(0, 4)) ? short.format(parseDate(from)) : displayDate(from, locale);
+  const end = to.slice(0, 4) === year ? short.format(parseDate(to)) : displayDate(to, locale);
+  return start + " – " + end;
 }
 
 export function suggestCycle(start: string): BudgetCycle {

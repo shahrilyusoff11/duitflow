@@ -1,10 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { approachingPayday, calendarPeriod, cycleChanges, inPeriod, periodDates, periodDays, suggestCycle, validCycle } from "../../src/lib/finance/budget-period";
+import { approachingPayday, calendarPeriod, cycleChanges, displayCycleDates, inPeriod, periodDates, periodDays, suggestCycle, validCycle } from "../../src/lib/finance/budget-period";
 import { maxPaste, monthlyEdits, parseBudgetNote, summarizePlan, type MonthlyDraft } from "../../src/lib/finance/monthly-draft";
 
 const parse = parseBudgetNote;
 
 describe("budget period boundaries", () => {
+  it("labels the inclusive dates below a budget month and shows both years across New Year", () => {
+    const january = { start: "2027-01-04", end: "2027-02-04" };
+    expect(displayCycleDates(january, "ms-MY")).toBe("4 Jan – 3 Feb 2027");
+    expect(displayCycleDates(january, "ms-MY", "2027-01")).toBe("4 Jan – 3 Feb");
+    const december = { start: "2026-12-04", end: "2027-01-04" };
+    expect(displayCycleDates(december, "ms-MY")).toBe("4 Dis 2026 – 3 Jan 2027");
+    expect(displayCycleDates(december, "ms-MY", "2026-12")).toBe("4 Dis – 3 Jan 2027");
+    expect(displayCycleDates(december, "en-MY", "2027-01")).toBe("4 Dec 2026 – 3 Jan");
+  });
+
   it("shows the arrival shortcut only on the three dates immediately before the first or next payday", () => {
     const cycle = { start: "2027-01-04", end: "2027-02-04" };
     expect(approachingPayday(cycle, "2026-12-31")).toBeNull();

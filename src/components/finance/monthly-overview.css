@@ -5,6 +5,10 @@
 .integrated-overview > header strong { justify-content: flex-start; font: 730 18px/1.25 var(--display); }
 .integrated-overview > header strong > span { flex: 1; }
 .overview-month::before { content: " · "; }
+header[data-cycle=true] .overview-month { display: block; font: 550 13px/1.4 var(--dm); color: var(--muted); }
+header[data-cycle=true] .overview-month::before { content: none; }
+.overview-dates { display: inline-block; }
+.overview-dates::before { content: " · "; white-space: pre; }
 .integrated-overview > header .inline-link { font-size: 14px; min-height: 32px; }
 .integrated-figures { display: grid; grid-template-columns: 1.12fr 1fr 1fr; align-items: center; gap: 2.4cqi; margin-block: 10px; }
 .integrated-hero { align-self: stretch; background: var(--mint); padding: 15px; display: grid; gap: 4px; align-content: center; border-radius: 14px; font-weight: 650; }
@@ -66,6 +70,7 @@
   .integrated-overview > header[data-dashboard=true] .inline-link { font-size: 13px; gap: 4px; min-height: 40px; }
   header[data-dashboard=true] .overview-month { display: block; font: 550 13px/1.4 var(--dm); color: var(--muted); }
   header[data-dashboard=true] .overview-month::before { content: none; }
+  .integrated-overview > header[data-cycle=true] strong { flex: 1 1 165px; }
   .dashboard-surplus:has(> .button) span b { display: block; font-size: 15px; }
   .integrated-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .integrated-table :is(table,tbody,tr) { display: block; }
@@ -76,6 +81,10 @@
   .integrated-figures { grid-template-columns: minmax(0,1fr); font-size: 13px; gap: 9px; }
   .integrated-split:last-child { border-top: 1px dashed var(--line); padding-top: 9px; }
   .integrated-overview > details > summary { font-size: 13px; }
+}
+@container (max-width: 390px) {
+  .overview-dates { display: block; }
+  .overview-dates::before { content: none; }
 }
 @container (max-width: 310px) {
   .integrated-overview > header[data-dashboard=true] strong { font-size: 15px; }

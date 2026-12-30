@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { PrivateAmount } from "./privacy";
 import { getTranslations } from "@/lib/i18n/server";
-import { displayDate, monthRange } from "@/lib/finance/dates";
-import { periodDates } from "@/lib/finance/budget-period";
+import { monthRange } from "@/lib/finance/dates";
+import { displayCycleDates } from "@/lib/finance/budget-period";
 import { dailyAmount } from "@/lib/finance/payday-balance";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import type { IntegratedReport } from "@/lib/finance/monthly-read";
@@ -49,9 +49,10 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
     { label: t("Baki"), planned: plan.free, actual: plan.recordedBalance, balance: null },
   ];
   return <section className="integrated-overview" aria-label={title}>
-    <header data-dashboard={dashboard}><strong><Icon name="calendar" />
-      <span>{t("Bajet bersepadu")}<span className="overview-month">{month}</span>
-        {plan.cycle && <span className="overview-month">{displayDate(plan.start, t.locale)} – {displayDate(periodDates(plan.cycle).to, t.locale)}</span>}</span></strong>
+    <header data-dashboard={dashboard} data-cycle={!!plan.cycle}><strong><Icon name="calendar" />
+      <span>{t("Bajet bersepadu")}<span className="overview-month">{month}
+        {plan.cycle && <span className="overview-dates">{displayCycleDates(plan.cycle, t.locale, plan.month)}</span>}
+      </span></span></strong>
       {demo ? <a className="inline-link" href="#bajet">{t("Had kategori")}<Icon name="down" size={16} /></a>
         : <Link className="inline-link" prefetch={false} href={href}>{t("Lihat bajet penuh")}<Icon name="arrow" size={16} /></Link>}
     </header>

@@ -552,7 +552,10 @@ With a starting balance through 3 January, purchases on 1–3 January reduce
 that balance and appear in the January ledger. The January pay cycle starts
 on 4 January. The first day of the next cycle belongs to that cycle alone.
 The Dashboard and budget editor follow the active plan when opened without
-a specific month. The Dashboard's transaction calendar, income, expenses,
+a specific month. On the Dashboard, **Kitaran gaji aktif** shows the current
+cycle dates and days left. **Bajet bersepadu** keeps the saved budget name
+and date range, even if the calendar filter has moved into the next month.
+The Dashboard's transaction calendar, income, expenses,
 monthly reports and independent category limits keep calendar dates.
 
 Use the pencil (**Ubah tarikh gaji**) on the Dashboard to reschedule. The

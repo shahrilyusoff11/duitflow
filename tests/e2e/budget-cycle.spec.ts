@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signInBrowserFixture } from "../helpers/session-cookie";
-import { parseDate, todayInMalaysia } from "../../src/lib/finance/dates";
+import { monthRange, parseDate, shiftMonth, todayInMalaysia } from "../../src/lib/finance/dates";
 import { changeAppearance } from "../helpers/appearance";
 
 test("switch a saved January budget to a salary cycle, preserve its items and switch back", async ({ context, page }, info) => {
@@ -36,6 +36,13 @@ test("switch a saved January budget to a salary cycle, preserve its items and sw
   await expect(spent).toContainText("RM 12.00");
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.screenshot({ path: info.outputPath("budget-period.png"), scale: "css", animations: "disabled" });
+  await page.goto("/dashboard?month=2027-01");
+  const today = todayInMalaysia();
+  const status = today < "2027-01-04" ? "akan datang" : today < "2027-02-04" ? "aktif" : "tamat";
+  await expect(page.locator(".cycle-banner h2")).toHaveText("Kitaran gaji " + status);
+  await expect(page.locator(".cycle-banner")).toContainText("4 Jan – 3 Feb 2027");
+  await expect(page.locator(".integrated-overview .overview-month")).toContainText("Januari 2027");
+  await expect(page.locator(".integrated-overview .overview-dates")).toHaveText("4 Jan – 3 Feb");
   await page.goto("/budgets?month=2027-02");
   await expect(start).toHaveValue("2027-02-04");
   await expect(end).toHaveValue("2027-03-01");
@@ -62,11 +69,28 @@ test("follow an active prior label and review an early payday without booking in
   const banner = page.locator(".cycle-banner");
   const edit = banner.getByRole("link", { name: "Ubah tarikh gaji" });
   const arrival = page.getByRole("link", { name: "Gaji dah masuk" });
+  const label = shiftMonth(todayInMalaysia().slice(0, 7), -1);
+  const monthName = new Intl.DateTimeFormat("ms-MY", { month: "long", year: "numeric", timeZone: "UTC" })
+    .format(monthRange(label).start);
+  await expect(banner.getByRole("heading")).toHaveText("Kitaran gaji aktif");
+  await expect(banner).not.toContainText(monthName);
+  const overview = page.locator(".integrated-overview > header");
+  await expect(overview).toContainText("Bajet bersepadu");
+  await expect(overview.locator(".overview-month")).toContainText(monthName);
+  await expect(overview.locator(".overview-dates")).toHaveText(/\d+ \S+.* – \d+ \S+/);
+  await expect(overview.getByRole("link")).toHaveAttribute("href", "/budgets?month=" + label);
   await expect(banner).toContainText("4 hari berbaki");
   await expect(edit.locator('svg[data-icon="edit"]')).toBeVisible();
   await expect(edit).toHaveText("");
   await expect(arrival).toHaveCount(0);
+  // Include both card headings and the full budget date range in the phone capture.
+  if (mobile) await page.setViewportSize({ width: 412, height: 940 });
   await page.screenshot({ path: info.outputPath("compact-cycle.png"), scale: "css", animations: "disabled" });
+  await changeAppearance(page, "English");
+  await expect(banner.getByRole("heading")).toHaveText("Active pay cycle");
+  await expect(overview).toContainText("Integrated budget");
+  await changeAppearance(page, "Bahasa Melayu");
+  await expect(banner.getByRole("heading")).toHaveText("Kitaran gaji aktif");
   await edit.click();
   await expect(page).toHaveURL(/#tempoh$/);
   await page.locator(".cycle-arrival summary").click();

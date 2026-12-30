@@ -8,6 +8,21 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Dashboard pay-cycle headings — 30 December 2026
+
+- [x] The upper card shows **Kitaran gaji aktif**, with separate wording
+  for future and finished cycles. The lower **Bajet bersepadu** card keeps
+  the budget month and inclusive dates even when the Dashboard filter
+  has moved to another month. See the synthetic [phone](screenshots/budget-cycle-compact.png)
+  and [desktop](screenshots/budget-cycle-dashboard-desktop.png) captures.
+- [x] Local lint, TypeScript, production build, 799 unit and integration
+  tests and 14 targeted desktop and mobile browser tests passed. Checks
+  included Malay and English headings, cross-year dates, the January
+  budget, early salary and surplus decisions. Calculations are unchanged.
+- The owner approved release through the connected GitHub main branch
+  after reviewing the local update. This release uses the existing schema
+  and provider settings.
+
 ## Integrated budget periods — 30 December 2026
 
 - [x] Each integrated budget offers **Bulan kalendar** and **Kitaran gaji**.

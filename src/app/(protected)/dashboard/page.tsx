@@ -11,7 +11,7 @@ import { invalidFiltersMessage, selectedMonth, type SearchParams } from "@/lib/f
 import { BudgetStatus, ExpenseBreakdown, MonthPicker, TrendChart } from "@/components/finance/views";
 import { QuickTransaction } from "@/components/finance/quick-transaction";
 import { displayDate, monthRange, todayInMalaysia } from "@/lib/finance/dates";
-import { approachingPayday, periodDates } from "@/lib/finance/budget-period";
+import { approachingPayday, displayCycleDates, periodDates } from "@/lib/finance/budget-period";
 import { categoryHref, ledgerHref } from "@/lib/finance/ledger-links";
 import { PrivateAmount } from "@/components/finance/privacy";
 import { Decimal, formatMyr } from "@/lib/finance/money";
@@ -109,10 +109,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     </header>
     <div className="month-overview month-change" key={period}>
       {integrated && cycle && <section className="cycle-banner">
-        <div className="cycle-info"><h2><Icon name="calendar" size={17} />{t("Bajet {0}", cycleLabel(integrated.month))}
-          <span>{integrated.days ? t("Aktif") : today < cycle.start ? t("Akan datang") : t("Tamat")}</span></h2>
+        <div className="cycle-info"><h2><Icon name="calendar" size={17} />
+          {integrated.days ? t("Kitaran gaji aktif") : today < cycle.start ? t("Kitaran gaji akan datang") : t("Kitaran gaji tamat")}</h2>
           {integrated.closeAmount === null && editPayday(integrated.month)}
-          <p>{cycleDate(cycle.start)} – {cycleDate(periodDates(cycle).to)}{integrated.days > 0 && <> · {t("{0} hari berbaki", integrated.days)}</>}</p>
+          <p>{displayCycleDates(cycle, t.locale)}{integrated.days > 0 && <> · {t("{0} hari berbaki", integrated.days)}</>}</p>
           {integrated.days > 0 && !planning?.paydayBalance && <p>{t("Baki fleksibel")} <b><PrivateAmount>{formatMyr(integrated.flexibleLeft)}</PrivateAmount></b>
             {" · "}<PrivateAmount>{formatMyr(new Decimal(integrated.flexibleLeft).div(integrated.days).toFixed(2, Decimal.ROUND_DOWN))}</PrivateAmount> {t("sehari")}</p>}
         </div>
