@@ -1,5 +1,25 @@
 # Phase 5 deployment runbook — complete
 
+**Budget cycles, 30 December 2026.** The approved production release
+requires both `20261230000000_payday_decisions`
+and `20261230000001_budget_cycles` in order before serving the new build.
+The second migration adds optional dates to `MonthlyPlan` and creates
+`SavingDay`. Existing plans stay on calendar months. Retain both migrations
+on rollback. Older builds cannot interpret the dates or read new daily
+deposits, so prefer a forward fix once these features are in use.
+Push to the connected main branch after migration verification. Check
+the canonical deployment SHA, health and anonymous access to protected
+routes. The preceding deployment was `dpl_fGRtb5UvYmaFhbYvQA3Hs5HRQSeq`
+at `cabd02e`. No new provider or environment settings are required.
+
+**Pre-payday surplus, 30 December 2026.** The release requires the additive
+`20261230000000_payday_decisions` migration before the application update.
+Check the intended database, migration history and recovery window before
+applying the reviewed SQL. It preserves existing starting balances and
+requires no scheduled job or new environment settings. Retain the table
+on application rollback. Older builds ignore confirmed budget allocations
+and the pending decision guard. Prefer a forward fix once decisions exist.
+
 **Landing page, demo and PWA, 29 December 2026.** Push the reviewed change
 to the connected `main` branch after local checks. This release uses the
 existing schema and environment. Verify that the canonical domain serves

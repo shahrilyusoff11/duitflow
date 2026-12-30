@@ -85,6 +85,15 @@ Before writing auth code, check the current status and recommended usage of Auth
   include subsequent cash flows, deduct unpaid bills due before payday
   and an optional reserve, and leave monthly reporting unchanged. Use the same
   estimate for Telegram daily forecasts until payday.
+- On payday, show any positive pre-payday surplus on the current dashboard
+  until confirmed. Offer the integrated budget covering payday, a savings
+  goal or keeping the balance in the wallet. Preserve recorded income and
+  wallet balances. Apply a reviewed choice only once.
+- Each integrated budget defaults to its calendar month and can instead
+  use a starting payday and the next payday. Preserve the budget's label,
+  salary, items and links when changing periods. Require confirmation for
+  changes to shared boundaries. Keep calendar summaries and wallet history
+  on the recorded transaction dates.
 - All aggregates are computed on the server from DB data.
 
 ### 4.3 Dates and time (important)
@@ -93,6 +102,8 @@ Before writing auth code, check the current status and recommended usage of Auth
 - Store `createdAt`/`updatedAt` as UTC timestamps.
 - "Today", "semalam", "kelmarin", "minggu lepas" etc. are resolved **on the server** using `Asia/Kuala_Lumpur`. The AI may propose a relative expression or a candidate date, but the server validates and computes the final date.
 - Month ranges are computed as `[firstDay, firstDayOfNextMonth)` on `DATE` values.
+- For custom integrated budgets use `[startPayday, nextPayday)` on the same
+  Malaysian dates. On the next payday the previous cycle is eligible to close.
 - Add unit tests around month boundaries (31 Oct → 1 Nov, 31 Dec → 1 Jan, leap day).
 
 ### 4.4 Money handling
@@ -461,6 +472,9 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 - [x] Single-owner GitHub administration, ordinary finance isolation, account access management, maintenance, signup, Telegram controls, announcements and audit history pass local checks. Telegram AI defaults to Super Admin only. The owner can also turn it off for everyone or allow all opted-in users. See [the release and test record](docs/STATUS.md).
 - [x] Local desktop checks cover recent transactions beside the category chart, sidebar controls, wallet links and the ledger entry form. The 390 × 844 dashboard matches its previous phone rendering. See [verification evidence](docs/STATUS.md).
 - [x] Local checks cover starting on the first, second, fifteenth and last day of a leap month, including payday before and after the calendar boundary. Current balances stay separate from recorded net. Checks also cover same-day entries, payments, daily rounding, shortfalls, corrections and private Telegram forecasts. See [local evidence](docs/STATUS.md).
+- [x] Local checks cover the pre-payday surplus at Malaysian midnight, delayed review, all three destinations, masking, replay protection, goal ownership and unchanged wallet totals.
+- [x] Local checks cover switching an existing integrated budget between calendar and salary dates, retained records, active-cycle spending, adjacent dates, daily estimates, Telegram and calendar totals.
+- [x] A compact Dashboard card offers an edit pencil and shows the salary shortcut on the three Malaysian dates before payday. The pencil also allows early arrivals.
 - [x] The local landing page and read-only demo illustrate planning with synthetic amounts. Current-month dashboard checks cover a saved pay cycle, active goals, open debts and repayments, owner isolation, hiding amounts and compact mobile alerts. See [local evidence](docs/STATUS.md).
 - [x] The 26 December local Telegram assistant handles private wallet and category choices, tagged drafts, scope changes, read-only planning checks and explicit budget confirmation. Both the synthetic multi-turn live model check and the standalone DeepSeek checks passed. See [local evidence](docs/STATUS.md).
 - [x] The owner approved the assistant release. The canonical webhook and a real linked private chat passed the production smoke checks recorded in [STATUS.md](docs/STATUS.md).

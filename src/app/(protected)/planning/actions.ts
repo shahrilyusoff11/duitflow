@@ -39,6 +39,7 @@ export async function planAction(form: FormData) {
     switch (error instanceof Error && error.message) {
       case "STALE": return { error: t("Rekod sudah berubah. Muat semula dan semak semula.") };
       case "PAYDAY": return { error: t("Pilih tarikh gaji selepas hari ini.") };
+      case "PENDING_PAYDAY": return { error: t("Urus lebihan di Dashboard sebelum memulakan kiraan baharu.") };
       case "PAYMENTS": return { error: t("Semak tarikh, baki dan bayaran terdahulu. Bayaran tidak boleh melebihi baki.") };
       case "REMINDER": return { error: t("Pilih tarikh akhir dan semak sambungan Telegram.") };
       case "DUPLICATE": return { error: t("Nama tabung sudah digunakan.") };

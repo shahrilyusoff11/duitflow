@@ -74,13 +74,55 @@ try {
     await embedded.query(`INSERT INTO "Transaction" ("id","userId","categoryId","type","amount","description","occurredOn","updatedAt")
       VALUES ($1 || ':pay', $1, $1 || ':default:salary', 'INCOME', 850, 'Gaji', '2024-12-15', now())`, [surplus]);
   }
-  for (const project of ["admin", "managed-desktop", "managed-mobile", "member", "v2"]) {
+  const paydayCases = ["budget", "goal", "wallet"].flatMap(choice =>
+    ["desktop", "mobile"].map(device => "decision-" + choice + "-" + device));
+  for (const project of ["admin", "managed-desktop", "managed-mobile", "member", "v2", ...paydayCases,
+    "cycles-mobile", "cycles-desktop", "active-mobile", "active-desktop"]) {
     await embedded.query(`INSERT INTO "User" ("id","name","email","updatedAt") VALUES ($1,$2,$3,now())`,
       [`browser-${project}`, project === "admin" ? "Aina" : "Synthetic member", `${project}@example.test`]);
     await embedded.query(`INSERT INTO "Session" ("id","token","userId","expiresAt","updatedAt")
       VALUES ($1,$2,$3,now()+interval '1 hour',now())`,
       [`browser-session-${project}`, `browser-token-${project}`, `browser-${project}`]);
   }
+  // A saved calendar budget and an independent active cycle, each with synthetic records.
+  await embedded.exec(`
+    UPDATE "User" SET name='Aina' WHERE id LIKE 'browser-cycles-%' OR id LIKE 'browser-active-%';
+    INSERT INTO "MonthlyPlan" ("userId",period,integrated,salary,revision)
+      SELECT id,period,true,2400,gen_random_uuid() FROM "User"
+      CROSS JOIN (VALUES (DATE '2027-01-01'), (DATE '2027-02-01')) AS labels(period)
+      WHERE id LIKE 'browser-cycles-%';
+    INSERT INTO "MonthlyPlan" ("userId",period,integrated,salary,revision,"cycleStart","cycleEnd")
+      SELECT id,(date_trunc('month',day)-interval '1 month')::date,true,2400,gen_random_uuid(),
+        (date_trunc('month',day)-interval '5 days')::date, day+4
+      FROM "User" CROSS JOIN (SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS day) d WHERE id LIKE 'browser-active-%';
+    INSERT INTO "MonthlyItem" (id,"userId",period,position,name,amount,paid,saving,"linkKind","linkId")
+      SELECT gen_random_uuid(),"userId",period,0,'Makan',320,false,false,'category',"userId" || ':default:food'
+      FROM "MonthlyPlan" WHERE "userId" LIKE 'browser-cycles-%' OR "userId" LIKE 'browser-active-%';
+    INSERT INTO "Transaction" (id,"userId","categoryId","type",amount,description,"occurredOn","updatedAt")
+      SELECT id || suffix,id,id || ':default:food','EXPENSE',amount,'Cafe',day,now()
+      FROM "User" CROSS JOIN (VALUES ('-jan',35,DATE '2027-01-02'),('-feb',12,DATE '2027-02-03')) AS data(suffix,amount,day)
+      WHERE id LIKE 'browser-cycles-%';
+  `);
+  // Today's salary must never inflate yesterday's available balance.
+  await embedded.exec(`
+    UPDATE "User" SET "walletsEnabled" = true, name = 'Aina' WHERE id LIKE 'browser-decision-%';
+    INSERT INTO "PaydayBalance" ("userId", revision, opening, "startsOn", payday)
+      SELECT id, gen_random_uuid(), 180.50, (date_trunc('month',day) - interval '2 days')::date, day
+      FROM "User" CROSS JOIN (SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS day) d WHERE id LIKE 'browser-decision-%';
+    INSERT INTO "FinancialAccount" (id, "userId", name, kind, opening, "isDefault")
+      SELECT id || '-wallet', id, 'Tunai', 'CASH', 180.50, true FROM "User" WHERE id LIKE 'browser-decision-%';
+    INSERT INTO "SavingsGoal" (id, "userId", name, target)
+      SELECT id || '-goal', id, 'Basikal', 500 FROM "User" WHERE id LIKE 'browser-decision-%';
+    INSERT INTO "MonthlyPlan" ("userId", period, salary, integrated, revision)
+      SELECT "userId", date_trunc('month',payday), 1500, true, gen_random_uuid()
+      FROM "PaydayBalance" WHERE "userId" LIKE 'browser-decision-%';
+    INSERT INTO "MonthlyItem" (id, "userId", period, position, name, amount, paid, saving)
+      SELECT gen_random_uuid(), "userId", period, 0, 'Sewa', 1300, false, false
+      FROM "MonthlyPlan" WHERE "userId" LIKE 'browser-decision-%';
+    INSERT INTO "Transaction" (id, "userId", "categoryId", "type", amount, description, "occurredOn", "financialAccountId", "updatedAt")
+      SELECT "userId" || '-salary', "userId", "userId" || ':default:salary', 'INCOME', 1500, 'Gaji', payday, "userId" || '-wallet', now()
+      FROM "PaydayBalance" WHERE "userId" LIKE 'browser-decision-%';
+  `);
   await embedded.exec(`INSERT INTO "Account" (id,"accountId","providerId","userId","updatedAt") VALUES
     ('synthetic-owner','740000001','github','browser-admin',now()),
     ('synthetic-member','740000002','github','browser-member',now())`);

@@ -114,7 +114,7 @@ async function collectEvents(tx: Tx, userId: string, settings: NotificationSetti
   const month = isoDate(today).slice(0, 7);
   const day = today.getUTCDay() || 7;
   const wantsDigest = settings.weeklyDigestDay !== null && day >= settings.weeklyDigestDay;
-  const budgets = wantsDigest || settings.budgetReminderPercent !== null ? await readBotLimits(tx, userId, month, undefined, plusDays(today, 1)) : [];
+  const budgets = wantsDigest || settings.budgetReminderPercent !== null ? await readBotLimits(tx, userId, month, undefined, plusDays(today, 1), isoDate(today)) : [];
   const reminderDays = settings.billReminderDays === null ? 0 : settings.billReminderDays + 1;
   const horizon = Math.max(reminderDays, wantsDigest ? 7 : 0);
   const occurrences = horizon ? await readUpcomingBills(tx, userId, today, plusDays(today, horizon)) : [];
@@ -131,8 +131,9 @@ async function collectEvents(tx: Tx, userId: string, settings: NotificationSetti
     for (const budget of budgets) {
       const percent = budget.spent.times(100).div(budget.limitAmount);
       if (percent.lt(settings.budgetReminderPercent)) continue;
-      events.push({ eventKey: `budget:${budget.id}:${month}`, expiresAt: plusDays(monthRange(month).end, 14),
-        text: botText("Peringatan bajet · {0}\n{1} · {2}% daripada had\n{3} / {4} · Baki {5}", month, botCategory(budget.category.name, budget.categoryId), budgetPercent(percent), money(budget.spent), money(budget.limitAmount), money(budget.limitAmount.minus(budget.spent))) });
+      const label = budget.cycle?.month ?? month;
+      events.push({ eventKey: `budget:${budget.id}:${label}`, expiresAt: plusDays(budget.cycle ? parseDate(budget.cycle.end) : monthRange(month).end, 14),
+        text: botText("Peringatan bajet · {0}\n{1} · {2}% daripada had\n{3} / {4} · Baki {5}", label, botCategory(budget.category.name, budget.categoryId), budgetPercent(percent), money(budget.spent), money(budget.limitAmount), money(budget.limitAmount.minus(budget.spent))) });
     }
   }
   if (settings.spendingAlerts) {

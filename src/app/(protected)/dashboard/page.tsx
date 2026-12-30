@@ -10,8 +10,9 @@ import { Icon } from "@/components/icon";
 import { invalidFiltersMessage, selectedMonth, type SearchParams } from "@/lib/finance/page-params";
 import { BudgetStatus, ExpenseBreakdown, MonthPicker, TrendChart } from "@/components/finance/views";
 import { QuickTransaction } from "@/components/finance/quick-transaction";
-import { todayInMalaysia } from "@/lib/finance/dates";
-import { categoryHref } from "@/lib/finance/ledger-links";
+import { displayDate, monthRange, todayInMalaysia } from "@/lib/finance/dates";
+import { approachingPayday, periodDates } from "@/lib/finance/budget-period";
+import { categoryHref, ledgerHref } from "@/lib/finance/ledger-links";
 import { PrivateAmount } from "@/components/finance/privacy";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { RecentActivity } from "@/components/finance/recent-activity";
@@ -20,6 +21,7 @@ import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { DailyAllowance, PaydayLink, PlanningOverview } from "@/components/finance/planning-overview";
 import { planningHref } from "@/components/finance/planning-links";
 import { BalanceRollover } from "./balance-rollover";
+import { PaydaySurplus } from "./payday-surplus";
 import { BudgetItems } from "./budget-items";
 import { MonthlyOverview } from "@/components/finance/monthly-overview";
 import { DashboardBalance } from "./dashboard-balance";
@@ -38,8 +40,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const today = todayInMalaysia(now);
   const period = selectedMonth(month ?? today.slice(0, 7));
   if (!period) return <p role="alert">{t(invalidFiltersMessage)} <Link href="/dashboard">{t("Tetapkan semula")}</Link></p>;
-  const [dashboard, bills, wallets] = await Promise.all([getDashboard(user.id, period, now), getUpcomingBills(user.id, now), getWalletBook(user.id)]);
+  const [dashboard, bills, wallets] = await Promise.all([getDashboard(user.id, period, now, report === "monthly"), getUpcomingBills(user.id, now), getWalletBook(user.id)]);
   const { categories, recordCount, budgets, integrated, reachedGoal, planning } = dashboard;
+  const cycle = integrated?.cycle;
+  const payday = cycle && planning && integrated.closeAmount === null && report !== "monthly"
+    ? approachingPayday(cycle, today) : null;
+  const ended = dashboard.endedCycle;
+  const cycleLabel = (month: string) => t.month.format(monthRange(month).start);
+  const cycleDate = (value: string) => displayDate(value, t.locale);
+  const editPayday = (label: string) => <Link className="cycle-edit" href={"/budgets?month=" + label + "&arrival=edit#tempoh"}
+    aria-label={t("Ubah tarikh gaji")} title={t("Ubah tarikh gaji")}><Icon name="edit" size={17} /></Link>;
   const overdueDebts = planning?.debts?.overdue ?? 0;
   const warnings = budgets.filter(({ status }) => status !== "OK").length;
   const hasTrend = dashboard.trend.some((row) => !new Decimal(row.income).isZero() || !new Decimal(row.expense).isZero());
@@ -50,7 +60,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const hasOverview = !!integrated || hasTrend || budgets.length > 0 || hasAlerts || bills.occurrences.length > 0;
   const summary = planning?.partialMonth
     ? <StartingSummary partial={planning.partialMonth} totals={dashboard} period={period} />
-    : <Summary totals={dashboard} period={period} linkRecords deposits={integrated?.deposits} />;
+    : <Summary totals={dashboard} period={period} linkRecords deposits={dashboard.calendarDeposits} />;
   // Preserve the one-off starting balance and its calendar rollover.
   const summaryFirst = !integrated && (!!planning?.partialMonth || !!planning?.paydayBalance || (!planning?.salary && !hasAlerts));
   const billLabel = bills.overdue ? t("{0} bil tertunggak", bills.overdue) :
@@ -85,7 +95,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   ] as const;
   return <div className="dashboard-page">
     <FinanceRefresh />
-    {(planning?.partialMonth || planning?.paydayBalance) && <BalanceRollover today={today} />}
+    {(planning?.partialMonth || planning?.paydayBalance || planning?.paydaySurplus || (planning && cycle)) && <BalanceRollover today={today} />}
     <header className="workspace-heading dashboard-heading">
       <div className="dashboard-title">
         <p><Icon name="sparkle" size={17} />{t("Selamat datang,")} {user.name}.</p>
@@ -98,11 +108,30 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       </div>
     </header>
     <div className="month-overview month-change" key={period}>
-      {integrated && <DashboardBalance plan={integrated} showDaily={!planning?.paydayBalance} />}
+      {integrated && cycle && <section className="cycle-banner">
+        <div className="cycle-info"><h2><Icon name="calendar" size={17} />{t("Bajet {0}", cycleLabel(integrated.month))}
+          <span>{integrated.days ? t("Aktif") : today < cycle.start ? t("Akan datang") : t("Tamat")}</span></h2>
+          {integrated.closeAmount === null && editPayday(integrated.month)}
+          <p>{cycleDate(cycle.start)} – {cycleDate(periodDates(cycle).to)}{integrated.days > 0 && <> · {t("{0} hari berbaki", integrated.days)}</>}</p>
+          {integrated.days > 0 && !planning?.paydayBalance && <p>{t("Baki fleksibel")} <b><PrivateAmount>{formatMyr(integrated.flexibleLeft)}</PrivateAmount></b>
+            {" · "}<PrivateAmount>{formatMyr(new Decimal(integrated.flexibleLeft).div(integrated.days).toFixed(2, Decimal.ROUND_DOWN))}</PrivateAmount> {t("sehari")}</p>}
+        </div>
+        {payday && <div className="cycle-tools">
+          <span>{t("Gaji pada {0}", cycleDate(payday))}</span>
+          <Link href={"/budgets?month=" + integrated.month + "&arrival=1#tempoh"}>{t("Gaji dah masuk")}</Link>
+        </div>}
+      </section>}
+      {integrated && !(planning && cycle && today < cycle.start) && <DashboardBalance plan={integrated} showDaily={!planning?.paydayBalance} />}
+      {ended && <div className="cycle-ended">
+        <span>{t("Kitaran {0} sudah tamat.", cycleLabel(ended.month))}</span>
+        <Link className="inline-link" href={"/budgets?month=" + ended.month + "&close=1"}>{t("Semak lebihan")} <Icon name="arrow" size={16} /></Link>
+        {ended.month !== integrated?.month && editPayday(ended.month)}
+      </div>}
       {summaryFirst && summary}
       {planning?.paydayBalance && <PaydayLink plan={planning.paydayBalance} />}
+      {planning && <PaydaySurplus pending={planning.paydaySurplus} />}
       {!integrated && planning?.salary && <DailyAllowance salary={planning.salary} />}
-      {!integrated && planning && !planning.salary && !planning.paydayBalance && !planning.partialMonth && <PaydayLink plan={null} />}
+      {!integrated && planning && !planning.salary && !planning.paydayBalance && !planning.partialMonth && !planning.paydaySurplus && <PaydayLink plan={null} />}
       {!integrated && walletOverview}
       <nav className={hasOverview ? "dashboard-shortcuts" : "dashboard-shortcuts mobile-only"} aria-label={t("Bahagian dashboard")}>
         {hasAlerts && <strong className="attention-title">{t("Perlu perhatian")}</strong>}
@@ -121,7 +150,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       {!summaryFirst && summary}
       {integrated && walletOverview}
       {integrated && <MonthlyOverview plan={integrated} openReport={report === "monthly"}>
-        {dashboard.budgetActions && <BudgetItems month={period} today={today} categories={categories}
+          {dashboard.budgetActions && <BudgetItems month={integrated.month} cycle={cycle} today={today} categories={categories}
           closable={integrated.closable} surplusSaved={integrated.surplusSaved}
           closeAmount={integrated.closeAmount} groups={integrated.groups} {...dashboard.budgetActions} />}
       </MonthlyOverview>}
@@ -160,7 +189,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           </header>
           {budgets.length ? <div className="budget-items">{budgets.map((budget) =>
             <section key={budget.id}>
-              <h3><Link prefetch={false} href={categoryHref(period, budget.categoryId)}
+              <h3><Link prefetch={false} href={budget.fromPlan && cycle ? ledgerHref({ ...periodDates(cycle), type: "EXPENSE", categoryId: budget.categoryId }) : categoryHref(period, budget.categoryId)}
                 aria-label={t("Semak perbelanjaan bajet {0}", t.category(budget.categoryName, budget.categoryId))}>
                 {t.category(budget.categoryName, budget.categoryId)} <Icon name="outward" size={14} />
               </Link></h3>

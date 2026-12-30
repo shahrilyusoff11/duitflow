@@ -10,7 +10,9 @@ import {
 } from "./validation";
 import { matchedMonthRanges, monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
 import { readDashboardPlanning } from "./insights";
-import { readDashboardMonth, readIntegrated, type IntegratedReport } from "./monthly-read";
+import { calendarDeposits, readDashboardMonth, readIntegrated, type IntegratedReport } from "./monthly-read";
+import { activeBudgetMonth } from "./budget-cycles";
+import { isoDay } from "./budget-period";
 import { linkedLimits } from "./monthly-projection";
 import { budgetPercent, budgetProgress, Decimal } from "./money";
 import { billAfterPayment, billDueDate, billForecastWindow, billsDueBetween } from "./bill-schedule";
@@ -526,7 +528,7 @@ async function spendingInsights(tx: Prisma.TransactionClient, userId: string, pe
   return { comparison, change };
 }
 
-export async function getDashboard(userId: string, month: string, now = new Date()) {
+export async function getDashboard(userId: string, month: string, now = new Date(), byLabel = false) {
   await authorize(userId);
   const period = monthSchema.parse(month);
   const { start, end } = monthRange(period);
@@ -552,11 +554,21 @@ export async function getDashboard(userId: string, month: string, now = new Date
       .sort((a, b) => a.date.localeCompare(b.date));
     const recent = await tx.transaction.findMany({ where: { userId, occurredOn: { gte: start, lt: end } }, orderBy: [{ occurredOn: "desc" }, { id: "desc" }], take: 5 });
     const recordCount = daily.reduce((count, row) => row.occurredOn >= start ? count + row._count._all : count, 0);
-    const { integrated, budgetActions } = await readDashboardMonth(tx, userId, period, today);
+    // Keep ledger reports on the selected calendar month. Only the budget
+    // follows the active cycle when it extends into a different month.
+    const current = !!planning && !byLabel;
+    const active = current ? await activeBudgetMonth(tx, userId, today) : null;
+    const { integrated, budgetActions } = await readDashboardMonth(tx, userId, active ?? period, today);
+    const previous = current && await tx.monthlyPlan.findFirst({
+      where: { userId, integrated: true, cycleEnd: { lte: parseDate(today) }, closeChoice: null },
+      orderBy: { cycleEnd: "desc" }, select: { period: true, cycleEnd: true },
+    });
     return { income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays, categories, recordCount, change, comparison,
       reachedGoal: planning?.reachedGoal ?? false, planning, integrated, budgetActions,
+      calendarDeposits: integrated?.cycle ? await calendarDeposits(tx, userId, period) : integrated?.deposits,
+      endedCycle: previous && previous.cycleEnd ? { month: isoDay(previous.period).slice(0, 7), end: isoDay(previous.cycleEnd) } : null,
       breakdown: Array.from(spent, ([categoryId, amount]) => ({ categoryId, name: categoryNames.get(categoryId)!, amount })),
       trend, recent: recent.map((row) => serializeTransaction({ ...row, category: { name: categoryNames.get(row.categoryId)! } })),
-      budgets: await readBudgetProgress(tx, userId, period, spent, categoryNames, integrated) };
+      budgets: await readBudgetProgress(tx, userId, period, spent, categoryNames, current && !active ? null : integrated) };
   }, { isolationLevel: "RepeatableRead", timeout: 15000 });
 }

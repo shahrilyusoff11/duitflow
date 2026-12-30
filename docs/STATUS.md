@@ -1,4 +1,4 @@
-# Implementation status — 29 December 2026
+# Implementation status — 30 December 2026
 
 **Phases 1–5 are complete.** The approved Vercel Hobby release and public demo
 are live. Local/CI tests, automated hosted readiness and official Telegram
@@ -7,6 +7,75 @@ requested real OAuth, synthetic web CRUD, Telegram link/approval and replay
 smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
+
+## Integrated budget periods — 30 December 2026
+
+- [x] Each integrated budget offers **Bulan kalendar** and **Kitaran gaji**.
+  Existing budgets retain their calendar period until edited. A date-only
+  edit keeps the same plan, groups, item IDs, amounts and links. The editor
+  previews spending and requests confirmation before changing related dates.
+- [x] The current Dashboard and default budget view follow the active
+  cycle. The Dashboard shows its dates, remaining days, daily flexible
+  amount and links for early or late salary and closing review. The
+  transaction calendar and cash summaries remain calendar-based. Telegram
+  uses the active range for current budgets and daily estimates.
+- [x] Local integration cases cover a December starting balance, January
+  1–3 expenses and income, a January 4–February 3 pay cycle, a February
+  4–28 cycle, Malaysian midnight, one-time surplus, stale and closed
+  neighbours, ownership, bills, receipts, goal deposits and repayments.
+  A disposable PostgreSQL upgrade through `20261230000001_budget_cycles`
+  preserved a seeded January plan, its group, item, receipt and undated
+  contribution. The existing plan started in calendar mode.
+- [x] Prisma validation and generation, lint, TypeScript, production build
+  and 798 unit and integration tests across 27 files passed locally. The
+  final Playwright run passed all 115 tests with two workers and a 65-second
+  default timeout. A short-screen regression was corrected and an intermittent
+  quick-entry day check passed in isolation and on the full rerun.
+  See the synthetic [phone editor](screenshots/budget-cycle-mobile.png),
+  [desktop editor](screenshots/budget-cycle-desktop.png) and
+  [active cycle](screenshots/budget-cycle-dashboard.png).
+- [x] The owner subsequently requested a [compact card](screenshots/budget-cycle-compact.png)
+  with an accessible pencil. The [arrival shortcut](screenshots/budget-cycle-dashboard.png)
+  appears only on the three Malaysian dates before a payday. The pencil
+  still offers early arrival. A desktop and mobile test reschedules the
+  next payday from four days to three, confirms the change and checks
+  that the shortcut disappears when the cycle ends.
+- [x] The owner authorized production Neon checks, both migrations and
+  a release through GitHub main. The direct and pooled connections matched
+  the expected production compute. Six hours of recovery history were
+  available and the 26 previously applied checksums matched. Existing
+  January budgets retain their original calendar settings.
+- [x] The production WAL position before migration was `0/516E4F0`.
+  Prisma applied `20261230000000_payday_decisions` followed by
+  `20261230000001_budget_cycles`. A read-only check confirmed all 28
+  migration checksums, both tables, the two nullable date columns and
+  the validated date constraint. Prisma reported no pending migrations.
+
+## Pre-payday surplus — 30 December 2026
+
+- [x] The owner requested **Lebihan sebelum gaji** on payday. The current Dashboard displays
+  any positive surplus until the owner confirms the full amount for the
+  integrated plan covering payday, one goal or the existing wallet.
+  Closing the dialog keeps the card available. The **Baki hari ini**
+  setup links back to the pending review before a new estimate can start.
+- [x] Local integration tests cover the Malaysian midnight cutoff from
+  3 to 4 January, a delayed February review, income received early, salary
+  received on payday, late and partial bill payments, insufficient funds,
+  backdated changes, a closed budget, two goal sources, Telegram unlink,
+  stale reviews, user isolation and replay protection.
+- [x] Prisma validation and generation, lint, type checking, production
+  build and 786 tests in 27 files passed locally. Disposable PostgreSQL
+  tests apply `20261230000000_payday_decisions` and verify its checks,
+  unique owner and revision pair and cascade on account deletion.
+- [x] All 111 Playwright tests passed locally with two workers and a
+  65-second default timeout. Six new cases cover all three destinations
+  on desktop and mobile Chromium, cancellation, privacy masks, persistence
+  after refresh and unchanged income and wallet balances. See the synthetic
+  [phone card](screenshots/payday-surplus-mobile.png),
+  [confirmation dialog](screenshots/payday-surplus-review.png) and
+  [desktop dashboard](screenshots/payday-surplus-desktop.png).
+- [x] The owner initially requested local testing only and subsequently
+  authorized this migration and deployment with the budget period release.
 
 ## Dashboard V2 — 29 December 2026
 

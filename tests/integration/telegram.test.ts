@@ -120,6 +120,24 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
   const press = async (id: string, code = "a", identity = sender) => {
     expect((await deliver(callbackUpdate(++sequence, id, Number(identity), code))).status).toBe(200);
   };
+  it("uses the active pay cycle across calendar months for budgets, forecasts and the daily food allowance", async () => {
+    await connect();
+    const today = todayInMalaysia();
+    const month = shiftMonth(today.slice(0, 7), -1);
+    const next = parseDate(today);
+    next.setUTCDate(next.getUTCDate() + 2);
+    const cycle = { start: month + "-20", end: next.toISOString().slice(0, 10) };
+    await saveMonthlyPlan(alice, { month, revision: null, draft: { integrated: true, salary: "300", cycle,
+      groups: [{ name: "Food", categoryId: null, saving: false, items: [
+        { id: crypto.randomUUID(), name: "Meal", amount: "100", paid: false, link: { kind: "category", id: food } },
+      ] }] } });
+    const budget = await send("/budget");
+    expect(budget).toContain("Kitaran gaji · " + cycle.start);
+    expect(budget).toContain("Baki fleksibel RM 100.00");
+    expect(await send("/ramal")).toContain("Baki fleksibel RM 100.00");
+    expect(await send("Berapa aku boleh makan sehari sampai hujung bulan?")).toContain("RM 50.00 sehari untuk 2 hari");
+  });
+
   it("reports ungrouped rows by name and separates savings from unpaid expenses", async () => {
     await connect();
     const month = todayInMalaysia().slice(0, 7);

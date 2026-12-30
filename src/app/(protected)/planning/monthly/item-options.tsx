@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "@/components/language";
 import { AmountInput } from "@/components/finance/privacy";
 import { monthDates } from "@/lib/finance/ledger-links";
+import { periodDates, validCycle } from "@/lib/finance/budget-period";
 import { amountValue, isSaving, maxGroups, type MonthlyDraft, type NewSource, type PlanItem } from "@/lib/finance/monthly-draft";
 import { linkKey, type Target } from "@/lib/finance/monthly-projection";
 import type { MonthlyView } from "@/lib/finance/monthly-plan";
@@ -39,7 +40,7 @@ export function ItemOptions({ draft, index, item, data, choices, targetName, clo
   const newGoal = selection === "new:goal";
   const saving = newGoal || target?.kind === "goal";
   const fixed = newBill || target?.kind === "bill" || target?.kind === "debt";
-  const range = monthDates(data.month);
+  const range = draft.integrated && draft.cycle && validCycle(data.month, draft.cycle) ? periodDates(draft.cycle) : monthDates(data.month);
   const destinationGroup = draft.groups[destination];
   const exists = newCategory && data.categories.some(c => c.name.toLowerCase() === categoryName.trim().toLowerCase()) ||
     (newBill || newGoal) && data.targets.some(o => (newBill ? o.kind === "bill" && o.active : o.kind === "goal" && !o.telegram)

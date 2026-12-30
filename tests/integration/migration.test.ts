@@ -38,6 +38,76 @@ beforeEach(async () => {
 
 afterAll(async () => { await database?.close(); });
 
+it("upgrades a populated January plan in place with calendar defaults and preserves undated savings", async () => {
+  const migration = "20261230000001_budget_cycles";
+  const db = await PGlite.create();
+  try {
+    await applyMigrations(db, migration);
+    await db.exec(`
+      INSERT INTO "User" (id,name,email,"updatedAt") VALUES ('sample','Sample','sample@example.test',now());
+      INSERT INTO "MonthlyPlan" ("userId",period,integrated,salary,revision)
+        VALUES ('sample','2027-01-01',true,2400,gen_random_uuid());
+      INSERT INTO "MonthlyGroup" ("userId",period,position,name,saving)
+        VALUES ('sample','2027-01-01',0,'Bills',false);
+      INSERT INTO "MonthlyItem" ("userId",period,id,"groupIndex",position,name,amount,paid,"receiptId")
+        VALUES ('sample','2027-01-01',gen_random_uuid(),0,0,'Broadband',80,true,'receipt');
+      INSERT INTO "MonthlySaving" ("userId",period,"goalId",amount)
+        VALUES ('sample','2027-01-01','trip',45);
+    `);
+    const snapshot = async () => (await db.query(`
+      SELECT p."userId", p.period, p.integrated, p.salary, p.revision, g.name AS heading,
+        i.id, i.name, i.paid, i.amount, i."receiptId", s."goalId", s.amount AS saved
+      FROM "MonthlyPlan" p JOIN "MonthlyGroup" g USING ("userId",period)
+      JOIN "MonthlyItem" i USING ("userId",period) JOIN "MonthlySaving" s USING ("userId",period)
+      WHERE p."userId" = 'sample' AND g.position = i."groupIndex"`)).rows;
+    const before = await snapshot();
+    expect(before).toHaveLength(1);
+    await db.exec(await readFile(join(migrationRoot, migration, "migration.sql"), "utf8"));
+    expect((await db.query('SELECT "cycleStart","cycleEnd" FROM "MonthlyPlan"')).rows)
+      .toEqual([{ cycleStart: null, cycleEnd: null }]);
+    expect(await snapshot()).toEqual(before);
+    await db.exec(`UPDATE "MonthlyPlan" SET "cycleStart"='2027-01-04', "cycleEnd"='2027-02-04' WHERE "userId"='sample'`);
+    expect(await snapshot()).toEqual(before);
+    expect((await db.query('SELECT * FROM "SavingDay"')).rows).toEqual([]);
+  } finally { await db.close(); }
+});
+
+it("keeps existing calendar plans valid, constrains cycle dates and scopes daily savings", async () => {
+  await database.exec(`INSERT INTO "MonthlyPlan" ("userId",period,revision,integrated)
+    VALUES ('alice','2027-01-01',gen_random_uuid(),true)`);
+  const dates = (start: string | null, end: string | null) => database.query(
+    'UPDATE "MonthlyPlan" SET "cycleStart"=$1, "cycleEnd"=$2 WHERE "userId"=$3', [start, end, "alice"]);
+  await expect(dates(null, "2027-02-04")).rejects.toThrow();
+  await expect(dates("2027-01-04", null)).rejects.toThrow();
+  await expect(dates("2027-01-04", "2027-01-04")).rejects.toThrow();
+  await expect(dates("2027-02-04", "2027-03-01")).rejects.toThrow();
+  await dates("2027-01-04", "2027-02-04");
+  const save = (owner: string, amount: string) => database.query(
+    'INSERT INTO "SavingDay" ("userId",day,"goalId",amount) VALUES ($1, $2, $3, $4)', [owner, "2027-02-03", "trip", amount]);
+  await expect(save("alice", "0")).rejects.toThrow();
+  await save("alice", "1.00");
+  await expect(save("alice", "1.00")).rejects.toThrow();
+  await save("bob", "2.50");
+  await database.exec(`DELETE FROM "User" WHERE "id"='alice'`);
+  expect((await database.query('SELECT "userId" FROM "SavingDay"')).rows).toEqual([{ userId: "bob" }]);
+});
+
+it("keeps one positive payday choice per owner and estimate, independently of the next estimate", async () => {
+  const revision = crypto.randomUUID();
+  const insert = (owner: string, choice: string, amount: string, goal: string | null = null) => database.query(`
+    INSERT INTO "PaydayDecision" ("userId","revision","payday","choice","amount","goalId")
+    VALUES ($1, $2, '2025-01-04', $3, $4, $5)`, [owner, revision, choice, amount, goal]);
+  await expect(insert("alice", "income", "1.00")).rejects.toThrow();
+  await expect(insert("alice", "wallet", "0")).rejects.toThrow();
+  await expect(insert("alice", "budget", "1.00", "goal")).rejects.toThrow();
+  await expect(insert("missing", "budget", "1.00")).rejects.toThrow();
+  await insert("alice", "goal", "1.00", "goal");
+  await expect(insert("alice", "wallet", "1.00")).rejects.toThrow();
+  await insert("bob", "budget", "2.50");
+  await database.exec(`DELETE FROM "User" WHERE "id" = 'alice'`);
+  expect((await database.query('SELECT "userId" FROM "PaydayDecision"')).rows).toEqual([{ userId: "bob" }]);
+});
+
 it("accepts one positive surplus contribution per owner, month and reviewed revision", async () => {
   const revision = crypto.randomUUID();
   const insert = (owner: string, period: string, amount: string) => database.query(`

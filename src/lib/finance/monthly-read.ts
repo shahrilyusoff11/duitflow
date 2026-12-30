@@ -6,6 +6,7 @@ import { Decimal } from "./money";
 import { looseItems, type MonthlyDraft, type PlanItem, type PlanLink } from "./monthly-draft";
 import { projectMonth, type Activity } from "./monthly-projection";
 import { monthlyGoals } from "./monthly-sources";
+import { calendarPeriod, inPeriod, isoDay, periodDays, storedCycle, type BudgetCycle } from "./budget-period";
 
 type Tx = Prisma.TransactionClient;
 const key = (userId: string, month: string) => ({ userId, period: monthRange(month).start });
@@ -28,6 +29,7 @@ export async function readPlan(tx: Tx, userId: string, month: string, integrated
     }));
   const loose = lines(null, false);
   const draft: MonthlyDraft = { integrated: plan.integrated, salary: plan.salary?.toFixed(2) ?? "",
+    ...(storedCycle(plan) && { cycle: storedCycle(plan) }),
     groups: [...(loose.length ? [looseItems(loose)] : []),
       ...plan.groups.map(g => ({ name: g.name, saving: g.saving, categoryId: g.categoryId,
         items: lines(g.position, g.saving) }))] };
@@ -35,48 +37,81 @@ export async function readPlan(tx: Tx, userId: string, month: string, integrated
   return { draft, receipts, revision: plan.revision, closeChoice: plan.closeChoice, closeAmount: plan.closeAmount?.toFixed(2) ?? null };
 }
 
-export function expenses(userId: string, month: string) {
-  const { start, end } = monthRange(month);
+export function expenses(userId: string, month: string, cycle?: BudgetCycle) {
+  const { start, end } = cycle ? { start: parseDate(cycle.start), end: parseDate(cycle.end) } : monthRange(month);
   return { userId, type: "EXPENSE" as const, occurredOn: { gte: start, lt: end } };
 }
 
+// Only income already present in this budget can overlap the opening funds.
+// Re-evaluate that overlap when the owner changes a saved budget's dates.
+async function paydayFunds(tx: Tx, userId: string, dates: { gte: Date; lt: Date }) {
+  const start = dates.gte;
+  const rows = await tx.paydayDecision.findMany({
+    where: { userId, choice: "budget", payday: dates },
+    select: { payday: true, amount: true, includedIncome: true },
+  });
+  let amount = new Decimal(0), overlap = new Decimal(0);
+  for (const row of rows) {
+    amount = amount.plus(row.amount);
+    if (!row.includedIncome || row.payday <= start) continue;
+    if (isoDay(start) <= isoDay(row.payday).slice(0, 7) + "-01") {
+      overlap = overlap.plus(row.includedIncome);
+    } else {
+      const income = await tx.transaction.aggregate({ where: { userId, type: "INCOME",
+        occurredOn: { gte: start, lt: row.payday } }, _sum: { amount: true } });
+      overlap = overlap.plus(Decimal.min(row.includedIncome, income._sum.amount ?? 0));
+    }
+  }
+  return { amount, overlap };
+}
+
+export async function calendarDeposits(tx: Tx, userId: string, month: string) {
+  const { start, end } = monthRange(month);
+  const legacy = await tx.monthlySaving.aggregate({ where: key(userId, month), _sum: { amount: true } });
+  const dated = await tx.savingDay.aggregate({ where: { userId, day: { gte: start, lt: end } }, _sum: { amount: true } });
+  const surplus = await tx.surplusContribution.aggregate({ where: key(userId, month), _sum: { amount: true } });
+  return new Decimal(legacy._sum.amount ?? 0).plus(dated._sum.amount ?? 0).plus(surplus._sum.amount ?? 0).toFixed(2);
+}
 
 export async function monthlyActivity(tx: Tx, userId: string, month: string,
-  receipts: { id: string; itemId: string }[], plan?: Awaited<ReturnType<typeof readPlan>>): Promise<Activity> {
+  receipts: { id: string; itemId: string }[], plan?: Awaited<ReturnType<typeof readPlan>>,
+  cycle: BudgetCycle | null | undefined = plan?.draft.integrated ? plan.draft.cycle : undefined): Promise<Activity> {
   const ids = receipts.map(r => r.id);
-  const where = expenses(userId, month);
+  const range = cycle ?? calendarPeriod(month);
+  const where = expenses(userId, month, cycle ?? undefined);
   const totals = await tx.transaction.groupBy({ by: ["categoryId"], where: { ...where, billId: null, id: { notIn: ids } },
     _sum: { amount: true } });
-  // Bill allocations follow the due month. Cash and wallets follow the payment
-  // date. Move a cross-month row only if its due month really tracks this bill.
+  // Linked bills follow the due period. Cash and wallets follow the payment date.
   const occurrences = await tx.transaction.findMany({ where: { userId, type: "EXPENSE", billId: { not: null },
     id: { notIn: ids }, OR: [{ occurredOn: where.occurredOn }, { billDueOn: where.occurredOn }] },
     select: { id: true, categoryId: true, amount: true, occurredOn: true, billDueOn: true, billId: true, billSettlement: true } });
-  const cross = occurrences.filter(o => o.billDueOn && o.billDueOn.toISOString().slice(0,7) !== o.occurredOn.toISOString().slice(0,7));
+  const cross = occurrences.filter(o => o.billDueOn && inPeriod(range, isoDay(o.billDueOn)) !== inPeriod(range, isoDay(o.occurredOn)));
   const allocated = new Set<string>();
   const pinned = new Set<string>();
   if (cross.length) {
     const links = await tx.monthlyItem.findMany({ where: { userId, OR: [
       { linkKind: "bill", linkId: { in: cross.map(o => o.billId!) },
-        period: { in: cross.map(o => monthRange(o.billDueOn!.toISOString().slice(0,7)).start) },
         plan: { userId, integrated: true } },
       { receiptId: { in: cross.map(o => o.id) } },
-    ] }, select: { period: true, linkId: true, receiptId: true } });
+    ] }, select: { period: true, linkId: true, receiptId: true, plan: { select: { cycleStart: true, cycleEnd: true } } } });
     for (const row of links) {
       if (row.receiptId) pinned.add(row.receiptId);
-      else allocated.add(row.period.toISOString().slice(0,7) + ":" + row.linkId);
+      else {
+        const label = isoDay(row.period).slice(0, 7);
+        const window = label === month ? range : storedCycle(row.plan) ?? calendarPeriod(label);
+        for (const o of cross) if (row.linkId === o.billId && inPeriod(window, isoDay(o.billDueOn!))) allocated.add(o.id);
+      }
     }
   }
-  const open = occurrences.filter(o => o.billSettlement === "partial" && o.billDueOn?.toISOString().startsWith(month));
+  const open = occurrences.filter(o => o.billSettlement === "partial" && o.billDueOn && inPeriod(range, isoDay(o.billDueOn)));
   const partialBills = open.length ? await tx.recurringBill.findMany({ where: {
     userId, id: { in: open.map(o => o.billId!) }, nextDueOn: where.occurredOn },
     select: { id: true, amount: true } }) : [];
   const expensesByDue = occurrences.flatMap(o => {
-    const due = o.billDueOn!.toISOString().slice(0,7);
-    const cash = o.occurredOn.toISOString().slice(0,7);
-    const linked = allocated.has(due + ":" + o.billId);
-    if (pinned.has(o.id) || (linked ? due : cash) !== month) return [];
-    return [{ categoryId: o.categoryId, billId: due === month ? o.billId : null, transactionId: o.id,
+    const due = !!o.billDueOn && inPeriod(range, isoDay(o.billDueOn));
+    const cash = inPeriod(range, isoDay(o.occurredOn));
+    if (pinned.has(o.id) || !(allocated.has(o.id) ? due : cash)) return [];
+    return [{ categoryId: o.categoryId, billId: due ? o.billId : null, transactionId: o.id,
       amount: o.amount.toFixed(2), partial: o.billSettlement === "partial" }];
   });
   const previous = month > "2000-01" ? await tx.monthlyPlan.findFirst({
@@ -88,11 +123,19 @@ export async function monthlyActivity(tx: Tx, userId: string, month: string,
   const salary = await tx.salaryPlan.findUnique({ where: { userId }, select: { salary: true } });
   const debts = await tx.debtPayment.groupBy({ by: ["debtId"], where: {
     userId, debt: { userId, receivable: false }, paidOn: where.occurredOn }, _sum: { amount: true } });
-  const savings = await tx.monthlySaving.findMany({ where: key(userId, month) });
+  // Older undated monthly totals stay on their original budget label.
+  const legacy = await tx.monthlySaving.findMany({ where: key(userId, month) });
+  const dated = await tx.savingDay.groupBy({ by: ["goalId"], where: { userId, day: where.occurredOn }, _sum: { amount: true } });
+  const savings = new Map(legacy.map(row => [row.goalId, row.amount]));
+  for (const row of dated) savings.set(row.goalId, row._sum.amount!.plus(savings.get(row.goalId) ?? 0));
   const surplus = await tx.surplusContribution.aggregate({ where: key(userId, month), _sum: { amount: true } });
-  const cash = occurrences.filter(o => o.occurredOn.toISOString().startsWith(month)).reduce((sum, o) => sum.plus(o.amount), new Decimal(0));
+  const payday = await paydayFunds(tx, userId, where.occurredOn);
+  const cash = occurrences.filter(o => inPeriod(range, isoDay(o.occurredOn))).reduce((sum, o) => sum.plus(o.amount), new Decimal(0));
   const cashExpenses = totals.reduce((sum, t) => sum.plus(t._sum.amount!), cash).plus(linked.reduce((sum, t) => sum.plus(t.amount), new Decimal(0)));
-  return { carry: previous?.closeChoice === "carry" ? previous.closeAmount!.toFixed(2) : "0.00",
+  const carried = previous?.closeChoice === "carry" ? previous.closeAmount! : new Decimal(0);
+  return { carry: carried.plus(payday.amount).toFixed(2),
+    paydaySurplus: payday.amount.toFixed(2),
+    paydayIncome: payday.overlap.toFixed(2),
     reserve: previous?.closeChoice === "save" ? previous.closeAmount!.toFixed(2) : "0.00",
     billPrices: Object.fromEntries(partialBills.map(b => [b.id,b.amount.toFixed(2)])),
     cashExpenses: cashExpenses.toFixed(2), closeChoice: plan?.closeChoice, closeAmount: plan?.closeAmount,
@@ -101,7 +144,7 @@ export async function monthlyActivity(tx: Tx, userId: string, month: string,
     receipts: receipts.map(r => ({ ...r, amount: linked.find(l => l.id === r.id)?.amount.toFixed(2) ?? null })),
     debts: debts.map(d => ({ id: d.debtId, amount: d._sum.amount!.toFixed(2) })),
     surplusSaved: surplus._sum.amount?.toFixed(2) ?? "0.00",
-    deposits: savings.map(s => ({ id: s.goalId, amount: s.amount.toFixed(2) })) };
+    deposits: Array.from(savings, ([id, amount]) => ({ id, amount: amount.toFixed(2) })) };
 }
 
 async function integratedSnapshot(tx: Tx, userId: string, month: string, today: string) {
@@ -109,9 +152,9 @@ async function integratedSnapshot(tx: Tx, userId: string, month: string, today: 
   if (!plan) return null;
   const activity = await monthlyActivity(tx, userId, month, plan.receipts, plan);
   const report = projectMonth(plan.draft, activity);
-  const { end } = monthRange(month);
-  const days = today.startsWith(month) ? (end.getTime() - parseDate(today).getTime()) / 86400000 : 0;
-  const integrated = { ...report, month, days, end: end.toISOString().slice(0, 10), closeAmount: plan.closeAmount,
+  const range = plan.draft.cycle ?? calendarPeriod(month);
+  const days = inPeriod(range, today) ? periodDays({ start: today, end: range.end }) : 0;
+  const integrated = { ...report, month, days, ...range, cycle: plan.draft.cycle, closeAmount: plan.closeAmount,
     daily: days ? dailyAmount(new Decimal(report.projected), days) : null };
   return { integrated, activity, plan };
 }
@@ -134,7 +177,7 @@ export async function readDashboardMonth(tx: Tx, userId: string, month: string, 
     if (itemId && row.transactionId) (transactions[itemId] ??= []).push(row.transactionId);
   }
   for (const receipt of activity.receipts) if (receipt.amount) transactions[receipt.itemId] = [receipt.id];
-  const canSave = month < today.slice(0, 7) && !plan.closeChoice && integrated.closable !== "0.00";
+  const canSave = integrated.end <= today && !plan.closeChoice && integrated.closable !== "0.00";
   const goals = canSave ? (await monthlyGoals(tx, userId)).filter(g => g.available !== "0.00") : [];
   return { integrated, budgetActions: { revision: plan.revision, closed: !!plan.closeChoice, transactions, goals,
     closeChoice: plan.closeChoice, canSave } };

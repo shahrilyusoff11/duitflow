@@ -11,13 +11,15 @@ import { AmountInput, useAmountsHidden } from "@/components/finance/privacy";
 import { useFormReady } from "@/components/finance/use-form-ready";
 import { Icon } from "@/components/icon";
 import { monthRange, shiftMonth } from "@/lib/finance/dates";
-import { ledgerHref, monthDates } from "@/lib/finance/ledger-links";
+import { ledgerHref } from "@/lib/finance/ledger-links";
+import { calendarPeriod, cycleChanges, inPeriod, periodDates, suggestCycle, validCycle } from "@/lib/finance/budget-period";
+import { CycleFields, suggestedStart } from "./cycle";
 import { Decimal } from "@/lib/finance/money";
 import { combineSections, isSaving, looseItems, moveItem, maxGroups, maxItems, summarizePlan, amountValue, filled, monthlyEdits,
   type MonthlyDraft, type PlanGroup, type PlanItem } from "@/lib/finance/monthly-draft";
 import type { MonthlyView } from "@/lib/finance/monthly-plan";
 import { linkKey, projectMonth, spendingType, suggestCreation, suggestItem, type Target } from "@/lib/finance/monthly-projection";
-import { monthlyAction } from "./actions";
+import { monthlyAction, previewCycle } from "./actions";
 import { ConnectionsDialog } from "./connections";
 import { ItemOptions } from "./item-options";
 import { Dialog, ConfirmDialog, Money, PasteDialog, PaymentDialog, type Confirmation, type Payment } from "./dialogs";
@@ -61,7 +63,7 @@ function useDraftGuard(dirty: boolean, busy: boolean, request: (proceed: () => v
   }, [dirty]);
 }
 
-type Props = { data: MonthlyView; today: string };
+type Props = { data: MonthlyView; today: string; arrival?: "today" | "edit"; closeCycle?: boolean };
 type Incoming = { month: string; text: string; integrated: boolean };
 export function MonthlyPlanner(props: Props) {
   // A pasted heading can suggest a different month. Carry the note in memory
@@ -74,7 +76,7 @@ export function MonthlyPlanner(props: Props) {
     saved={saved === month} onSave={() => { setIncoming(undefined); setSaved(month); }} />;
 }
 
-function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
+function Editor({ data: original, today, initial, carry, clear, onSave, saved, arrival, closeCycle }: Props & {
   initial?: Incoming; carry: (value: Incoming) => void;
   clear: () => void; onSave: () => void; saved: boolean;
 }) {
@@ -82,12 +84,38 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
   const router = useRouter();
   const ready = useFormReady();
   const hidden = useAmountsHidden();
-  const { month, revision, previous, categories, receipts } = data;
+  const { month, revision, previous, context } = original;
   const [edited, setEdited] = useState<MonthlyDraft>();
-  const draft = edited ?? data.draft ?? {
+  const draft: MonthlyDraft = edited ?? original.draft ?? {
     salary: "", integrated: initial?.integrated ?? true, groups: [looseItems([blank("first")])],
   };
-  const { values, dirty, deleting, canSave, pendingHeading } = monthlyEdits(draft, data.draft);
+  const current = original.draft?.integrated ? original.draft.cycle : undefined;
+  const cycle = draft.integrated ? draft.cycle : undefined;
+  const range = cycle && validCycle(month, cycle) ? cycle : calendarPeriod(month);
+  const datesChanged = current?.start !== cycle?.start || current?.end !== cycle?.end;
+  const changes = cycleChanges(month, current, cycle, context);
+  const needsReview = draft.integrated && Object.keys(changes.review).length > 0;
+  const [accepted, setAccepted] = useState("");
+  const reviewKey = JSON.stringify([range, changes.review]);
+  const [preview, setPreview] = useState<{ key: string; result?: Awaited<ReturnType<typeof previewCycle>> }>();
+  const lookup = datesChanged && !changes.invalid ? JSON.stringify(cycle ?? null) : "";
+  useEffect(() => {
+    if (!lookup) return;
+    let canceled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await previewCycle(month, JSON.parse(lookup));
+        if (!canceled) setPreview({ key: lookup, result: result.revision === revision ? result : undefined });
+      } catch {
+        if (!canceled) setPreview({ key: lookup });
+      }
+    }, 250);
+    return () => { canceled = true; clearTimeout(timer); };
+  }, [lookup, month, revision]);
+  const data = lookup && preview?.key === lookup && preview.result ? { ...original, ...preview.result } : original;
+  const { categories, receipts } = data;
+  const { values, dirty, deleting, canSave: readyToSave, pendingHeading } = monthlyEdits(draft, data.draft);
+  const canSave = readyToSave && (!draft.integrated || (!changes.invalid && !changes.conflict && (!needsReview || accepted === reviewKey)));
   const [prompt, setPrompt] = useState<Confirmation>();
   const [copiedRevision, setCopied] = useState<string>();
   const [error, setError] = useState("");
@@ -95,7 +123,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
   const [paste, setPaste] = useState(!!initial);
   const [payment, setPayment] = useState<Payment>();
   const [copying,setCopying] = useState(false);
-  const [closing,setClosing] = useState(false);
+  const [closing,setClosing] = useState(!!closeCycle && !!revision && range.end <= today && !data.activity.closeChoice);
   const [mark,setMark] = useState<{ item: PlanItem; categoryId: string | null; done: () => void }>();
   const closed = data.activity.closeChoice;
   const [connecting, setConnecting] = useState<number>();
@@ -220,7 +248,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
       description: t("Nama dan amaun yang sama sudah ada dalam bajet. Tambah juga sebagai item berasingan?"),
       action: t("Tambah juga"), accept });
   }
-  function send(action: "save" | "matches" | "pay" | "remove" | "close", fields: object,
+  function send(action: "save" | "matches" | "pay" | "remove" | "close" | "cycle", fields: object,
     options?: { selected?: Omit<Payment, "matches">; afterSave?: () => void }) {
     if (busy) return;
     setError("");
@@ -235,16 +263,25 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
         else if (options?.selected && result.matches) setPayment({ ...options.selected, matches: result.matches });
         else if (result.saved) {
           if (options?.afterSave) options.afterSave();
-          else onSave();
+          else {
+            onSave();
+            if (datesChanged || arrival || closeCycle) router.replace("/budgets?month=" + month, { scroll: false });
+          }
         }
       } catch { setError(t("Sambungan terganggu. Sila cuba lagi.")); }
     });
   }
   function save(afterSave?: () => void) {
     if (!canSave || busy) return;
+    const reviewed = needsReview ? changes.review : undefined;
+    if (datesChanged && revision && draft.integrated && data.draft?.integrated &&
+        !monthlyEdits({ ...draft, cycle: current }, data.draft).dirty) {
+      send("cycle", { cycle: cycle ?? null, reviewed }, { afterSave });
+      return;
+    }
     const groups = values.groups.map(g => ({ ...g, items: g.items.map(i =>
       i.id === "first" ? { ...i, id: crypto.randomUUID() } : i) }));
-    send("save", { draft: { ...values, groups }, copiedRevision }, { afterSave });
+    send("save", { draft: { ...values, groups }, copiedRevision, reviewed }, { afterSave });
   }
   function submitBudget() {
     if (!deleting) return save();
@@ -254,6 +291,8 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
   }
   const hint = busy ? t("Sila tunggu…") : deleting ? t("Semua item telah dibuang. Batal untuk pulihkan bajet.")
     : pendingHeading ? t("Tambah item dalam kumpulan baharu atau buang kumpulan yang kosong.")
+    : draft.integrated && (changes.invalid || changes.conflict) ? t("Semak semula tempoh bajet.")
+    : needsReview && accepted !== reviewKey ? t("Sahkan perubahan tarikh berkaitan.")
     : dirty ? canSave ? t("Simulasi · Belum disimpan") : t("Semak nama dan amaun item serta tajuk kumpulan yang ditambah.")
       : saved ? t("Perubahan disimpan.") : t("Tiada perubahan");
   const saveButton = (compact: boolean) => <button type="button" className="button monthly-submit"
@@ -296,6 +335,11 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
           : t("Catatan peribadi. Pelan ini tidak mengubah anggaran Dashboard atau Telegram.")}</p>
         <p className="month-small">{report ? "Dashboard & Telegram" : t("Catatan peribadi")}</p>
       </div>
+      {draft.integrated && <CycleFields data={data} today={today} cycle={cycle} arrival={arrival}
+        change={value => { setAccepted(""); change({ ...draft, cycle: value }); }}
+        confirmed={accepted === reviewKey} confirm={checked => setAccepted(checked ? reviewKey : "")} />}
+      {lookup && data === original && <p role="status">{preview?.key === lookup
+        ? t("Rekod sudah berubah. Muat semula dan semak semula.") : t("Mengira semula tempoh…")}</p>}
       <div className="monthly-compact" data-negative={free?.startsWith("-")}>
         <a href="#monthly-summary"><span>{balanceLabel}{dirty && " *"}</span>
           <b><Money value={free} /></b><Icon name="down" size={14} /></a>
@@ -424,13 +468,13 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
                       && new Decimal(line.actual).lt(line.planned) && <button type="button" onClick={() => edit(item.id,{ paid:!item.paid })}>
                         {item.paid ? t("Buka semula peruntukan") : t("Selesai dan lepaskan baki")}</button>}
                     {line && line.released !== "0.00" && <span>{t("Penjimatan bil")} <Money value={line.released} /></span>}
-                    {native && target && !checked && (target.kind === "bill" || month <= today.slice(0, 7)) && (target.kind === "bill" && !target.due?.startsWith(month)
+                    {native && target && !checked && (target.kind === "bill" || range.start <= today) && (target.kind === "bill" && !inPeriod(range, target.due)
                       ? <Link className="text-link" href="/bills">{t("Semak jadual bil")}</Link>
                       : target.available !== "0.00" && <button type="button" disabled={dirty} onClick={() =>
                         setPayment({ item, categoryId: null, matches: [], source: target, left: line?.left })}>
                         <Icon name="plus" size={14} />{saving ? t("Tambah simpanan") : t("Rekod bayaran")}</button>)}
                   </div>}
-                  {revision && filled(item) && !saving && !native && (receipt || (!line?.tracked && month <= today.slice(0, 7))) && <div className="monthly-record">
+                  {revision && filled(item) && !saving && !native && (receipt || (!line?.tracked && range.start <= today)) && <div className="monthly-record">
                     {receipt && (receipt.amount ? <Link href={"/transactions/" + receipt.id} className="text-link">
                       <Money value={receipt.amount} /></Link> : <span>{t("Tiada dalam belanja bulan ini.")}</span>)}
                     <button aria-label={recordLabel} disabled={dirty} onClick={() => receipt ? setPayment({ item, categoryId: g.categoryId, matches: [] })
@@ -496,10 +540,10 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
                 <div><dt>{t("Belum dibayar")}</dt><dd><Money value={summary.outstanding} /></dd></div>
               </dl>
             </>)}
-            {report && !dirty && revision && month < today.slice(0,7) && !closed &&
+            {report && !dirty && revision && range.end <= today && !closed &&
               <button className="monthly-ledger" onClick={() => setClosing(true)}>{t("Tutup bulan")}<Icon name="arrow" size={16} /></button>}
             {report && revision && !dirty && <Link className="monthly-ledger" href={"/dashboard?month=" + month + "&report=monthly#monthly-report"}>{t("Laporan bulanan")}<Icon name="arrow" size={16} /></Link>}
-            <Link className="monthly-ledger" prefetch={false} href={ledgerHref({ ...monthDates(month), type: "EXPENSE" })}>
+            <Link className="monthly-ledger" prefetch={false} href={ledgerHref({ ...periodDates(range), type: "EXPENSE" })}>
               {t("Belanja direkod")} <b><Money value={data.totalSpent} /></b><Icon name="arrow" size={16} /></Link>
           </section>
           <div className="monthly-save">
@@ -507,7 +551,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
             <div role="status" data-clean={!dirty && !busy}>{hint}</div>
             <div className="plan-buttons">
               {dirty && <button className="quiet-button" onClick={() => {
-                setEdited(undefined); setCopied(undefined); setError(""); clear();
+                setEdited(undefined); setCopied(undefined); setError(""); setAccepted(""); clear();
               }}>{t("Batal")}</button>}
               {saveButton(false)}
             </div>
@@ -520,7 +564,11 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
       close={() => { setClosing(false); setError(""); }} submit={(choice,deposit) => send("close",{ choice,amount: report.closable,deposit })} />}
     {copying && <CopyReview targets={targets} previous={previous?.draft} integrated={!!draft.integrated}
       month={month} close={() => setCopying(false)}
-      onCopy={copy => { change(copy); setCopied(previous?.revision); setCopying(false); }} />}
+      onCopy={copy => {
+        const continued = context.before?.cycle && context.before.end.startsWith(month);
+        change({ ...copy, cycle: copy.integrated ? cycle ?? (continued ? suggestCycle(suggestedStart(month, context)) : undefined) : undefined });
+        setCopied(previous?.revision); setCopying(false);
+      }} />}
     {options && <ItemOptions draft={draft} data={data} {...options} targetName={targetName}
       choices={Array.from(targets.values()).filter(o => (options.item.link && linkKey(options.item.link) === linkKey(o)) ||
         (!used.has(linkKey(o)) && o.active !== false && !o.completed && o.available !== "0.00"))}
@@ -533,7 +581,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
       <p>{mark.item.name} · <Money value={amountValue(mark.item.amount)?.toFixed(2) ?? null} /></p>
       <div className="monthly-mark-options">
         <button className="quiet-button" onClick={() => { mark.done(); setMark(undefined); }}>{t("Tanda selesai sahaja")}</button>
-        <button className="button" disabled={!revision || dirty || month > today.slice(0,7)} onClick={() => {
+        <button className="button" disabled={!revision || dirty || range.start > today} onClick={() => {
           send("matches",{ itemId: mark.item.id },{ selected: { item: mark.item,categoryId: mark.categoryId } });
           setMark(undefined);
         }}>{t("Pautkan transaksi atau rekod bayaran")}</button>
@@ -546,7 +594,7 @@ function Editor({ data, today, initial, carry, clear, onSave, saved }: Props & {
     {paste && <PasteDialog initial={initial?.text ?? ""} month={month} hasEntries={hasEntries} busy={busy} error={error}
       close={() => { setPaste(false); setError(""); clear(); }} apply={apply} />}
     {prompt && <ConfirmDialog prompt={prompt} close={() => setPrompt(undefined)} />}
-    {payment && <PaymentDialog data={data} today={today} payment={payment} busy={busy} error={error}
+    {payment && <PaymentDialog data={data} cycle={cycle} today={today} payment={payment} busy={busy} error={error}
       close={() => { setPayment(undefined); setError(""); }} submit={fields => send("pay", { itemId: payment.item.id, ...fields })} />}
   </div>;
 }

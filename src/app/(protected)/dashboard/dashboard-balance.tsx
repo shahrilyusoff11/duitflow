@@ -29,6 +29,7 @@ export async function DashboardBalance({ plan, showDaily }: { plan: IntegratedRe
   // using this month's salary or cash a second time.
   const fromSalary = new Decimal(plan.allocated).minus(plan.reserve).toFixed(2);
   const toSave = new Decimal(plan.savingsLeft).minus(plan.reserve).toFixed(2);
+  const carried = new Decimal(plan.carry).minus(plan.paydaySurplus).toFixed(2);
   return <section className="safe-panel" aria-labelledby="balance-title">
     <div className="balance-head">
       <div className="balance-main">
@@ -39,7 +40,7 @@ export async function DashboardBalance({ plan, showDaily }: { plan: IntegratedRe
         <WalletMascot mood="planning" />
       </div>
       <div className="balance-estimates">
-        {daily && <div><b><Money value={daily} /></b> {t("sehari hingga akhir bulan")}</div>}
+        {daily && <div><b><Money value={daily} /></b> {plan.cycle ? t("sehari hingga akhir kitaran") : t("sehari hingga akhir bulan")}</div>}
         <div>{t("Baki bebas dijangka")} <b data-low={plan.projected.startsWith("-")}><Money value={plan.projected} /></b></div>
       </div>
     </div>
@@ -54,7 +55,8 @@ export async function DashboardBalance({ plan, showDaily }: { plan: IntegratedRe
         <div className="balance-math">
           <Calculation label={t("Baki bebas dijangka")} total={plan.projected} rows={[
             [t("Gaji dirancang"), plan.salary],
-            [t("Baki dibawa"), plan.carry, "+"],
+            [t("Baki dibawa"), carried, "+"],
+            [t("Lebihan sebelum gaji"), plan.paydaySurplus, "+"],
             [t("Peruntukan bulan ini"), fromSalary, "−"],
             [t("Penjimatan bil"), plan.released, "+"],
             [t("Lebihan belanja"), plan.over, "−"],
@@ -64,7 +66,9 @@ export async function DashboardBalance({ plan, showDaily }: { plan: IntegratedRe
           ]} />
           <Calculation label={t("Baki selepas komitmen")} total={plan.liquid} rows={[
             [t("Pendapatan direkod"), plan.income],
-            [t("Baki dibawa"), plan.carry, "+"],
+            [t("Baki dibawa"), carried, "+"],
+            [t("Lebihan sebelum gaji"), plan.paydaySurplus, "+"],
+            [t("Pendapatan yang sudah dikira dalam lebihan"), plan.paydayIncome, "−"],
             [t("Perbelanjaan"), plan.ledger, "−"],
             [t("Bayaran hutang"), plan.repayments, "−"],
             [t("Caruman tabung"), plan.deposits, "−"],

@@ -290,6 +290,29 @@ Select **Simpan dan kira**. No salary history or wallet setup is needed.
 Starting on the first uses the regular dashboard. The regular monthly
 summary also returns automatically on the first day of the next Malaysian
 month. An active estimate continues until payday.
+
+**On payday.** The current Dashboard replaces the daily estimate with
+**Lebihan sebelum gaji** when funds remain. For a 30 December start and
+4 January payday, the card covers 30 December through 3 January. It excludes
+payday income and spending, reserves and bills due before payday. A correction
+dated inside the window can change the amount before confirmation.
+
+Select **Urus lebihan** to review the full amount. Closing the dialog or
+leaving the page keeps the choice pending, even into the next month.
+
+- **Tambah ke bajet** adds the surplus to the open integrated budget covering
+  payday, even if you decide later. The balance explanation shows
+  the surplus separately. Set up or reopen that integrated plan
+  first if needed.
+- **Masuk tabung** credits one web or linked Telegram goal with enough room.
+  See **Tabung → Sejarah simpanan lebihan** for the contribution. The regular
+  monthly savings target stays intact.
+- **Kekalkan dalam dompet** leaves the plan and goals unchanged.
+
+Use **Sahkan pilihan** once. No choice creates a transaction or moves
+money between accounts. Record salary separately when it arrives. Resolve
+a pending surplus before starting another one-off estimate.
+
 Tap **Baki hari ini** in the wallet section to
 reveal the individual wallets. Overdue debts, budget warnings
 and bills due within two days or overdue appear together. Desktop also
@@ -512,6 +535,37 @@ links and keeps all real transactions, repayments and goal balances.
 
 #### Integrated monthly plans
 
+**Budget periods.** Open **Bajet**, select
+the saved month, then use **Bersepadu → Tempoh bajet**. Existing plans
+use **Bulan kalendar**. To follow salary dates, select **Kitaran gaji**,
+enter **Tarikh mula gaji** and **Tarikh gaji seterusnya**, check the date
+range and spending preview, then save. A date change keeps the existing
+salary, items, amounts, groups, payment links and checkmarks. Use the same
+control to switch back.
+
+| Budget label | Starting payday | Next payday | Spending included |
+| --- | --- | --- | --- |
+| January 2027 | 4 Jan | 4 Feb | 4 Jan – 3 Feb |
+| February 2027 | 4 Feb | 1 Mar | 4 Feb – 28 Feb |
+
+With a starting balance through 3 January, purchases on 1–3 January reduce
+that balance and appear in the January ledger. The January pay cycle starts
+on 4 January. The first day of the next cycle belongs to that cycle alone.
+The Dashboard and budget editor follow the active plan when opened without
+a specific month. The Dashboard's transaction calendar, income, expenses,
+monthly reports and independent category limits keep calendar dates.
+
+Use the pencil (**Ubah tarikh gaji**) on the Dashboard to reschedule. The
+**Gaji dah masuk** shortcut appears during the three Malaysian dates before
+payday, such as 1–3 January for a 4 January payday. For an earlier arrival,
+tap the pencil, then **Gaji masuk awal?** to select today as the starting
+or next payday. Review any change to an adjoining budget or
+the starting balance cutoff before confirming. Reopen closed periods first.
+Changing dates does not record income. Enter the actual salary separately.
+**Semak lebihan** opens the review for an ended cycle. New goal deposits
+follow their recorded date. Older savings totals without day-level records
+stay under the original month.
+
 Use **⋯** for a single item. To edit several named group items in
 **Bersepadu**, open **Sambungkan** on the group. Accept **Cadangan** or select an expense
 category, recurring bill, outgoing debt or savings goal for each item.
@@ -603,7 +657,7 @@ source or link the receipt so it can be identified within the plan.
   Telegram asks for explicit approval after selecting a settlement reason.
   Ask “Berapa boleh makan sehari?” for the active category's daily amount.
 - In an empty month, **Sediakan bajet bulan ini** offers items from the
-  previous month, active bills and instalments due in the chosen month,
+  previous month, active bills and instalments due in the chosen period,
   and savings goals with monthly targets. Review the selection and any
   changed bill amounts. Completed, inactive and off-schedule links are
   skipped by default. Checkmarks and payment receipts start fresh.

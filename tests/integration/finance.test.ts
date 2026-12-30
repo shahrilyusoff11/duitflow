@@ -12,6 +12,7 @@ vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
 vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));
 
 import * as finance from "../../src/lib/finance/dal";
+import { decidePayday, updateCycle } from "../../src/lib/finance/monthly-plan";
 import { closeMonth, editMonthlyItem, getMonthlyPlan, monthlyHistory, monthlyPaymentSource, saveMonthlyPlan, monthlyMatches, postMonthlyPayment, removeMonthlyPlan } from "../../src/lib/finance/monthly-plan";
 import { looseItems, type PlanItem } from "../../src/lib/finance/monthly-draft";
 import { changeWallet, getWalletBook, getWalletOptions, getWalletPage } from "../../src/lib/finance/wallets";
@@ -805,6 +806,285 @@ describe("starting from today's balance", () => {
     expect(before.planning).toMatchObject({ salary: null, paydayBalance: { days: 1, daily: "75.53" } });
     const after = await finance.getDashboard(alice, "2027-01", new Date("2026-12-31T16:00:00Z"));
     expect(after.planning).toMatchObject({ salary: { days: 31, daily: "64.51" }, paydayBalance: null });
+  });
+});
+
+describe("integrated pay cycles", () => {
+  const january = { start: "2025-01-04", end: "2025-02-04" };
+  const february = { start: "2025-02-04", end: "2025-03-01" };
+  const jan = "2025-01", feb = "2025-02";
+  const open = (month = jan) => getMonthlyPlan(alice, month);
+  const save = (month: string, cycle?: typeof january) => saveMonthlyPlan(alice, { month, revision: null, draft: {
+    integrated: true, salary: "1200", cycle, groups: [looseItems([
+      { id: crypto.randomUUID(), name: "Food", link: { kind: "category", id: expense }, amount: "300", paid: false },
+      { id: crypto.randomUUID(), name: "Desk", amount: "70", paid: false },
+    ])],
+  } });
+
+  it("converts in place, keeps a receipt, and separates the calendar ledger from the active plan", async () => {
+    await save(jan);
+    const initial = await open();
+    await postMonthlyPayment(alice, { month: jan, revision: initial.revision, operation: "create",
+      itemId: initial.draft!.groups[0].items[1].id, categoryId: expense, occurredOn: "2025-01-06" });
+    for (const [date, value] of [["2025-01-01","5"],["2025-01-03","10"],["2025-01-04","20"],["2025-02-03","40"],["2025-02-04","80"]]) {
+      await finance.createTransaction(alice, transaction(expense, value, date));
+    }
+    await finance.createTransaction(alice, transaction(income, "1200", january.start, "INCOME"));
+    const old = await open();
+    expect(old.projection?.flexibleSpent).toBe("35.00");
+    const request = { month: jan, revision: old.revision, cycle: january };
+    await expect(updateCycle(bob, request)).rejects.toThrow();
+    await updateCycle(alice, request);
+    await expect(updateCycle(alice, request)).rejects.toThrow("STALE");
+    const converted = await open();
+    expect(converted.draft).toEqual({ ...old.draft, cycle: january });
+    expect(converted.receipts).toEqual(old.receipts);
+    expect(converted.projection).toMatchObject({ flexibleSpent: "60.00", paid: "70.00", ledger: "130.00", income: "1200.00" });
+    await save(feb, february);
+    expect((await finance.getDashboard(alice, jan, parseDate(january.start))).integrated).toMatchObject({ days: 31 });
+    const before = await finance.getDashboard(alice, feb, new Date("2025-02-03T15:59:59.999Z"));
+    expect(before).toMatchObject({ expense: "120.00", income: "0.00", integrated: { month: jan, days: 1, flexibleSpent: "60.00" } });
+    expect((await getMonthlyPlan(alice, feb, "2025-02-03")).month).toBe(jan);
+    expect((await getSalary(alice, "2025-02-03")).integrated?.month).toBe(jan);
+    const after = await finance.getDashboard(alice, feb, new Date("2025-02-03T16:00:00Z"));
+    expect(after).toMatchObject({ expense: "120.00", endedCycle: { month: jan }, integrated: { month: feb, days: 25, flexibleSpent: "80.00" } });
+    expect((await finance.getDashboard(alice, jan, parseDate(january.start))).expense).toBe("105.00");
+    await updateCycle(alice, { month: jan, revision: converted.revision, cycle: null, reviewed: { after: (await open(feb)).revision } });
+    expect((await open()).draft).toEqual(old.draft);
+    expect((await open()).projection?.flexibleSpent).toBe("35.00");
+    expect((await finance.listTransactions(alice)).total).toBe(7);
+  });
+
+  it("moves both sides atomically on an early or late payday and rejects unreviewed or closed neighbours", async () => {
+    await save(jan, january);
+    await expect(save(feb, { ...february, start: "2025-02-03" })).rejects.toThrow("CYCLE_CONFLICT");
+    await save(feb, february);
+    await finance.createTransaction(alice, transaction(expense, "33", "2025-02-03"));
+    const first = await open(), next = await open(feb);
+    const early = { month: jan, revision: first.revision, cycle: { ...january, end: "2025-02-02" } };
+    await expect(updateCycle(alice, early)).rejects.toThrow("CYCLE_CONFLICT");
+    await expect(updateCycle(alice, { ...early, reviewed: { after: crypto.randomUUID() } })).rejects.toThrow("STALE");
+    await updateCycle(alice, { ...early, reviewed: { after: next.revision } });
+    expect((await open(feb)).draft?.cycle?.start).toBe("2025-02-02");
+    expect((await open(feb)).projection?.flexibleSpent).toBe("33.00");
+    expect((await open()).projection?.flexibleSpent).toBe("0.00");
+    await updateCycle(alice, { month: feb, revision: (await open(feb)).revision, cycle: { ...february, start: "2025-02-07" },
+      reviewed: { before: (await open()).revision } });
+    const late = await open();
+    expect(late.draft?.cycle?.end).toBe("2025-02-07");
+    expect(late.projection?.flexibleSpent).toBe("33.00");
+    expect((await open(feb)).projection?.flexibleSpent).toBe("0.00");
+    await closeMonth(alice, { month: jan, revision: late.revision, choice: "free", amount: late.projection!.closable });
+    await expect(updateCycle(alice, { month: feb, revision: (await open(feb)).revision, cycle: february,
+      reviewed: { before: (await open()).revision } })).rejects.toThrow("CYCLE_CONFLICT");
+  });
+
+  it("moves the one-off balance cutoff only when the changed date is reviewed", async () => {
+    const initial = await db.prisma.paydayBalance.create({ data: { userId: alice, opening: "120",
+      startsOn: parseDate("2024-12-30"), payday: parseDate(january.start) } });
+    await save(jan, january);
+    const early = { month: jan, revision: (await open()).revision, cycle: { ...january, start: "2025-01-02" } };
+    await expect(updateCycle(alice, early)).rejects.toThrow("CYCLE_CONFLICT");
+    expect((await open()).context.opening?.payday).toBe(january.start);
+    await updateCycle(alice, { ...early, reviewed: { opening: initial.revision } });
+    const shifted = (await open()).context.opening!;
+    expect(shifted.payday).toBe("2025-01-02");
+    expect(shifted.revision).not.toBe(initial.revision);
+    expect((await finance.getDashboard(alice, jan, parseDate("2025-01-02"))).planning?.paydaySurplus)
+      .toMatchObject({ payday: "2025-01-02", end: "2025-01-01", amount: "120.00" });
+  });
+
+  it("keeps the opening estimate through the third, then uses its surplus once without charging day one twice", async () => {
+    await db.prisma.paydayBalance.create({ data: { userId: alice, opening: "120",
+      startsOn: parseDate("2024-12-30"), payday: parseDate(january.start) } });
+    await save(jan, january);
+    await finance.createTransaction(alice, transaction(expense, "30", "2025-01-02"));
+    await finance.createTransaction(alice, transaction(income, "15", "2025-01-03", "INCOME"));
+    await finance.createTransaction(alice, transaction(income, "1200", january.start, "INCOME"));
+    const before = await finance.getDashboard(alice, jan, parseDate("2025-01-03"));
+    expect(before).toMatchObject({ expense: "30.00", planning: { paydayBalance: { remaining: "105.00" } }, integrated: { flexibleLeft: "300.00", ledger: "0.00", days: 0 } });
+    const { revision, amount, budgetRevision } = (await finance.getDashboard(alice, jan, parseDate(january.start))).planning!.paydaySurplus!;
+    await decidePayday(alice, { revision, amount, budgetRevision, choice: "budget" });
+    const saved = await open();
+    expect(saved.projection).toMatchObject({ carry: "105.00", income: "1200.00", paydayIncome: "0.00", flexibleLeft: "300.00", projected: "935.00", safe: "935.00" });
+    await updateCycle(alice, { month: jan, revision: saved.revision, cycle: null });
+    expect((await open()).projection).toMatchObject({ carry: "105.00", income: "1215.00", paydayIncome: "15.00", flexibleLeft: "270.00", safe: "935.00" });
+  });
+
+  it("keeps bill due dates, dated goal deposits, repayments and manual receipts inside their selected cycle", async () => {
+    const date = "2025-02-01";
+    const recurring = await finance.createBill(alice, bill(expense, date, "60"));
+    await savePlanning(alice, plan("addGoal", { name: "Gear", target: "600" }));
+    await savePlanning(alice, plan("addDebt", { direction: "out", person: "Guest", amount: "100", openedOn: january.start }));
+    const goal = (await getGoals(alice)).rows[0];
+    const debt = (await getDebts(alice)).debts[0];
+    const items = (["bill","goal","debt"] as const).map((kind, i) => ({ id: crypto.randomUUID(), name: kind,
+      link: { kind, id: [recurring.id, goal.id, debt.id][i] }, amount: "60", paid: false, saving: kind === "goal" }));
+    const receipt = { id: crypto.randomUUID(), name: "Receipt", amount: "12", paid: false };
+    await saveMonthlyPlan(alice, { month: jan, revision: null, draft: { integrated: true, cycle: january, salary: "500",
+      groups: [looseItems([...items, receipt])] } });
+    await save(feb, february);
+    expect((await open()).targets.find(t => t.id === recurring.id)?.scheduled).toBe(date);
+    for (const item of items) {
+      await postMonthlyPayment(alice, { month: jan, revision: (await open()).revision, operation: "source",
+        itemId: item.id, amount: "60", sourceVersion: 0, occurredOn: item.link.kind === "bill" ? february.start : date });
+    }
+    const input = { month: jan, revision: (await open()).revision, operation: "create", itemId: receipt.id, categoryId: expense };
+    await expect(postMonthlyPayment(alice, { ...input, occurredOn: february.start })).rejects.toThrow("STALE");
+    await postMonthlyPayment(alice, { ...input, occurredOn: date });
+    expect((await open()).projection).toMatchObject({ ledger: "12.00", deposits: "60.00", repayments: "60.00", paid: "132.00" });
+    expect((await finance.getDashboard(alice, jan, parseDate("2025-01-30"))).calendarDeposits).toBe("0.00");
+    expect((await finance.getDashboard(alice, feb, parseDate("2025-02-02"))).calendarDeposits).toBe("60.00");
+    expect((await open(feb)).projection).toMatchObject({ ledger: "60.00", deposits: "0.00", repayments: "0.00", flexibleSpent: "0.00" });
+    await updateCycle(alice, { month: jan, revision: (await open()).revision, cycle: { ...january, end: date },
+      reviewed: { after: (await open(feb)).revision } });
+    expect((await open()).projection?.deposits).toBe("0.00");
+    expect((await open(feb)).projection?.deposits).toBe("60.00");
+    expect((await getGoals(alice)).saved).toBe("60.00");
+  });
+});
+
+describe("pre-payday surplus", () => {
+  const month = "2025-01";
+  const dashboard = (when = "2025-01-03T16:00:00Z") => finance.getDashboard(alice, month, new Date(when));
+  const create = (opening = "140.25") => db.prisma.paydayBalance.create({ data: {
+    userId: alice, startsOn: parseDate("2024-12-30"), payday: parseDate("2025-01-04"), opening, reserved: "10.25",
+    createdAt: new Date("2024-12-30T05:00:00Z"),
+  } });
+  const budget = () => saveMonthlyPlan(alice, { month, revision: null, draft: {
+    integrated: true, salary: "1000", groups: [looseItems([{
+      id: crypto.randomUUID(), name: "Food", amount: "900", paid: false, spendingType: "flexible",
+      link: { kind: "category", id: expense },
+    }])],
+  } });
+
+  it("switches at local midnight, excludes payday, survives February and credits the open January plan once", async () => {
+    await create();
+    await budget();
+    await db.prisma.transaction.createMany({ data: [
+      { userId: alice, type: "EXPENSE", categoryId: expense, amount: "200", description: "Earlier",
+        occurredOn: parseDate("2024-12-30"), createdAt: new Date("2024-12-30T04:00:00Z") },
+      { userId: alice, type: "EXPENSE", categoryId: expense, amount: "10", description: "Later",
+        occurredOn: parseDate("2024-12-30"), createdAt: new Date("2024-12-30T05:00:01Z") },
+    ] });
+    await finance.createTransaction(alice, transaction(expense, "20", "2025-01-03"));
+    await finance.createTransaction(alice, transaction(income, "1000", "2025-01-04", "INCOME"));
+    await finance.createTransaction(alice, transaction(expense, "50", "2025-01-04"));
+    await finance.createBill(alice, bill(expense, "2025-01-03", "15"));
+    await finance.createBill(alice, { ...bill(expense, "2025-01-04", "45"), name: "Later" });
+    expect((await dashboard("2025-01-03T15:59:59.999Z")).planning).toMatchObject({
+      paydaySurplus: null, paydayBalance: { remaining: "85.00", days: 1 },
+    });
+    const first = await dashboard();
+    expect(first.planning).toMatchObject({ paydayBalance: null, paydaySurplus: {
+      start: "2024-12-30", end: "2025-01-03", payday: "2025-01-04", amount: "85.00", bills: "15.00", reserved: "10.25",
+    } });
+    const { revision, amount, budgetRevision } = first.planning!.paydaySurplus!;
+    const request = { revision, amount, choice: "budget", budgetRevision };
+    expect((await finance.getDashboard(alice, "2025-02", parseDate("2025-02-20"))).planning?.paydaySurplus)
+      .toEqual(first.planning!.paydaySurplus);
+    await expect(decidePayday(alice, { ...request, budgetRevision: crypto.randomUUID() })).rejects.toThrow("STALE");
+    await expect(decidePayday(alice, { ...request, amount: "999.00" })).rejects.toThrow("STALE");
+    await expect(decidePayday(alice, { ...request, userId: bob })).rejects.toThrow();
+    await expect(savePlanning(alice, plan("paydayBalance", { today: todayInMalaysia() }))).rejects.toThrow("PENDING_PAYDAY");
+    await decidePayday(alice, request);
+    await expect(decidePayday(alice, request)).rejects.toThrow("STALE");
+    expect(await dashboard()).toMatchObject({ income: "1000.00", expense: "70.00", planning: { paydaySurplus: null },
+      integrated: { safe: "185.00", projected: "185.00", carry: "85.00", salary: "1000.00", flexibleSpent: "70.00" } });
+    const today = todayInMalaysia();
+    const next = parseDate(today);
+    next.setUTCDate(next.getUTCDate() + 1);
+    await savePlanning(alice, plan("paydayBalance", { today, opening: "50", nextPayday: next.toISOString().slice(0, 10) }));
+    expect((await getMonthlyPlan(alice, month)).projection?.carry).toBe("85.00");
+  });
+
+  it("counts income from early January once when the budget uses recorded income", async () => {
+    await create();
+    await saveMonthlyPlan(alice, { month, revision: null, draft: { integrated: true, salary: "", groups: [
+      looseItems([{ id: crypto.randomUUID(), name: "Rent", amount: "100", paid: false }]),
+    ] } });
+    await finance.createTransaction(alice, transaction(income, "15", "2025-01-02", "INCOME"));
+    await finance.createTransaction(alice, transaction(income, "1000", "2025-01-04", "INCOME"));
+    const { revision, amount, budgetRevision } = (await dashboard()).planning!.paydaySurplus!;
+    expect(amount).toBe("145.00");
+    await decidePayday(alice, { revision, amount, budgetRevision, choice: "budget" });
+    expect((await dashboard()).integrated).toMatchObject({
+      // 130 brought in + 15 early income + 1,000 salary - 100 rent.
+      carry: "145.00", income: "1015.00", paydayIncome: "15.00", projected: "1045.00", liquid: "1045.00", safe: "1045.00",
+    });
+  });
+
+  it("keeps a pre-payday bill reserved when it is paid in parts on and after payday", async () => {
+    await create();
+    const { id } = await finance.createBill(alice, bill(expense, "2025-01-02", "30"));
+    const before = (await dashboard()).planning!.paydaySurplus!;
+    expect(before).toMatchObject({ amount: "100.00", bills: "30.00" });
+    await finance.recordBillPayment(alice, id, "0", { amount: "10", occurredOn: "2025-01-04", description: "Part", settlement: "partial" });
+    expect((await dashboard()).planning!.paydaySurplus).toEqual(before);
+    await finance.recordBillPayment(alice, id, "1", { amount: "20", occurredOn: "2025-01-05", description: "Rest" });
+    expect((await dashboard("2025-01-06T04:00:00Z")).planning!.paydaySurplus).toEqual(before);
+  });
+
+  it("keeps the choice pending if the budget is closed after review", async () => {
+    await create();
+    await budget();
+    const { revision, amount, budgetRevision } = (await dashboard()).planning!.paydaySurplus!;
+    await closeMonth(alice, { month, revision: budgetRevision, amount: "0.00", choice: "free" });
+    await expect(decidePayday(alice, { revision, amount, budgetRevision, choice: "budget" })).rejects.toThrow("STALE");
+    expect((await dashboard()).planning!.paydaySurplus).toMatchObject({ amount, revision, budgetRevision: null });
+    await decidePayday(alice, { revision, amount, choice: "wallet" });
+    expect((await dashboard()).planning!.paydaySurplus).toBeNull();
+  });
+
+  it.each([false, true])("saves only once to an owned goal, outside regular deposits (Telegram %s)", async telegram => {
+    await create();
+    await budget();
+    if (telegram) await db.prisma.telegramConnection.create({ data: { userId: alice, telegramUserId: "56789",
+      planningMemory: { goal: { name: "Bike", target: "500" } } } });
+    else await savePlanning(alice, plan("addGoal", { name: "Bike", target: "500" }));
+    const foreign = await db.prisma.savingsGoal.create({ data: { userId: bob, name: "Foreign", target: "500" } });
+    const { revision, amount, goals } = (await dashboard()).planning!.paydaySurplus!;
+    const request = { revision, amount, choice: "goal", goalId: goals[0].id, version: goals[0].version };
+    await expect(decidePayday(alice, { ...request, goalId: foreign.id })).rejects.toThrow("STALE");
+    await expect(decidePayday(alice, { ...request, version: 50 })).rejects.toThrow("STALE");
+    await expect(decidePayday(bob, request)).rejects.toThrow();
+    await decidePayday(alice, request);
+    await expect(decidePayday(alice, request)).rejects.toThrow("STALE");
+    expect(await getGoals(alice)).toMatchObject({ saved: "130.00", surplusHistory: [{ name: "Bike", amount: "130.00", telegram, payday: true }] });
+    expect((await dashboard()).integrated).toMatchObject({ deposits: "0.00", carry: "0.00" });
+    if (telegram) {
+      await unlinkTelegram(alice);
+      expect((await getGoals(alice)).surplusHistory[0].name).toBeUndefined();
+    }
+    expect((await dashboard()).planning?.paydaySurplus).toBeNull();
+  });
+
+  it("rejects stale amounts, insufficient capacity, missing plans and repeat requests without moving cash", async () => {
+    const { revision } = await create();
+    const goal = await db.prisma.savingsGoal.create({ data: { userId: alice, name: "Trip", target: "12" } });
+    const request = { revision, amount: "130.00", choice: "wallet" };
+    await expect(decidePayday(alice, { ...request, choice: "budget", budgetRevision: crypto.randomUUID() })).rejects.toThrow("STALE");
+    await expect(decidePayday(alice, { ...request, choice: "goal", goalId: goal.id, version: 0 })).rejects.toThrow("GOAL_LIMIT");
+    await finance.createTransaction(alice, transaction(expense, "5", "2024-12-31"));
+    await expect(decidePayday(alice, request)).rejects.toThrow("STALE");
+    const reviewed = { ...request, amount: "125.00" };
+    await decidePayday(alice, reviewed);
+    await expect(decidePayday(alice, reviewed)).rejects.toThrow("STALE");
+    expect((await dashboard()).planning?.paydaySurplus).toBeNull();
+    expect((await finance.listTransactions(alice)).total).toBe(1);
+    expect(await db.prisma.walletMovement.count()).toBe(0);
+    expect((await getGoals(alice)).saved).toBe("0.00");
+  });
+
+  it("never offers a shortfall, zero or a premature allocation", async () => {
+    const row = await create("10.25");
+    expect((await dashboard()).planning?.paydaySurplus).toBeNull();
+    await finance.createTransaction(alice, transaction(expense, "1", "2024-12-31"));
+    expect((await dashboard()).planning?.paydaySurplus).toBeNull();
+    const tomorrow = parseDate(todayInMalaysia());
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    await db.prisma.paydayBalance.update({ where: { userId: alice }, data: { payday: tomorrow, opening: "100" } });
+    await expect(decidePayday(alice, { revision: row.revision, amount: "88.75", choice: "wallet" })).rejects.toThrow("STALE");
   });
 });
 

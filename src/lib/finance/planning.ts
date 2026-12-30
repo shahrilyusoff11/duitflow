@@ -9,10 +9,11 @@ import { sensitiveInput } from "@/lib/telegram/text";
 import { authorize } from "./dal";
 import { chatGoalId, trackSaving } from "./monthly-sources";
 import { readIntegrated } from "./monthly-read";
+import { activeBudgetMonth } from "./budget-cycles";
 import { parseDate, todayInMalaysia } from "./dates";
 import { balance, createDebt, debtInput, recordRepayment, shortName, splitShares } from "./debts";
 import { formWallet, selectWallet, WalletError, zeroOrMoney } from "./wallet-core";
-import { isPartialStart, readBalanceWindow } from "./payday-balance";
+import { isPartialStart, pendingPayday, readBalanceWindow } from "./payday-balance";
 import { Decimal } from "./money";
 import { billVersionSchema, dateSchema, idSchema, moneySchema, paymentDateSchema, tagSchema } from "./validation";
 
@@ -50,15 +51,18 @@ export async function getGoals(userId: string) {
   await authorize(userId);
   return getDatabase().$transaction(async tx => {
     const goals = await readGoalProgress(tx, userId);
-    const history = await tx.surplusContribution.findMany({
-      where: { userId }, orderBy: [{ period: "desc" }, { createdAt: "desc" }],
-      select: { revision: true, period: true, goalId: true, amount: true },
-    });
+    const select = { revision: true, goalId: true, amount: true, createdAt: true };
+    const monthly = await tx.surplusContribution.findMany({ where: { userId }, select: { ...select, period: true } });
+    const payday = await tx.paydayDecision.findMany({ where: { userId, choice: "goal" }, select: { ...select, payday: true } });
+    const history = [
+      ...monthly.map(row => ({ ...row, month: iso(row.period).slice(0, 7), payday: false })),
+      ...payday.map(row => ({ ...row, month: iso(row.payday).slice(0, 7), payday: true })),
+    ].sort((a,b) => b.month.localeCompare(a.month) || b.createdAt.getTime() - a.createdAt.getTime());
     const names = new Map(goals.rows.map(g => [
       g.telegram ? chatGoalId(goals.connection!, g.name) : g.id, g.name,
     ]));
     return { ...goals, surplusHistory: history.map(row => ({
-      id: row.revision, month: iso(row.period).slice(0, 7), name: row.goalId ? names.get(row.goalId) : undefined,
+      id: row.revision, month: row.month, payday: row.payday, name: row.goalId ? names.get(row.goalId) : undefined,
       telegram: !!row.goalId?.startsWith("tg:"), amount: row.amount.toFixed(2),
     })) };
   }, { isolationLevel: "RepeatableRead" });
@@ -67,9 +71,11 @@ export async function getGoals(userId: string) {
 export async function getSalary(userId: string, today = todayInMalaysia()) {
   await authorize(userId);
   return getDatabase().$transaction(async tx => {
-    const { estimate, expiredRevision, partial } = await readBalanceWindow(tx, userId, today);
+    const { estimate, expiredRevision, partial, expired } = await readBalanceWindow(tx, userId, today);
+    const active = await activeBudgetMonth(tx, userId, today);
     return { ...await readSalary(tx, userId, today), paydayBalance: estimate,
-      integrated: await readIntegrated(tx, userId, today.slice(0, 7), today),
+      pendingSurplus: !!expired && !!await pendingPayday(tx, userId, today),
+      integrated: active ? await readIntegrated(tx, userId, active, today) : null,
       afterPayday: expiredRevision && partial ? { revision: expiredRevision, ...partial } : null };
   }, { isolationLevel: "RepeatableRead" });
 }
@@ -138,6 +144,7 @@ export async function savePlanning(userId: string, form: FormData) {
       if (field("today") !== today) throw new Error("STALE");
       const startsOn = parseDate(today);
       const current = await tx.paydayBalance.findUnique({ where: { userId } });
+      if (current && current.payday <= startsOn && await pendingPayday(tx, userId, today)) throw new Error("PENDING_PAYDAY");
       const active = current && (current.payday > startsOn || isPartialStart(current.startsOn, today));
       if ((active ? current.revision : null) !== field("id")) throw new Error("STALE");
       if (operation === "deletePaydayBalance" && !active) throw new Error("STALE");

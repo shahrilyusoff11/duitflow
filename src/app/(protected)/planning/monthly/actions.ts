@@ -4,11 +4,17 @@ import { revalidatePath } from "next/cache";
 import { AccessError, requireUser } from "@/lib/auth/session";
 import { getTranslations } from "@/lib/i18n/server";
 import { PaymentMatch } from "@/lib/finance/bill-payments";
-import { closeMonth, editMonthlyItem, monthlyMatches, monthlyPaymentSource, postMonthlyPayment, removeMonthlyPlan, saveMonthlyPlan } from "@/lib/finance/monthly-plan";
+import { closeMonth, decidePayday, editMonthlyItem, getMonthlyPlan, monthlyMatches, monthlyPaymentSource, postMonthlyPayment, removeMonthlyPlan, saveMonthlyPlan, updateCycle } from "@/lib/finance/monthly-plan";
 import { WalletError } from "@/lib/finance/wallet-core";
 import { Prisma } from "@/generated/prisma/client";
 
-export async function monthlyAction(operation: "save" | "matches" | "source" | "edit" | "pay" | "remove" | "close", input: unknown) {
+export async function previewCycle(month: string, cycle: unknown) {
+  const user = await requireUser();
+  const { activity, targets, categories, receipts, totalSpent, revision } = await getMonthlyPlan(user.id, month, undefined, cycle);
+  return { activity, targets, categories, receipts, totalSpent, revision };
+}
+
+export async function monthlyAction(operation: "save" | "matches" | "source" | "edit" | "pay" | "remove" | "close" | "payday" | "cycle", input: unknown) {
   const t = await getTranslations();
   try {
     const user = await requireUser();
@@ -21,6 +27,8 @@ export async function monthlyAction(operation: "save" | "matches" | "source" | "
     }
     else if (operation === "edit") await editMonthlyItem(user.id, input);
     else if (operation === "close") await closeMonth(user.id,input);
+    else if (operation === "payday") await decidePayday(user.id, input);
+    else if (operation === "cycle") await updateCycle(user.id, input);
     else if (operation === "remove") await removeMonthlyPlan(user.id, input);
     else if (operation === "pay") {
       await postMonthlyPayment(user.id, input);
@@ -30,6 +38,8 @@ export async function monthlyAction(operation: "save" | "matches" | "source" | "
     for (const path of ["/planning", "/dashboard", "/budgets", "/budgets/limits", "/budgets/history"]) revalidatePath(path);
     return { saved: true };
   } catch (e) {
+    if (e instanceof Error && e.message === "CYCLE_DATES") return { error: t("Pilih tempoh yang meliputi bulan ini. Gaji seterusnya mesti selepas tarikh mula.") };
+    if (e instanceof Error && e.message === "CYCLE_CONFLICT") return { error: t("Tempoh bertindih atau telah ditutup. Semak tarikh bajet bersebelahan.") };
     if (e instanceof PaymentMatch) return { error: t("Bayaran serupa ditemui. Semak dahulu."), match: { token: e.token, reusable: e.reusable } };
     if (e instanceof Error && e.message === "CLOSED") return { error: t("Buka semula bulan yang ditutup dahulu, bermula dengan bulan terkini.") };
     if (e instanceof Error && e.message === "SURPLUS_LIMIT") return { error: t("Amaun melebihi lebihan bulan ini.") };

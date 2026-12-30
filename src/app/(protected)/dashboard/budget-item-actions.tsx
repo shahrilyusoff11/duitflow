@@ -7,7 +7,8 @@ import { AmountInput } from "@/components/finance/privacy";
 import { QuickTransaction } from "@/components/finance/quick-transaction";
 import { planningHref } from "@/components/finance/planning-links";
 import type { Categories } from "@/components/finance/views";
-import { categoryHref, ledgerHref, monthDates } from "@/lib/finance/ledger-links";
+import { ledgerHref } from "@/lib/finance/ledger-links";
+import { calendarPeriod, inPeriod, periodDates, type BudgetCycle } from "@/lib/finance/budget-period";
 import { displayDate } from "@/lib/finance/dates";
 import { monthlyAction } from "../planning/monthly/actions";
 import { Dialog, Money, PaymentDialog, type Payment } from "../planning/monthly/dialogs";
@@ -15,11 +16,12 @@ import type { Line } from "./budget-items";
 import "../planning/monthly/monthly.css";
 
 type Props = {
+  cycle?: BudgetCycle;
   item: Line; categories: Categories; transactions: string[];
   today: string; month: string; revision: string; closed: boolean; close: () => void; saved: (message: string) => void;
 };
 
-export function BudgetItemActions({ item, categories, transactions, today, month, revision, closed, close, saved }: Props) {
+export function BudgetItemActions({ item, categories, transactions, today, month, cycle, revision, closed, close, saved }: Props) {
   const t = useTranslations();
   const [editing, setEditing] = useState(false);
   const [payment, setPayment] = useState<Payment>();
@@ -28,7 +30,8 @@ export function BudgetItemActions({ item, categories, transactions, today, month
   const category = categories.find(c => c.id === item.categoryId);
   const kind = item.link?.kind;
   const source = kind === "bill" || kind === "debt" || kind === "goal";
-  const canRecord = !closed && (kind === "bill" || month <= today.slice(0, 7));
+  const range = cycle ?? calendarPeriod(month);
+  const canRecord = !closed && (kind === "bill" || range.start <= today);
   const editor = "/budgets?month=" + month + "#monthly-item-" + item.id;
 
   function send(operation: "source" | "matches" | "edit" | "pay", fields?: object) {
@@ -43,7 +46,7 @@ export function BudgetItemActions({ item, categories, transactions, today, month
           saved(t("Perubahan disimpan."));
         } else if (result.matches || result.source) {
           const target = result.source;
-          if (target?.kind === "bill" && !target.due?.startsWith(month)) return setError(t("Semak jadual bil"));
+          if (target?.kind === "bill" && !inPeriod(range, target.due)) return setError(t("Semak jadual bil"));
           if (target?.available === "0.00") return setError(t("Selesai, tidak aktif atau tiada jadual bulan ini."));
           setPayment({
             item: { id: item.id, name: item.name, amount: item.planned, paid: item.checked },
@@ -56,7 +59,7 @@ export function BudgetItemActions({ item, categories, transactions, today, month
     });
   }
 
-  if (payment) return <PaymentDialog payment={payment} today={today} close={close}
+  if (payment) return <PaymentDialog payment={payment} today={today} close={close} cycle={cycle}
     data={{ month, categories: categories.filter(c => c.transactionType === "EXPENSE"), receipts: [] }}
     busy={busy} error={error} submit={fields => send("pay", fields)} />;
 
@@ -88,14 +91,14 @@ export function BudgetItemActions({ item, categories, transactions, today, month
         <button className="button" disabled={busy} onClick={() => send(source ? "source" : "matches")}>
           {item.saving ? t("Tambah simpanan") : t("Rekod bayaran")}
         </button>}
-      {canRecord && category && <QuickTransaction period={month} categories={categories} today={today}
+      {canRecord && category && <QuickTransaction period={inPeriod(range, today) ? null : month} initialDate={cycle ? periodDates(cycle).to : undefined} categories={categories} today={today}
         preset={{ categoryId: category.id, description: item.name,
           onSaved: date => saved(t("Transaksi disimpan untuk") + " " + displayDate(date, t.locale) + ".") }} />}
-      {category && <Link className="quiet-button" href={categoryHref(month, category.id)}>{t("Lihat transaksi")}</Link>}
+      {category && <Link className="quiet-button" href={ledgerHref({ ...periodDates(range), type: "EXPENSE", categoryId: category.id })}>{t("Lihat transaksi")}</Link>}
       {transactions.map((id, i) => <Link className="quiet-button" key={id} href={"/transactions/" + encodeURIComponent(id)}>
         {t("Lihat transaksi")}{transactions.length > 1 && " " + (i + 1)}
       </Link>)}
-      {!item.tracked && !item.saving && <Link className="quiet-button" href={ledgerHref({ ...monthDates(month), type: "EXPENSE" })}>
+      {!item.tracked && !item.saving && <Link className="quiet-button" href={ledgerHref({ ...periodDates(range), type: "EXPENSE" })}>
         {t("Lihat belanja bulan ini")}
       </Link>}
       {kind === "bill" && <Link className="quiet-button" href="/bills">{t("Semak jadual bil")}</Link>}

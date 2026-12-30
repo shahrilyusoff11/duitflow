@@ -1,7 +1,56 @@
 import { describe, expect, it } from "vitest";
+import { approachingPayday, calendarPeriod, cycleChanges, inPeriod, periodDates, periodDays, suggestCycle, validCycle } from "../../src/lib/finance/budget-period";
 import { maxPaste, monthlyEdits, parseBudgetNote, summarizePlan, type MonthlyDraft } from "../../src/lib/finance/monthly-draft";
 
 const parse = parseBudgetNote;
+
+describe("budget period boundaries", () => {
+  it("shows the arrival shortcut only on the three dates immediately before the first or next payday", () => {
+    const cycle = { start: "2027-01-04", end: "2027-02-04" };
+    expect(approachingPayday(cycle, "2026-12-31")).toBeNull();
+    for (const day of ["01", "02", "03"]) {
+      expect(approachingPayday(cycle, "2027-01-" + day)).toBe(cycle.start);
+      expect(approachingPayday(cycle, "2027-02-" + day)).toBe(cycle.end);
+    }
+    for (const day of ["2027-01-04", "2027-01-31", "2027-02-04", "2027-02-05"]) {
+      expect(approachingPayday(cycle, day)).toBeNull();
+    }
+    expect(approachingPayday({ start: "2028-02-04", end: "2028-03-01" }, "2028-02-27")).toBe("2028-03-01");
+  });
+
+  it("clamps suggested paydays for shorter months and includes leap day in the right budget", () => {
+    expect(suggestCycle("2027-01-31").end).toBe("2027-02-28");
+    expect(suggestCycle("2028-01-31").end).toBe("2028-02-29");
+    const february = { start: "2028-02-04", end: "2028-03-01" };
+    expect(periodDates(february)).toEqual({ from: "2028-02-04", to: "2028-02-29" });
+    expect(periodDays(february)).toBe(26);
+    expect(inPeriod(february, "2028-03-01")).toBe(false);
+    expect(inPeriod(calendarPeriod("2028-03"), "2028-03-01")).toBe(true);
+  });
+
+  it("requires a real local date and at least one day in the named month", () => {
+    const oneDay = { start: "2026-12-30", end: "2027-01-02" };
+    expect(validCycle("2027-01", oneDay)).toBe(true);
+    expect(validCycle("2027-01", { ...oneDay, end: "2027-01-01" })).toBe(false);
+    expect(validCycle("2027-01", { ...oneDay, end: "2027-02-29" })).toBe(false);
+    expect(validCycle("2027-01", { ...oneDay, start: "" })).toBe(false);
+  });
+
+  it("requires review for a shared cutoff but leaves unrelated months untouched", () => {
+    const current = { start: "2027-01-04", end: "2027-02-04" };
+    const after = { month: "2027-02", start: current.end, end: "2027-03-01", cycle: true, closed: false, revision: "next" };
+    const opening = { start: "2027-01-28", payday: current.end, decided: false, revision: "estimate" };
+    const context = { before: null, after, opening };
+    const early = { ...current, end: "2027-02-02" };
+    expect(cycleChanges("2027-01", current, early, context)).toMatchObject({
+      review: { after: "next", opening: "estimate" }, openingBoundary: early.end, conflict: false,
+    });
+    expect(cycleChanges("2027-01", current, early, { ...context, opening: { ...opening, decided: true } }).conflict).toBe(true);
+    expect(cycleChanges("2027-01", current, early, {
+      before: null, after: { ...after, start: "2027-02-05" }, opening: null,
+    }).review).toEqual({});
+  });
+});
 
 describe("monthly edit state", () => {
   const saved = parse("Gaji RM1200\nKantin\n- Jus RM4\n- Roti RM2\nBuku\n- Komik RM9").draft;

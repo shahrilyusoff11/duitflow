@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requirePageUser } from "@/lib/auth/session";
 import { getTranslations } from "@/lib/i18n/server";
-import { monthRange } from "@/lib/finance/dates";
+import { displayDate, monthRange } from "@/lib/finance/dates";
+import { periodDates } from "@/lib/finance/budget-period";
 import { monthlyHistory } from "@/lib/finance/monthly-plan";
 import { invalidFiltersMessage, selectedMonth, type SearchParams } from "@/lib/finance/page-params";
 import { Icon } from "@/components/icon";
@@ -32,6 +33,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Sear
           className="budget-history-row" href={"/budgets?month=" + p.month}>
           <span><b>{t.month.format(monthRange(p.month).start)}</b>
             <small>{p.closed ? t("Bulan ditutup") : p.integrated ? t("Bersepadu") : t("Manual")} · {p.count} {t("item", p.count)}</small>
+            {p.cycle && <small>{displayDate(p.cycle.start, t.locale)} – {displayDate(periodDates(p.cycle).to, t.locale)}</small>}
           </span><Icon name="arrow" size={18} />
         </Link>)}
       </section>)}

@@ -4,6 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { sensitiveInput } from "@/lib/telegram/text";
 import { activeBillNameTaken } from "./bill-payments";
 import { parseDate } from "./dates";
+import { calendarPeriod, inPeriod } from "./budget-period";
 import { shortName } from "./debts";
 import { literalMatch } from "./duplicates";
 import type { MonthlyDraft } from "./monthly-draft";
@@ -53,7 +54,7 @@ export async function createDraftSources(tx: Prisma.TransactionClient, userId: s
       const categoryId = source.categoryId ?? await category(source.categoryName!);
       const data = billDetailsSchema.parse({ categoryId, name: item.name, amount: item.amount,
         cadence: source.cadence, nextDueOn: source.nextDueOn });
-      if (!data.nextDueOn.startsWith(month + "-") || !await tx.category.findFirst({
+      if (!inPeriod(draft.cycle ?? calendarPeriod(month), data.nextDueOn) || !await tx.category.findFirst({
         where: { userId, id: categoryId, transactionType: "EXPENSE" }, select: { id: true },
       })) throw new Error("INVALID");
       if (await activeBillNameTaken(tx, userId, data.name)) throw new Error("SOURCE_EXISTS");

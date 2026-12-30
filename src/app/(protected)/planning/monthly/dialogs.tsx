@@ -8,6 +8,7 @@ import { AmountInput, PrivateAmount, useAmountsHidden } from "@/components/finan
 import { WalletSelect } from "@/components/finance/wallet-select";
 import { displayDate, monthRange } from "@/lib/finance/dates";
 import { monthDates } from "@/lib/finance/ledger-links";
+import { periodDates, type BudgetCycle } from "@/lib/finance/budget-period";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import type { Target } from "@/lib/finance/monthly-projection";
 import { maxPaste, parseBudgetNote, summarizePlan, type MonthlyDraft, type PlanItem } from "@/lib/finance/monthly-draft";
@@ -117,7 +118,8 @@ export function PasteDialog({ month, close, apply, hasEntries, initial, busy, er
 
 export type Payment = { item: PlanItem; categoryId: string | null; matches: Awaited<ReturnType<typeof monthlyMatches>>;
   source?: Target; left?: string; match?: Review["match"] };
-export function PaymentDialog({ data, today, payment, close, submit, busy, error }: {
+export function PaymentDialog({ data, today, payment, close, submit, busy, error, cycle }: {
+  cycle?: BudgetCycle;
   data: { month: string; categories: { id: string; name: string }[]; receipts: MonthlyView["receipts"] };
   today: string; payment: Payment; close: () => void;
   submit: (fields: object) => void; busy: boolean; error: string;
@@ -126,7 +128,7 @@ export function PaymentDialog({ data, today, payment, close, submit, busy, error
   const { item, matches, categoryId } = payment;
   const [choice, setChoice] = useState(matches.length ? "" : "new");
   const receipt = data.receipts.find(r => r.itemId === item.id);
-  const { from, to } = monthDates(data.month);
+  const { from, to } = cycle ? periodDates(cycle) : monthDates(data.month);
   const latest = today < to ? today : to;
   const source = payment.source;
   if (source) {

@@ -47,7 +47,7 @@ export async function Savings({ userId }: { userId: string }) {
           <summary>{t("Sejarah simpanan lebihan")}</summary>
           <dl className="plan-list">{goals.surplusHistory.map(row =>
             <div key={row.id}>
-              <dt>{t.month.format(monthRange(row.month).start)} · {row.name ?? t("Tabung terdahulu")}{row.telegram && " · Telegram"}</dt>
+              <dt>{t.month.format(monthRange(row.month).start)} · {row.payday && <>{t("Lebihan sebelum gaji")} · </>}{row.name ?? t("Tabung terdahulu")}{row.telegram && " · Telegram"}</dt>
               <dd><Money value={row.amount} /></dd>
             </div>)}
           </dl>

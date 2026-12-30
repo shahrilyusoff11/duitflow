@@ -3,6 +3,8 @@ import { webMessages } from "./web-messages";
 
 type Message = keyof typeof webMessages;
 const singular: Partial<Record<Message, string>> = {
+  "{0} hari": "1 day",
+  "{0} hari berbaki": "1 day left",
   "Anggaran harian membahagikan baki selamat kepada {0} hari termasuk hari ini, dibundarkan ke bawah.": "Today is the last day of the month, so the daily estimate equals the safe amount.",
   "item": "item",
   "Berjaya import {0} transaksi.": "Imported 1 transaction.",

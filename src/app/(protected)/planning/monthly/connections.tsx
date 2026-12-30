@@ -1,4 +1,5 @@
 "use client";
+import { calendarPeriod, inPeriod } from "@/lib/finance/budget-period";
 
 import { useState } from "react";
 import { Icon } from "@/components/icon";
@@ -84,7 +85,7 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
                 {selected && !targets.has(selected) && <option value={selected}>{t("Pautan tidak tersedia")}</option>}
                 {choices.map(o => <option key={linkKey(o)} value={linkKey(o)}>{targetName(o)}</option>)}
               </select>}
-            {bill && !bill.due?.startsWith(data.month) && <p>{bill.completed ? t("Ansuran tamat") : !bill.active ? t("Bil dijeda") : t("Semak jadual bil")}</p>}
+            {bill && !inPeriod(draft.cycle ?? calendarPeriod(data.month), bill.due) && <p>{bill.completed ? t("Ansuran tamat") : !bill.active ? t("Bil dijeda") : t("Semak jadual bil")}</p>}
             {bill && mismatch && !keep.has(item.id + bill.id) && <div className="budget-difference">
               <span>{t("Amaun bil")} <Money value={bill.expected!} /> · {t("Beza")} <Money value={amountValue(item.amount)?.minus(bill.expected!).abs().toFixed(2) ?? null} /></span>
               <button type="button" onClick={() => patch({ amount: bill.expected! })}>{t("Ikut amaun bil")}</button>

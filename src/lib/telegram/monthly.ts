@@ -1,6 +1,8 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { monthRange } from "@/lib/finance/dates";
+import { activeBudgetMonth } from "@/lib/finance/budget-cycles";
+import { periodDates } from "@/lib/finance/budget-period";
 import { getDatabase } from "@/lib/db";
 import { botText } from "@/lib/i18n/bot";
 import { readIntegrated, type IntegratedReport } from "@/lib/finance/monthly-read";
@@ -11,7 +13,7 @@ import { authorizeTelegram, TelegramAccessError } from "./access";
 
 // Run inside the caller's authorized transaction. A user-defined category
 // budget takes precedence over the derived limit in every Telegram view.
-export async function readBotLimits(tx: Prisma.TransactionClient, userId: string, month: string, categoryId?: string, until?: Date) {
+export async function readBotLimits(tx: Prisma.TransactionClient, userId: string, month: string, categoryId?: string, until?: Date, activeDay?: string) {
   const { start, end } = monthRange(month);
   const rows = await tx.budget.findMany({
     where: { userId, year: start.getUTCFullYear(), month: start.getUTCMonth() + 1, categoryId },
@@ -22,9 +24,11 @@ export async function readBotLimits(tx: Prisma.TransactionClient, userId: string
     where: { userId, type: "EXPENSE", occurredOn: { gte: start, lt: until ?? end }, categoryId: { in: rows.map(r => r.categoryId) } },
     _sum: { amount: true } });
   const amounts = new Map(totals.map(r => [r.categoryId, r._sum.amount!]));
-  const budgets = rows.map(r => ({ ...r, spent: amounts.get(r.categoryId) ?? new Decimal(0) }));
+  const budgets = rows.map(r => ({ ...r, spent: amounts.get(r.categoryId) ?? new Decimal(0),
+    cycle: null as null | { month: string; days: number; end: string } }));
   if (categoryId && budgets.length) return budgets;
-  const report = await readIntegrated(tx, userId, month);
+  const label = activeDay ? await activeBudgetMonth(tx, userId, activeDay) : month;
+  const report = label && await readIntegrated(tx, userId, label, activeDay);
   if (!report) return budgets;
   const added = linkedLimits(report).filter(c => (!categoryId || c.id === categoryId) && !rows.some(r => r.categoryId === c.id));
   if (!added.length) return budgets;
@@ -33,7 +37,8 @@ export async function readBotLimits(tx: Prisma.TransactionClient, userId: string
   for (const c of added) {
     const category = names.find(n => n.id === c.id);
     if (category) budgets.push({ id: "monthly-" + c.id, categoryId: c.id, category: { name: category.name },
-      spent: new Decimal(c.spent), limitAmount: new Decimal(c.limit) });
+      spent: new Decimal(c.spent), limitAmount: new Decimal(c.limit),
+      cycle: report.cycle ? { month: report.month, days: report.days, end: report.end } : null });
   }
   return budgets;
 }
@@ -46,6 +51,7 @@ export function monthlyBreakdown(plan: IntegratedReport, brief = false) {
   ];
   return [
     botText("Bajet bersepadu · {0}", plan.month),
+    plan.cycle && botText("Kitaran gaji · {0} – {1}", plan.start, periodDates(plan.cycle).to),
     botText("Komitmen tetap {0}", formatMyr(plan.committed)),
     botText("Sudah dibayar {0} · Belum dibayar {1}", formatMyr(plan.paid), formatMyr(plan.unpaid)),
     plan.fixedMarked !== "0.00" && botText("Ditanda sahaja {0}", formatMyr(plan.fixedMarked)),
@@ -65,7 +71,7 @@ export function monthlyMessage(plan: IntegratedReport, brief = false) {
     botText("Lebihan belanja {0} · Luar bajet {1}", formatMyr(plan.over), formatMyr(plan.outside)),
     botText("Baki bebas dijangka {0}", formatMyr(plan.projected)),
     botText("Penjimatan bil {0} · Baki selamat {1}",formatMyr(plan.released),formatMyr(plan.safe)),
-    plan.daily && botText("Sehingga {0} sehari hingga akhir bulan.", formatMyr(plan.daily)),
+    plan.daily && botText(plan.cycle ? "Sehingga {0} sehari hingga akhir kitaran." : "Sehingga {0} sehari hingga akhir bulan.", formatMyr(plan.daily)),
   ].filter(Boolean).join("\n");
 }
 
@@ -78,12 +84,13 @@ export function categoryUpdate(plan: IntegratedReport, categoryId: string) {
       botText("Masih dalam bajet · Baki {0}", formatMyr(rest.toFixed(2)))].join("\n");
 }
 
-export async function telegramMonthly(userId: string, sender: string, connectionId: string, period: string, detail = false) {
+export async function telegramMonthly(userId: string, sender: string, connectionId: string, period: string, detail = false, activeDay?: string) {
   const month = monthSchema.parse(period);
   return getDatabase().$transaction(async tx => {
     const link = await authorizeTelegram(tx, userId, sender);
     if (link.id !== connectionId) throw new TelegramAccessError();
-    const report = await readIntegrated(tx, userId, month);
+    const label = activeDay ? await activeBudgetMonth(tx, userId, activeDay) : month;
+    const report = label && await readIntegrated(tx, userId, label, activeDay);
     if (!report) return null;
     const rows = monthlyRows(report).slice(0, 10).map(g => botText("{0} · Rancang {1} · Sebenar {2} · Beza {3}",
       g.name, formatMyr(g.planned), formatMyr(g.actual), formatMyr(g.difference)));

@@ -18,7 +18,7 @@ type Group = IntegratedReport["groups"][number];
 export type Line = Group["items"][number];
 type SurplusProps = Pick<IntegratedReport, "month" | "closable" | "surplusSaved" | "closeAmount"> &
   Omit<DashboardBudgetActions, "transactions" | "closed">;
-type Props = Pick<IntegratedReport, "groups"> & DashboardBudgetActions & SurplusProps & {
+type Props = Pick<IntegratedReport, "groups" | "cycle"> & DashboardBudgetActions & SurplusProps & {
   today: string; categories: Categories;
 };
 
@@ -89,7 +89,7 @@ function Figures({ planned, actual, difference }: { planned: string; actual: str
   </>;
 }
 
-export function BudgetItems({ groups, transactions, categories, today, revision, month, closed, ...surplus }: Props) {
+export function BudgetItems({ groups, transactions, categories, today, revision, month, cycle, closed, ...surplus }: Props) {
   const t = useTranslations();
   const count = groups.reduce((total, group) => total + group.items.length, 0);
   const [showList, setShowList] = useState(() => groups.reduce((total, group) => total + (group.name ? 1 : group.items.length), 0) <= 5);
@@ -140,7 +140,7 @@ export function BudgetItems({ groups, transactions, categories, today, revision,
       })}
     </table>
     </div>
-    {selected && <BudgetItemActions {...selected} today={today} month={month} closed={closed}
+    {selected && <BudgetItemActions {...selected} today={today} month={month} cycle={cycle} closed={closed}
       categories={categories} transactions={transactions[selected.item.id] ?? []}
       close={() => select(undefined)} saved={text => { setNotice({ id: selected.item.id, text }); select(undefined); }} />}
   </>;

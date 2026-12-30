@@ -10,14 +10,20 @@ import { monthRange, parseDate, shiftMonth, todayInMalaysia } from "./dates";
 import { Decimal } from "./money";
 import { literalMatch } from "./duplicates";
 import { maxGroups, maxItems, summarizePlan } from "./monthly-draft";
-import { idSchema, moneySchema, monthSchema, paymentDateSchema, settlementFields } from "./validation";
+import { dateSchema, idSchema, moneySchema, monthSchema, paymentDateSchema, settlementFields } from "./validation";
 import { lockWalletOwner, selectWallet, walletFields } from "./wallet-core";
 import { lockLedgerRecord } from "./bill-payments";
 import { createDraftSources, newSource } from "./monthly-create";
+import { pendingPayday } from "./payday-balance";
+import { activeBudgetMonth, alignCycle, cycleContext, cycleFields } from "./budget-cycles";
+import { calendarPeriod, inPeriod, isoDay, storedCycle, validCycle } from "./budget-period";
 
 type Tx = Prisma.TransactionClient;
 const name = (length: number) => z.string().trim().min(1).max(length).regex(/^[^\p{Cc}]+$/u);
+const cycleSchema = z.strictObject({ start: dateSchema, end: dateSchema });
+const reviewed = z.strictObject({ before: z.uuid().optional(), after: z.uuid().optional(), opening: z.uuid().optional() }).optional();
 const draftSchema = z.strictObject({
+  cycle: cycleSchema.optional(),
   integrated: z.boolean().default(false),
   salary: z.union([z.literal(""), moneySchema]),
   groups: z.array(z.strictObject({
@@ -39,7 +45,7 @@ const draftSchema = z.strictObject({
 });
 const identity = { month: monthSchema, revision: z.uuid() };
 const saveSchema = z.strictObject({ ...identity, revision: z.uuid().nullable(), draft: draftSchema,
-  copiedRevision: z.uuid().optional() });
+  copiedRevision: z.uuid().optional(), reviewed });
 const itemKey = z.strictObject({ ...identity, itemId: z.uuid() });
 const postSchema = z.discriminatedUnion("operation", [
   itemKey.extend({ operation: z.literal("source"), ...settlementFields, amount: moneySchema, occurredOn: paymentDateSchema,
@@ -51,15 +57,20 @@ const postSchema = z.discriminatedUnion("operation", [
 const stale = () => { throw new Error("STALE"); };
 const key = (userId: string, month: string) => ({ userId, period: monthRange(month).start });
 
-export async function getMonthlyPlan(userId: string, period: string) {
+export async function getMonthlyPlan(userId: string, period: string, activeDay?: string, preview?: unknown) {
   await authorize(userId);
-  const month = monthSchema.parse(period);
+  const label = monthSchema.parse(period);
+  const override = cycleSchema.nullable().optional().parse(preview);
+  if (override && !validCycle(label, override)) throw new Error("CYCLE_DATES");
   return getDatabase().$transaction(async tx => {
+    const month = activeDay ? await activeBudgetMonth(tx, userId, activeDay) ?? label : label;
     const plan = await readPlan(tx, userId, month);
+    const context = await cycleContext(tx, userId, month);
     const previous = !plan && month > "2000-01" ? await readPlan(tx, userId, shiftMonth(month, -1)) : null;
     const categories = await tx.category.findMany({ where: { userId, transactionType: "EXPENSE" },
       select: { id: true, name: true }, orderBy: { name: "asc" } });
-    const activity = await monthlyActivity(tx, userId, month, plan?.receipts ?? [], plan);
+    const cycle = override === undefined ? (plan?.draft.integrated ? plan.draft.cycle : undefined) : override;
+    const activity = await monthlyActivity(tx, userId, month, plan?.receipts ?? [], plan, cycle);
     const { receipts } = activity;
     const sum = new Map<string, string>();
     let total = new Decimal(0);
@@ -68,9 +79,9 @@ export async function getMonthlyPlan(userId: string, period: string) {
       total = total.plus(row.amount);
     }
     const totalSpent = activity.cashExpenses ?? receipts.reduce((n, r) => n.plus(r.amount ?? 0), total).toFixed(2);
-    const targets = await monthlyTargets(tx, userId, month);
+    const targets = await monthlyTargets(tx, userId, month, cycle ?? undefined);
     const spending = { categories: categories.map(c => ({ ...c, spent: sum.get(c.id) ?? "0.00" })), receipts };
-    return { month, activity, targets, projection: plan?.draft.integrated ? projectMonth(plan.draft, activity) : null,
+    return { month, activity, targets, context, projection: plan?.draft.integrated ? projectMonth(plan.draft, activity) : null,
       revision: plan?.revision ?? null, draft: plan?.draft ?? null,
       summary: plan ? summarizePlan(plan.draft, spending) : null,
       previous: previous ? { revision: previous.revision, draft: { integrated: previous.draft.integrated, salary: previous.draft.salary,
@@ -85,10 +96,10 @@ export async function monthlyHistory(userId: string) {
   await authorize(userId);
   const plans = await getDatabase().monthlyPlan.findMany({
     where: { userId }, orderBy: { period: "desc" },
-    select: { period: true, integrated: true, closeChoice: true, _count: { select: { items: { where: { userId } } } } },
+    select: { period: true, cycleStart: true, cycleEnd: true, integrated: true, closeChoice: true, _count: { select: { items: { where: { userId } } } } },
   });
   return plans.map(p => ({ month: p.period.toISOString().slice(0, 7), integrated: p.integrated,
-    closed: !!p.closeChoice, count: p._count.items }));
+    cycle: p.integrated ? storedCycle(p) : undefined, closed: !!p.closeChoice, count: p._count.items }));
 }
 
 export async function removeMonthlyPlan(userId: string, input: unknown) {
@@ -96,6 +107,45 @@ export async function removeMonthlyPlan(userId: string, input: unknown) {
   const { month, revision } = z.strictObject(identity).parse(input);
   const result = await getDatabase().monthlyPlan.deleteMany({ where: { ...key(userId, month), revision, closeChoice: null } });
   if (!result.count) stale();
+}
+
+const paydayReview = { revision: z.uuid(), amount: z.string().regex(/^\d{1,10}\.\d{2}$/) };
+const paydayChoice = z.discriminatedUnion("choice", [
+  z.strictObject({ ...paydayReview, choice: z.literal("wallet") }),
+  z.strictObject({ ...paydayReview, choice: z.literal("budget"), budgetRevision: z.uuid() }),
+  z.strictObject({ ...paydayReview, choice: z.literal("goal"), goalId: idSchema, version: z.number().int().nonnegative() }),
+]);
+
+export async function decidePayday(userId: string, input: unknown) {
+  await authorize(userId, true);
+  const decision = paydayChoice.parse(input);
+  await getDatabase().$transaction(async tx => {
+    await lockWalletOwner(tx, userId);
+    const pending = await pendingPayday(tx, userId, todayInMalaysia());
+    if (!pending || decision.revision !== pending.revision || decision.amount !== pending.amount) throw new Error("STALE");
+    const { revision, amount, payday } = pending;
+    if (decision.choice === "budget") {
+      // Bind the allocation to the payday month, even if reviewed next month.
+      const label = await activeBudgetMonth(tx, userId, payday);
+      if (!label) throw new Error("STALE");
+      const result = await tx.monthlyPlan.updateMany({
+        where: { ...key(userId, label), integrated: true, closeChoice: null, revision: decision.budgetRevision },
+        data: { revision: crypto.randomUUID() },
+      });
+      if (!result.count) stale();
+    } else if (decision.choice === "goal") {
+      const goal = (await monthlyGoals(tx, userId)).find(g => g.id === decision.goalId);
+      if (!goal || goal.version !== decision.version) throw new Error("STALE");
+      if (new Decimal(amount).gt(goal.available)) throw new Error("GOAL_LIMIT");
+      // These funds predate the salary. Keep the regular monthly savings target intact.
+      await creditGoal(tx, userId, goal, amount);
+    }
+    await tx.paydayDecision.create({ data: {
+      userId, revision, amount, payday: parseDate(payday), choice: decision.choice,
+      includedIncome: decision.choice === "budget" && pending.includedIncome !== "0.00" ? pending.includedIncome : null,
+      goalId: decision.choice === "goal" ? decision.goalId : null,
+    } });
+  }, { isolationLevel: "Serializable", timeout: 15000 });
 }
 
 export async function closeMonth(userId: string, input: unknown) {
@@ -109,11 +159,11 @@ export async function closeMonth(userId: string, input: unknown) {
     }).optional(),
   }).parse(input);
   if (deposit && choice !== "free" && choice !== "carry") stale();
-  if (month >= todayInMalaysia().slice(0,7)) stale();
   await getDatabase().$transaction(async tx => {
     await lockWalletOwner(tx, userId);
     const current = await tx.monthlyPlan.findFirst({ where: { ...key(userId,month), revision, integrated: true } });
     if (!current || !!current.closeChoice !== (choice === "reopen")) stale();
+    if ((current?.cycleEnd ? isoDay(current.cycleEnd) : calendarPeriod(month).end) > todayInMalaysia()) stale();
     if (month < "2100-12" && await tx.monthlyPlan.findFirst({ where: {
       ...key(userId,shiftMonth(month,1)), closeChoice: { not: null } } })) throw new Error("CLOSED");
     const snapshot = await readIntegrated(tx,userId,month);
@@ -142,9 +192,26 @@ async function claim(tx: Tx, userId: string, month: string, revision: string) {
   if (!changed.count) stale();
 }
 
+// Date-only changes never rewrite items, receipt links or source records.
+export async function updateCycle(userId: string, input: unknown) {
+  await authorize(userId, true);
+  const data = z.strictObject({ ...identity, cycle: cycleSchema.nullable(), reviewed }).parse(input);
+  await getDatabase().$transaction(async tx => {
+    await lockWalletOwner(tx, userId);
+    const where = { ...key(userId, data.month), revision: data.revision, integrated: true, closeChoice: null };
+    const current = await tx.monthlyPlan.findFirst({ where });
+    if (!current) throw new Error("STALE");
+    const next = data.cycle ?? undefined;
+    await alignCycle(tx, userId, data.month, storedCycle(current), next, data.reviewed);
+    const changed = await tx.monthlyPlan.updateMany({ where, data: { ...cycleFields(next), revision: crypto.randomUUID() } });
+    if (!changed.count) stale();
+  }, { timeout: 15000 });
+}
+
 export async function saveMonthlyPlan(userId: string, input: unknown) {
   await authorize(userId, true);
-  const { month, revision, draft, copiedRevision } = saveSchema.parse(input);
+  const { month, revision, draft, copiedRevision, reviewed } = saveSchema.parse(input);
+  if (draft.cycle && !validCycle(month, draft.cycle)) throw new Error("CYCLE_DATES");
   const where = key(userId, month);
   const salary = draft.salary ? new Decimal(draft.salary) : null;
   return getDatabase().$transaction(async tx => {
@@ -152,13 +219,19 @@ export async function saveMonthlyPlan(userId: string, input: unknown) {
     if (copiedRevision && (revision || month === "2000-01" || !await tx.monthlyPlan.findFirst({
       where: { ...key(userId, shiftMonth(month, -1)), revision: copiedRevision },
     }))) stale();
+    const existing = await tx.monthlyPlan.findFirst({ where });
+    if (existing?.closeChoice) throw new Error("CLOSED");
+    if ((existing?.revision ?? null) !== revision) stale();
+    const old = existing?.integrated ? storedCycle(existing) : undefined;
+    if (draft.integrated && (!existing?.integrated || old?.start !== draft.cycle?.start || old?.end !== draft.cycle?.end)) {
+      await alignCycle(tx, userId, month, old, draft.cycle, reviewed);
+    }
+    const fields = { salary, integrated: draft.integrated, ...cycleFields(draft.cycle) };
     if (revision) {
-      if (await tx.monthlyPlan.findFirst({ where: { ...where, closeChoice: { not: null } } })) throw new Error("CLOSED");
       await claim(tx, userId, month, revision);
-      await tx.monthlyPlan.updateMany({ where, data: { salary, integrated: draft.integrated } });
+      await tx.monthlyPlan.updateMany({ where, data: fields });
     } else {
-      if (await tx.monthlyPlan.findFirst({ where })) stale();
-      await tx.monthlyPlan.create({ data: { ...where, salary, integrated: draft.integrated, revision: crypto.randomUUID() } });
+      await tx.monthlyPlan.create({ data: { ...where, ...fields, revision: crypto.randomUUID() } });
     }
     await createDraftSources(tx, userId, month, draft);
     const links = draft.groups.flatMap(g => g.items.flatMap(i => i.link ? [i.link] : []));
@@ -203,9 +276,9 @@ export async function saveMonthlyPlan(userId: string, input: unknown) {
 async function paymentItem(tx: Tx, userId: string, data: z.output<typeof itemKey>) {
   const item = await tx.monthlyItem.findFirst({ where: { ...key(userId, data.month), id: data.itemId,
     plan: { userId, revision: data.revision, closeChoice: null } },
-    include: { group: { select: { categoryId: true, saving: true } }, plan: { select: { integrated: true } } } });
+    include: { group: { select: { categoryId: true, saving: true } }, plan: { select: { integrated: true, cycleStart: true, cycleEnd: true } } } });
   if (!item) throw new Error("STALE");
-  return { ...item, saving: item.saving ?? item.group?.saving ?? false };
+  return { ...item, saving: item.saving ?? item.group?.saving ?? false, cycle: item.plan.integrated ? storedCycle(item.plan) : undefined };
 }
 
 // Dashboard edits are deliberately narrow. Keep the existing source, position,
@@ -246,7 +319,7 @@ export async function monthlyMatches(userId: string, input: unknown) {
     const item = await paymentItem(tx, userId, data);
     if (item.receiptId || item.saving || item.linkKind && item.linkKind !== "category") stale();
     const bills = await tx.monthlyItem.findMany({ where: { ...key(userId, data.month), linkKind: "bill" }, select: { linkId: true } });
-    const rows = await tx.transaction.findMany({ where: { ...expenses(userId, data.month), amount: item.amount },
+    const rows = await tx.transaction.findMany({ where: { ...expenses(userId, data.month, item.cycle), amount: item.amount },
       orderBy: [{ occurredOn: "desc" }, { id: "desc" }], take: 50,
       select: { id: true, billId: true, description: true, occurredOn: true, updatedAt: true } });
     const used = await tx.monthlyItem.findMany({ where: { userId, receiptId: { in: rows.map(r => r.id) } },
@@ -262,10 +335,11 @@ export async function postMonthlyPayment(userId: string, input: unknown) {
   await getDatabase().$transaction(async tx => {
     await lockWalletOwner(tx, userId);
     const item = await paymentItem(tx, userId, data);
+    const range = item.cycle ?? calendarPeriod(data.month);
     if (data.operation === "source") {
-      if (!item.plan.integrated || item.receiptId || (item.linkKind !== "bill" && !data.occurredOn.startsWith(data.month + "-"))) stale();
+      if (!item.plan.integrated || item.receiptId || (item.linkKind !== "bill" && !inPeriod(range, data.occurredOn))) stale();
       const target = (await monthlyTargets(tx, userId)).find(t => t.kind === item.linkKind && t.id === item.linkId);
-      if (!target || (target.kind === "bill" && !target.due?.startsWith(data.month)) || target.version !== data.sourceVersion) throw new Error("STALE");
+      if (!target || (target.kind === "bill" && !inPeriod(range, target.due)) || target.version !== data.sourceVersion) throw new Error("STALE");
       const projection = await readIntegrated(tx, userId, data.month);
       const line = projection?.groups.flatMap(g => g.items).find(i => i.id === item.id);
       if (!line || line.checked || (target.kind !== "bill" && new Decimal(data.amount).gt(line.left))) stale();
@@ -282,12 +356,12 @@ export async function postMonthlyPayment(userId: string, input: unknown) {
     if (data.operation === "link") {
       const row = await lockLedgerRecord(tx, userId, data.transactionId);
       if (!row || row.type !== "EXPENSE" || !row.amount.eq(item.amount) || row.updatedAt.toISOString() !== data.updatedAt
-        || row.occurredOn.toISOString().slice(0, 7) !== data.month) throw new Error("STALE");
+        || !inPeriod(range, isoDay(row.occurredOn))) throw new Error("STALE");
       if (row.billId && await tx.monthlyItem.findFirst({ where: { ...key(userId, data.month),
         linkKind: "bill", linkId: row.billId } })) throw new Error("LINK_CONFLICT");
       receiptId = row.id;
     } else if (data.operation === "create") {
-      if (!data.occurredOn.startsWith(data.month + "-")) stale();
+      if (!inPeriod(range, data.occurredOn)) stale();
       const financialAccountId = await selectWallet(tx, userId, data, true);
       const categoryId = data.categoryId;
       if (!await tx.category.findFirst({ where: { id: categoryId, userId, transactionType: "EXPENSE" } })) stale();

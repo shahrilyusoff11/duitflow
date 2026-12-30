@@ -65,8 +65,10 @@ model User {
   salaryPlan         SalaryPlan?
   monthlyPlans       MonthlyPlan[]
   monthlySavings     MonthlySaving[]
+  savingDays         SavingDay[]
   surplusContributions SurplusContribution[]
   paydayBalance      PaydayBalance?
+  paydayDecisions    PaydayDecision[]
   recurringBills     RecurringBill[]
   telegramConnection TelegramConnection?
   telegramLinkTokens TelegramLinkToken[]
@@ -300,7 +302,28 @@ model PaydayBalance {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+// One confirmed allocation per starting balance. Retain it when the user
+// starts another estimate, without creating income or a wallet movement.
+model PaydayDecision {
+  userId    String
+  revision  String   @db.Uuid
+  payday    DateTime @db.Date
+  choice    String   @db.VarChar(6)
+  amount    Decimal  @db.Decimal(12, 2)
+  // Part of a budget allocation already counted as income this month.
+  includedIncome Decimal? @db.Decimal(12, 2)
+  goalId    String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, revision])
+  @@index([userId, payday])
+}
+
 model MonthlyPlan {
+  // period is the stable budget label. Both dates null selects calendar mode.
+  cycleStart DateTime? @db.Date
+  cycleEnd   DateTime? @db.Date
   closeChoice String? @db.VarChar(8)
   closeAmount Decimal? @db.Decimal(12, 2)
   integrated Boolean @default(false)
@@ -362,6 +385,18 @@ model MonthlySaving {
   user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, period, goalId])
+}
+
+// New contributions retain their local day so an edited period can regroup them.
+// MonthlySaving retains earlier totals for which no exact day was recorded.
+model SavingDay {
+  userId String
+  day    DateTime @db.Date
+  goalId String
+  amount Decimal @db.Decimal(12, 2)
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day, goalId])
 }
 
 // The reviewed plan revision identifies a single close operation. Contributions

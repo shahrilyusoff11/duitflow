@@ -4,8 +4,10 @@ import type { Prisma } from "@/generated/prisma/client";
 import { payWindow } from "@/lib/telegram/forecast";
 import { funds, reservedSavings } from "@/lib/telegram/funds";
 import { planningSchema } from "@/lib/telegram/schemas";
-import { billsBefore, dailyAmount, readBalanceWindow } from "./payday-balance";
-import { parseDate } from "./dates";
+import { billsBefore, dailyAmount, pendingPayday, readBalanceWindow } from "./payday-balance";
+import { chatGoalId } from "./monthly-sources";
+import { activeBudgetMonth } from "./budget-cycles";
+import { monthRange, parseDate } from "./dates";
 import { Decimal } from "./money";
 
 // Internal query bodies. Callers must first authorize a browser session or
@@ -78,7 +80,13 @@ async function salaryEstimate(tx: Tx, userId: string, today: string,
 export async function readDashboardPlanning(tx: Tx, userId: string, today: string) {
   const goals = await readGoals(tx, userId);
   const { rows } = goalProgress(goals);
-  const { estimate: balance, partial } = await readBalanceWindow(tx, userId, today);
+  const { estimate: balance, partial, expired } = await readBalanceWindow(tx, userId, today);
+  const surplus = expired ? await pendingPayday(tx, userId, today) : null;
+  const budgetMonth = surplus && await activeBudgetMonth(tx, userId, surplus.payday);
+  const budget = budgetMonth ? await tx.monthlyPlan.findFirst({
+    where: { userId, period: monthRange(budgetMonth).start, integrated: true, closeChoice: null },
+    select: { revision: true },
+  }) : null;
   const plan = balance ? null : await salaryPlan(tx, userId);
   const estimate = plan ? await salaryEstimate(tx, userId, today, plan, goals) : null;
   const [debts] = await tx.$queryRaw<{ incoming: string; outgoing: string; overdue: number }[]>`
@@ -92,6 +100,13 @@ export async function readDashboardPlanning(tx: Tx, userId: string, today: strin
     ) open_debts WHERE balance > 0`;
   return {
     partialMonth: partial,
+    paydaySurplus: surplus && {
+      ...surplus, budgetMonth: budgetMonth ?? surplus.payday.slice(0, 7), budgetRevision: budget?.revision ?? null,
+      goals: rows.filter(g => g.remaining !== "0.00").map(g => ({
+        id: g.telegram ? chatGoalId(goals.link!.id, g.name) : g.id, name: g.name, telegram: g.telegram,
+        version: g.version, remaining: g.remaining,
+      })),
+    },
     paydayBalance: balance && { daily: balance.daily, days: balance.days, end: balance.end, remaining: balance.remaining },
     salary: estimate && { daily: estimate.daily, days: estimate.days, end: estimate.end },
     debts: new Decimal(debts.incoming).plus(debts.outgoing).gt(0) ? {

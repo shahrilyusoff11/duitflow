@@ -8,7 +8,7 @@ export type Target = PlanLink & {
 export type Activity = {
   income: string; salary: string | null;
   billPrices?: Record<string,string>;
-  carry?: string; reserve?: string; cashExpenses?: string;
+  carry?: string; paydaySurplus?: string; paydayIncome?: string; reserve?: string; cashExpenses?: string;
   closeChoice?: string | null; closeAmount?: string | null;
   receipts: { id: string; itemId: string; amount: string | null }[];
   expenses: { categoryId: string; billId: string | null; amount: string; partial?: boolean; transactionId?: string }[];
@@ -32,7 +32,11 @@ export function spendingType(i: PlanItem, shared = false) {
 // before routing the remaining category spend. Each bucket is consumed once.
 export function projectMonth(draft: MonthlyDraft, activity: Activity) {
   const { expenses, receipts, debts, deposits } = activity;
-  const plannedSalary = amountValue(draft.salary) ?? new Decimal(activity.salary ?? activity.income);
+  // Income received during the pre-payday days is in both the confirmed
+  // surplus and the ledger. It cannot fund the same plan twice.
+  const paydayIncome = new Decimal(activity.paydayIncome ?? 0);
+  const plannedSalary = amountValue(draft.salary) ?? (activity.salary !== null ? new Decimal(activity.salary)
+    : Decimal.max(0, new Decimal(activity.income).minus(paydayIncome)));
   const bills = new Set(draft.groups.flatMap(g => g.items.flatMap(i => i.link?.kind === "bill" ? [i.link.id] : [])));
   const settled = new Set(expenses.flatMap(r => r.billId && !r.partial ? [r.billId] : []));
   const amounts = new Map<string, Decimal>();
@@ -148,7 +152,7 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
   const projected = free.plus(released).minus(over).minus(outside).minus(upcomingExcess).minus(surplusSaved);
   const recorded = new Decimal(activity.income).minus(cashLedger).minus(other);
   const marked = fixedMarked.plus(flexibleMarked);
-  const liquid = recorded.plus(carry).minus(unpaid).minus(flexibleLeft).minus(held).minus(marked).minus(unspentSavings);
+  const liquid = recorded.plus(carry).minus(paydayIncome).minus(unpaid).minus(flexibleLeft).minus(held).minus(marked).minus(unspentSavings);
   const safe = Decimal.min(projected, liquid);
   // Only recorded, unreserved cash can go to the next month. Unused flexible
   // envelopes expire at close. Fixed obligations and savings stay reserved.
@@ -164,7 +168,8 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
     free: fixed(free), projected: fixed(closed ? projected.plus(flexibleLeft) : projected),
     actual: fixed(cashLedger.plus(other)), recordedBalance: fixed(recorded),
     held: fixed(held), liquid: fixed(liquid),
-    released: fixed(released), carry: fixed(carry), reserve: fixed(reserve),
+    released: fixed(released), carry: fixed(carry), paydaySurplus: activity.paydaySurplus ?? "0.00", reserve: fixed(reserve),
+    paydayIncome: fixed(paydayIncome),
     safe: fixed(closed ? closable : Decimal.max(0,safe)), upcomingExcess: fixed(upcomingExcess), closable: fixed(closable),
     allocationSpend: fixed(ledger), planSpend: fixed(paid.plus(flexibleSpent).plus(outside)), ledger: fixed(cashLedger),
     deposits: fixed(sum(deposits).plus(surplusSaved)), repayments: fixed(sum(debts)) };

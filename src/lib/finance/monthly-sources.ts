@@ -7,7 +7,8 @@ import { balance, recordRepayment } from "./debts";
 import type { z } from "zod";
 import type { billPaymentSchema } from "./validation";
 import { amountsDue, saveBillPayment } from "./bill-payments";
-import { monthRange, todayInMalaysia } from "./dates";
+import { monthRange, parseDate, todayInMalaysia } from "./dates";
+import type { BudgetCycle } from "./budget-period";
 import { Decimal } from "./money";
 import { moneySchema } from "./validation";
 import type { Target } from "./monthly-projection";
@@ -24,14 +25,16 @@ export function chatGoalId(connection: string, name: string) {
 export async function clearChatSavings(tx: Tx, userId: string) {
   const where = { userId, goalId: { startsWith: "tg:" } };
   await tx.monthlySaving.deleteMany({ where });
+  await tx.savingDay.deleteMany({ where });
   // Keep the web close amount without storing any link back to the cleared profile.
   await tx.surplusContribution.updateMany({ where, data: { goalId: null } });
+  await tx.paydayDecision.updateMany({ where, data: { goalId: null } });
 }
 
-export async function trackSaving(tx: Tx, userId: string, goalId: string, value: string, month = todayInMalaysia().slice(0, 7)) {
-  const key = { userId, goalId, period: monthRange(month).start };
+export async function trackSaving(tx: Tx, userId: string, goalId: string, value: string, date = todayInMalaysia()) {
+  const key = { userId, goalId, day: parseDate(date) };
   const amount = moneySchema.parse(value);
-  await tx.monthlySaving.upsert({ where: { userId_period_goalId: key }, create: { ...key, amount },
+  await tx.savingDay.upsert({ where: { userId_day_goalId: key }, create: { ...key, amount },
     update: { amount: { increment: amount } } });
 }
 
@@ -46,8 +49,8 @@ export async function trackChatSaving(tx: Tx, userId: string, connection: string
 }
 
 // Existing web and chat goals keep their original source and revision.
-export async function monthlyTargets(tx: Tx, userId: string, month?: string): Promise<Target[]> {
-  const range = month ? monthRange(month) : null;
+export async function monthlyTargets(tx: Tx, userId: string, month?: string, cycle?: BudgetCycle): Promise<Target[]> {
+  const range = cycle ? { start: parseDate(cycle.start), end: parseDate(cycle.end) } : month ? monthRange(month) : null;
   const bills = await tx.recurringBill.findMany({ where: { userId }, orderBy: { name: "asc" } });
   const due = await amountsDue(tx, userId, bills);
   const debts = await tx.debt.findMany({ where: { userId, receivable: false },
@@ -90,7 +93,7 @@ export async function postSource(tx: Tx, userId: string, target: Target, date: s
     return;
   }
   await creditGoal(tx, userId, target, amount);
-  await trackSaving(tx, userId, id, amount, date.slice(0, 7));
+  await trackSaving(tx, userId, id, amount, date);
 }
 
 // The caller records either a regular deposit or a month-end contribution in the same transaction.

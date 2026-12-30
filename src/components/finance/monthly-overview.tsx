@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { PrivateAmount } from "./privacy";
 import { getTranslations } from "@/lib/i18n/server";
-import { monthRange } from "@/lib/finance/dates";
+import { displayDate, monthRange } from "@/lib/finance/dates";
+import { periodDates } from "@/lib/finance/budget-period";
 import { dailyAmount } from "@/lib/finance/payday-balance";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import type { IntegratedReport } from "@/lib/finance/monthly-read";
@@ -21,6 +22,7 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
 }) {
   const t = await getTranslations();
   const month = t.month.format(monthRange(plan.month).start);
+  const dailyLabel = plan.cycle ? t("sehari hingga akhir kitaran") : t("sehari hingga akhir bulan");
   const title = t("Bajet bersepadu") + " · " + month;
   const href = "/budgets?month=" + plan.month;
   const base = Decimal.max(1, plan.allocated, new Decimal(plan.salary).plus(plan.carry).plus(plan.reserve));
@@ -48,7 +50,8 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
   ];
   return <section className="integrated-overview" aria-label={title}>
     <header data-dashboard={dashboard}><strong><Icon name="calendar" />
-      <span>{t("Bajet bersepadu")}<span className="overview-month">{month}</span></span></strong>
+      <span>{t("Bajet bersepadu")}<span className="overview-month">{month}</span>
+        {plan.cycle && <span className="overview-month">{displayDate(plan.start, t.locale)} – {displayDate(periodDates(plan.cycle).to, t.locale)}</span>}</span></strong>
       {demo ? <a className="inline-link" href="#bajet">{t("Had kategori")}<Icon name="down" size={16} /></a>
         : <Link className="inline-link" prefetch={false} href={href}>{t("Lihat bajet penuh")}<Icon name="arrow" size={16} /></Link>}
     </header>
@@ -56,7 +59,7 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
       {(!dashboard || demo) && <div className="integrated-hero" data-low={primary.startsWith("-")}>
         <span>{dashboard ? plan.closeAmount !== null ? t("Baki akhir bulan") : t("Baki selamat dibelanjakan") : t("Baki bebas dijangka")}</span>
         <strong><Money value={primary} /></strong>
-        {showDaily && daily && <span><Money value={daily} /> {t("sehari hingga akhir bulan")}</span>}
+        {showDaily && daily && <span><Money value={daily} /> {dailyLabel}</span>}
         {dashboard && <div className="dashboard-projected">{t("Baki bebas dijangka")}
           <b data-low={plan.projected.startsWith("-")}><Money value={plan.projected} /></b></div>}
       </div>}
@@ -90,7 +93,7 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
       <p>{t("Baki selamat mengambil kira wang diterima, komitmen tetap, bajet fleksibel dan simpanan. Bil ikut bulan matang, aliran tunai ikut tarikh bayaran.")}</p>
       {plan.days > 0 && categories.map(c => {
         const left = new Decimal(c.limit).minus(c.spent);
-        return <p key={c.id}><b>{c.name}</b> · {t("Baki")} <Money value={left.toFixed(2)} /> · <Money value={dailyAmount(Decimal.max(0,left),plan.days)} /> {t("sehari hingga akhir bulan")}</p>;
+        return <p key={c.id}><b>{c.name}</b> · {t("Baki")} <Money value={left.toFixed(2)} /> · <Money value={dailyAmount(Decimal.max(0,left),plan.days)} /> {dailyLabel}</p>;
       })}
       {pending.length > 0 && <p><b>{t("Belum dibayar")}</b> {pending.map(i =>
         <span key={i.id}> · {i.name} <Money value={i.left} /></span>)}</p>}

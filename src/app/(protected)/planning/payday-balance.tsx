@@ -11,6 +11,11 @@ export async function PaydayBalance({ data }: { data: Awaited<ReturnType<typeof 
   const t = await getTranslations();
   const plan = data.paydayBalance;
   const after = data.afterPayday;
+  if (data.pendingSurplus) return <section className="account-card">
+    <h2>{t("Lebihan sebelum gaji")}</h2>
+    <p>{t("Urus lebihan di Dashboard sebelum memulakan kiraan baharu.")}</p>
+    <Link href="/dashboard#payday-surplus" className="inline-link">{t("Urus lebihan")} <Icon name="arrow" /></Link>
+  </section>;
   const tomorrow = parseDate(data.today);
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   const date = (value: string) => displayDate(value, t.locale);

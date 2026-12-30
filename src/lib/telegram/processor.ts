@@ -559,8 +559,9 @@ async function processMessage(update: TelegramUpdate) {
     const periodResult = monthSchema.safeParse(command[2]?.trim() ?? todayInMalaysia().slice(0, 7));
     if (!periodResult.success) { await reply(chatId, botText("Bulan tidak sah. Cuba /balance atau /balance 2026-11 (YYYY-MM, tahun 2000–2100).")); return; }
     const period = periodResult.data;
+    const activeDay = command[2]?.trim() ? undefined : todayInMalaysia();
     if (operation === "monthly" || operation === "komitmen") {
-      const content = await telegramMonthly(user.id, telegramUserId, user.connectionId, period);
+      const content = await telegramMonthly(user.id, telegramUserId, user.connectionId, period, false, activeDay);
       await reply(chatId, content ?? botText("Tiada bajet bersepadu untuk {0}.", period), undefined, user);
       return;
     }
@@ -570,9 +571,10 @@ async function processMessage(update: TelegramUpdate) {
         : operation === "balance" ? { operation: "net_for_period", period }
         : { operation: "report_for_period", period, view: "FULL" }, new Date());
     if (operation === "budget") {
-      const budgets = await getTelegramBudgets(user.id, telegramUserId, period);
-      const integrated = await telegramMonthly(user.id, telegramUserId, user.connectionId, period, true);
-      const limits = budgets.length ? botText("Bajet {0}:\n{1}", period, budgets.map((row) => botText("{0}: belanja {1} / {2}; baki {3}", row.categoryName, formatMyr(row.spent), formatMyr(row.limitAmount), formatMyr(row.remaining))).join("\n")) : "";
+      const budgets = await getTelegramBudgets(user.id, telegramUserId, period, activeDay);
+      const integrated = await telegramMonthly(user.id, telegramUserId, user.connectionId, period, true, activeDay);
+      const labels = Array.from(new Set(budgets.map(row => row.cycle?.month ?? period)));
+      const limits = budgets.length ? botText("Bajet {0}:\n{1}", labels.join(" / "), budgets.map((row) => botText("{0}: belanja {1} / {2}; baki {3}", row.categoryName, formatMyr(row.spent), formatMyr(row.limitAmount), formatMyr(row.remaining))).join("\n")) : "";
       delivered = await reply(chatId, [limits, integrated].filter(Boolean).join("\n\n") || botText("Tiada bajet untuk {0}. Cuba ‘Bajet makan {1} RM400’.", period, period), undefined, user);
     } else {
       const report = await getTelegramReport(user.id, telegramUserId, period);
@@ -630,10 +632,10 @@ async function processMessage(update: TelegramUpdate) {
     if (names.length === 1) {
       const today = todayInMalaysia(now);
       const period = today.slice(0,7);
-      const days = (monthRange(period).end.getTime()-parseDate(today).getTime())/86400000;
-      const limits = await getTelegramBudgets(user.id,telegramUserId,period);
+      const limits = await getTelegramBudgets(user.id,telegramUserId,period,today);
       const row = limits.find(l => l.categoryName === botCategory(names[0].name,names[0].id));
       if (row) {
+        const days = row.cycle?.days ?? (monthRange(period).end.getTime()-parseDate(today).getTime())/86400000;
         await reply(chatId,botText("{0} · Baki {1} · {2} sehari untuk {3} hari.",row.categoryName,formatMyr(row.remaining),
           formatMyr(dailyAmount(new Decimal(row.remaining),days)),days),undefined,user);
         return;

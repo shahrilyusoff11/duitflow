@@ -1,4 +1,5 @@
 import { budgetPercent, Decimal, parseMoney } from "./money";
+import type { BudgetCycle } from "./budget-period";
 
 export type PlanLink = { kind: "category" | "debt" | "bill" | "goal"; id: string };
 export type NewSource =
@@ -10,7 +11,7 @@ export type PlanItem = {
   spendingType?: "fixed" | "flexible"; link?: PlanLink; create?: NewSource;
 };
 export type PlanGroup = { name: string; saving: boolean; categoryId: string | null; items: PlanItem[]; ungrouped?: true };
-export type MonthlyDraft = { salary: string; groups: PlanGroup[]; integrated?: boolean };
+export type MonthlyDraft = { salary: string; groups: PlanGroup[]; integrated?: boolean; cycle?: BudgetCycle };
 // A single editor section represents the ordered rows with NULL groupIndex.
 // It never becomes a MonthlyGroup or inherits a group category.
 export const looseItems = (items: PlanItem[]): PlanGroup =>
@@ -67,7 +68,8 @@ function editableValues(draft: MonthlyDraft) {
   invalid ||= groups.some(g => (!g.ungrouped && !g.name) || g.items.some(i => !i.name ||
     (i.create && (!draft.integrated || (i.create.kind === "goal" && i.name.length > 60) ||
       (i.create.kind === "bill" && i.name.length > 80)))));
-  return { values: { integrated: !!draft.integrated, salary, groups }, invalid };
+  const cycle = draft.cycle && { start: draft.cycle.start, end: draft.cycle.end };
+  return { values: { integrated: !!draft.integrated, salary, groups, ...(cycle && { cycle }) }, invalid };
 }
 
 export function monthlyEdits(draft: MonthlyDraft, saved: MonthlyDraft | null) {

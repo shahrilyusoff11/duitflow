@@ -1,5 +1,59 @@
 # Decisions
 
+## 2026-12-30 — Per-budget pay cycles
+
+The owner requested a choice of calendar month or variable paydays for
+each integrated budget, including January's existing plan. After local
+testing the owner approved production checks, both additive migrations,
+the GitHub push and deployment. Keep the calendar month as a stable lookup key. Two nullable
+DATE columns store a custom period. It must include at least one day of
+the labelled month. The next payday is exclusive, so 4 January to 4 February
+covers 4 January through 3 February, including both days.
+
+Keep the original groups, items, receipt IDs and source links on date-only
+edits. Resolve the active budget using the Malaysian date, including when
+it belongs to the previous month's plan. Keep ledger reports, wallet history
+and separate category limits on the calendar. Allocate linked bills by due
+date and calculate cash flow by actual payment date. Keep pre-payday income
+out of the overlap deduction when it falls outside the selected period.
+Group new regular goal contributions by owner, day and goal in `SavingDay`.
+Historical `MonthlySaving` rows have no day, so they retain the original label.
+
+Serialize period changes under the owner's row lock. Check the prior and
+next integrated plans in month order. An overlap or a moved shared payday
+requires explicit review of the affected plan revisions. Changing a linked
+initial payday also requires review. Update all affected dates atomically.
+Reject stale, invalid and closed-period changes. The arrival shortcut only
+proposes a date. Recording salary and distributing surplus remain separate
+user decisions.
+
+The compact Dashboard shows an accessible edit pencil on open cycles.
+Offer the salary arrival shortcut only during the three local dates before
+the first or next payday. Outside that window the owner can still review
+early payment through the pencil. The editor never books income on arrival.
+
+## 2026-12-30 — Pre-payday surplus
+
+The owner requested a persistent Dashboard card with three destinations
+on the selected payday. The local date in Malaysia controls eligibility,
+independently of when the user records salary. Reuse the one-off balance
+cutoff through the day before payday. Deduct the explicit reserve, unpaid
+bills due before payday and late payments against those same bills. A zero
+or negative amount offers no allocation. The current Dashboard continues
+to show a pending positive amount across months. Protect the starting
+balance from replacement while it has a pending decision.
+
+The owner confirms one destination for the full reviewed amount. Recalculate
+under the user lock in a serializable transaction. A unique decision per
+owner and source revision survives a replacement balance. A budget decision
+checks the open integrated plan covering payday and advances its
+revision. The projection includes this carry while accounting for any
+income already included in the window and in the selected budget period.
+A goal decision verifies ownership, capacity and version. It records
+extra savings separately from monthly targets and clears the goal reference
+on Telegram unlink. Keeping the money in the wallet only resolves the card.
+All three leave transactions, bank accounts and wallet movements untouched.
+
 ## 2026-12-29 — Dashboard V2
 
 Keep the existing theme and show the integrated spending estimate above

@@ -12,7 +12,8 @@ import { BudgetStatus, CategorySelect, type Categories, MonthPicker } from "@/co
 import { CategoryMark } from "@/components/finance/category-mark";
 import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { Icon } from "@/components/icon";
-import { categoryHref } from "@/lib/finance/ledger-links";
+import { categoryHref, ledgerHref } from "@/lib/finance/ledger-links";
+import { periodDates } from "@/lib/finance/budget-period";
 import { CopyBudgets } from "../copy-budgets";
 import { BudgetTabs } from "../tabs";
 import { MonthlyOverview } from "@/components/finance/monthly-overview";
@@ -135,7 +136,9 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
             <section className="budget-item" key={budget.id} id={`bajet-${budget.id}`} tabIndex={-1} aria-label={t("Bajet {0}", t.category(budget.categoryName, budget.categoryId))}>
               <header>
                 <h2><CategoryMark name={budget.categoryName} />{t.category(budget.categoryName, budget.categoryId)}</h2>
-                <Link className="inline-link" prefetch={false} href={categoryHref(period, budget.categoryId)}>
+                <Link className="inline-link" prefetch={false} href={budget.fromPlan && plan.integrated?.cycle
+                  ? ledgerHref({ ...periodDates(plan.integrated.cycle), type: "EXPENSE", categoryId: budget.categoryId })
+                  : categoryHref(period, budget.categoryId)}>
                   {t("Lihat perbelanjaan")} <Icon name="arrow" size={16} />
                 </Link>
               </header>

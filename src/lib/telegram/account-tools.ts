@@ -16,6 +16,7 @@ import { disabledWallet, missingWallet } from "./entities";
 import { categoryList, describeNotifications } from "./finance-tools";
 import { getPlanningMemory, planAnswer } from "./forecast";
 import { readIntegrated } from "@/lib/finance/monthly-read";
+import { activeBudgetMonth } from "@/lib/finance/budget-cycles";
 import { monthlyMessage } from "./monthly";
 import { progress } from "./funds";
 import { describeMemory } from "./planning";
@@ -99,11 +100,13 @@ async function accountSection(userId: string, sender: string, connectionId: stri
           rows.length > 12 && botText("Lihat senarai penuh di DuitFlow.")].filter(Boolean).join("\n\n");
       }
       case "monthly_plan": {
-        const report = await readIntegrated(tx, userId, period, today);
+        const label = today.startsWith(period) ? await activeBudgetMonth(tx, userId, today) : period;
+        const report = label && await readIntegrated(tx, userId, label, today);
         return report ? monthlyMessage(report, input.brief) : botText("Tiada bajet bersepadu untuk {0}.", period);
       }
       case "salary_plan": {
-        const integrated = await readIntegrated(tx, userId, today.slice(0, 7), today);
+        const label = await activeBudgetMonth(tx, userId, today);
+        const integrated = label && await readIntegrated(tx, userId, label, today);
         if (integrated) return monthlyMessage(integrated, true);
         const plan = await readSalary(tx, userId, today);
         return [botText("Pelan gaji") + " · " + plan.start + " → " + today,

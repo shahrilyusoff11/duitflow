@@ -20,7 +20,8 @@ function entryDate(today: string, period: string | null) {
   return `${period}-01`;
 }
 
-export function QuickTransaction({ categories, today, period, floating = false, preset }: {
+export function QuickTransaction({ categories, today, period, floating = false, preset, initialDate }: {
+  initialDate?: string;
   categories: Categories; today: string; period: string | null; floating?: boolean;
   preset?: { categoryId: string; description: string; onSaved: (date: string) => void };
 }) {
@@ -63,11 +64,11 @@ export function QuickTransaction({ categories, today, period, floating = false, 
     // Malaysian day boundary, without blocking entry of the amount.
     const client = todayInMalaysia();
     if (today === client) {
-      setDate(entryDate(today, period));
+      setDate(initialDate && initialDate < today ? initialDate : entryDate(today, period));
       return;
     }
     if (checkedDay.current?.client === client) {
-      setDate(entryDate(checkedDay.current.server, period));
+      setDate(initialDate && initialDate < checkedDay.current.server ? initialDate : entryDate(checkedDay.current.server, period));
       return;
     }
     if (checkingDay) return;
@@ -76,7 +77,7 @@ export function QuickTransaction({ categories, today, period, floating = false, 
       try {
         const server = await refreshEntryDay();
         checkedDay.current = { client, server };
-        setDate(entryDate(server, period));
+        setDate(initialDate && initialDate < server ? initialDate : entryDate(server, period));
       } catch {
         setError(t("Sambungan terganggu. Sila cuba lagi."));
       }

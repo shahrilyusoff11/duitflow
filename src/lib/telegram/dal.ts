@@ -12,6 +12,7 @@ import { matchedMonthRanges, monthRange, parseDate, shiftMonth, todayInMalaysia 
 import { literalMatch, transactionKey } from "@/lib/finance/duplicates";
 import { budgetPercent, Decimal } from "@/lib/finance/money";
 import { readIntegrated } from "@/lib/finance/monthly-read";
+import { activeBudgetMonth } from "@/lib/finance/budget-cycles";
 import { clearChatSavings } from "@/lib/finance/monthly-sources";
 import { categoryUpdate, readBotLimits } from "./monthly";
 import { idSchema, monthSchema, transactionSchema } from "@/lib/finance/validation";
@@ -363,7 +364,7 @@ export async function queryTelegramFinance(userId: string, sender: string, input
       case "purchase_check": {
         if (!categoryId || !categoryName) return { kind: "PURCHASE_DETAILS" as const };
         if (!query.amount) return { kind: "PURCHASE_AMOUNT" as const, month: month!, categoryName, categoryId };
-        const [budget] = await readBotLimits(tx, userId, month!, categoryId);
+        const [budget] = await readBotLimits(tx, userId, month!, categoryId, undefined, month === currentMonth ? today : undefined);
         const result = { kind: "PURCHASE" as const, month: month!, categoryName, categoryId, amount: query.amount };
         if (!budget) return { ...result, budget: null };
         const spent = budget.spent;
@@ -391,7 +392,7 @@ export async function queryTelegramFinance(userId: string, sender: string, input
         return { kind: "TOP" as const, month: month!, rows: totals.map((row) => ({ categoryName: botCategory(categories.find((item) => item.id === row.categoryId)!.name, row.categoryId), amount: row._sum.amount!.toFixed(2) })) };
       }
       case "budget_status": {
-        const budgets = await readBotLimits(tx, userId, month!, categoryId);
+        const budgets = await readBotLimits(tx, userId, month!, categoryId, undefined, month === currentMonth ? today : undefined);
         return { kind: "BUDGET" as const, month: month!, rows: budgets.slice(0, 20).map((row) => {
           const spent = row.spent;
           return { categoryName: botCategory(row.category.name, row.categoryId), limit: row.limitAmount.toFixed(2), spent: spent.toFixed(2), remaining: row.limitAmount.minus(spent).toFixed(2), percent: budgetPercent(spent.dividedBy(row.limitAmount).times(100), 2) };
@@ -735,7 +736,8 @@ export async function approvePendingAction(userId: string, sender: string, turn:
     }
     // Compute feedback from the same authorized, locked snapshot as the write.
     const last = payload.transactions.findLast(t => t.type === "EXPENSE");
-    const report = last && await readIntegrated(tx, userId, last.occurredOn.slice(0, 7));
+    const label = last && await activeBudgetMonth(tx, userId, last.occurredOn);
+    const report = label && await readIntegrated(tx, userId, label);
     return saved.map((row, i) => ({ ...row, feedback: report && last && payload.transactions[i] === last
       ? categoryUpdate(report, last.categoryId) : undefined }));
   }, { timeout: 15000 });
@@ -758,12 +760,13 @@ export async function getTelegramReport(userId: string, sender: string, month: s
   }, { isolationLevel: "RepeatableRead" });
 }
 
-export async function getTelegramBudgets(userId: string, sender: string, month: string) {
+export async function getTelegramBudgets(userId: string, sender: string, month: string, activeDay?: string) {
   const period = monthSchema.parse(month);
   return getDatabase().$transaction(async (tx) => {
     await authorizeTelegram(tx, userId, sender);
-    const budgets = await readBotLimits(tx, userId, period);
+    const budgets = await readBotLimits(tx, userId, period, undefined, undefined, activeDay);
     return budgets.slice(0, 20).map(row => ({
+      ...(row.cycle && { cycle: row.cycle }),
       categoryName: botCategory(row.category.name, row.categoryId), limitAmount: row.limitAmount.toFixed(2),
       spent: row.spent.toFixed(2), remaining: row.limitAmount.minus(row.spent).toFixed(2),
     }));

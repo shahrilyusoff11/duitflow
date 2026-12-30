@@ -26,6 +26,8 @@ export const botMessages = {
   "Lebihan belanja {0} · Luar bajet {1}": "Overspending {0} · Unplanned {1}",
   "Baki bebas dijangka {0}": "Projected free balance {0}",
   "Sehingga {0} sehari hingga akhir bulan.": "Up to {0} per day through month end.",
+  "Sehingga {0} sehari hingga akhir kitaran.": "Up to {0} per day through the end of the cycle.",
+  "Kitaran gaji · {0} – {1}": "Pay cycle · {0} – {1}",
   "Bajet {0} · {1} daripada {2}": "Budget for {0} · {1} of {2}",
   "Melebihi bajet sebanyak {0}.": "Over budget by {0}.",
   "Masih dalam bajet · Baki {0}": "Within budget · Remaining {0}",
