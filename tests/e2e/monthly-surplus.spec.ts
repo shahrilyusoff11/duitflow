@@ -23,7 +23,7 @@ test("review surplus on dashboard, save part, reopen and save the remainder from
   await expect(main.getByRole("status")).toHaveText("Perubahan disimpan.");
   await page.goto("/dashboard?month=2024-12");
   const balance = main.locator(".balance-main strong");
-  await expect(balance).toHaveText("RM 500.00");
+  await expect(balance).toHaveText("RM 350.00");
   await expect(banner).toContainText("RM 850.00");
   await click("Simpan lebihan");
   await expect(confirm).toBeDisabled();

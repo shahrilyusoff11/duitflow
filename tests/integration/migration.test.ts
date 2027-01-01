@@ -345,3 +345,31 @@ describe("reviewed PostgreSQL migrations", () => {
     await expect(database.query(`INSERT INTO "TelegramConnection" ("id", "userId", "telegramUserId") VALUES ('second', 'bob', '123456')`)).rejects.toMatchObject({ code: "23505" });
   });
 });
+
+it("upgrades dated contributions and salary defaults without inventing transfers", async () => {
+  const previous = await PGlite.create();
+  const migration = "20270102000000_finance_flow";
+  try {
+    await applyMigrations(previous, migration);
+    await previous.exec(`
+      INSERT INTO "User" (id,name,email,"updatedAt") VALUES ('upgrade','Test','upgrade@example.test',now());
+      INSERT INTO "MonthlyPlan" ("userId",period,revision,integrated,salary) VALUES
+        ('upgrade','2026-10-01',gen_random_uuid(),false,NULL),
+        ('upgrade','2026-11-01',gen_random_uuid(),true,NULL),
+        ('upgrade','2026-12-01',gen_random_uuid(),true,3500);
+      INSERT INTO "SavingsGoal" (id,"userId",name,target,saved) VALUES ('fund','upgrade','Trip',500,50);
+      INSERT INTO "SavingDay" ("userId",day,"goalId",amount) VALUES ('upgrade','2026-11-09','fund',50);
+    `);
+    await previous.exec(await readFile(join(migrationRoot, migration, "migration.sql"), "utf8"));
+    expect(
+      (await previous.query('SELECT "inheritSalary" AS inherited FROM "MonthlyPlan" ORDER BY period')).rows,
+    ).toEqual([{ inherited: false }, { inherited: true }, { inherited: false }]);
+    expect(
+      (await previous.query('SELECT label, amount::text AS amount, "movementId" FROM "SavingEntry"')).rows,
+    ).toEqual([{ label: "Trip", amount: "50.00", movementId: null }]);
+    expect((await previous.query('SELECT id FROM "WalletMovement"')).rows).toHaveLength(0);
+    expect((await previous.query('SELECT id FROM "Category"')).rows).toHaveLength(10);
+  } finally {
+    await previous.close();
+  }
+});

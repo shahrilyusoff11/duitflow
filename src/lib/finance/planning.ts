@@ -7,7 +7,7 @@ import { funds, withFunds } from "@/lib/telegram/funds";
 import { fundSchema, planningSchema, type Fund } from "@/lib/telegram/schemas";
 import { sensitiveInput } from "@/lib/telegram/text";
 import { authorize } from "./dal";
-import { chatGoalId, trackSaving } from "./monthly-sources";
+import { chatGoalId, recordSaving, reverseSaving, readSavingChoice } from "./saving-entry";
 import { readIntegrated } from "./monthly-read";
 import { activeBudgetMonth } from "./budget-cycles";
 import { parseDate, todayInMalaysia } from "./dates";
@@ -61,7 +61,12 @@ export async function getGoals(userId: string) {
     const names = new Map(goals.rows.map(g => [
       g.telegram ? chatGoalId(goals.connection!, g.name) : g.id, g.name,
     ]));
-    return { ...goals, surplusHistory: history.map(row => ({
+    const entries=await tx.savingEntry.findMany({where:{userId},orderBy:[{day:"desc"},{createdAt:"desc"}],take:100});
+    const transfers=await tx.walletMovement.findMany({where:{userId,fromId:{not:null},toId:{not:null},saving:null,
+      user:{walletsEnabled:true}},orderBy:{createdAt:"desc"},take:50,include:{from:{select:{name:true}},to:{select:{name:true}}}});
+    return { ...goals, entries:entries.map(e=>({id:e.id,label:e.goalId?names.get(e.goalId)??e.label:e.label,
+      amount:e.amount.toFixed(2),day:iso(e.day),wallet:!!e.movementId,reused:e.reused})),
+      transfers:transfers.map(m=>({id:m.id,label:m.from!.name+" → "+m.to!.name,day:iso(m.occurredOn),amount:m.amount.toFixed(2)})), surplusHistory: history.map(row => ({
       id: row.revision, month: row.month, payday: row.payday, name: row.goalId ? names.get(row.goalId) : undefined,
       telegram: !!row.goalId?.startsWith("tg:"), amount: row.amount.toFixed(2),
     })) };
@@ -93,7 +98,8 @@ async function editGoal(tx: Tx, userId: string, form: FormData, operation: strin
   const optional = (key: string) => form.get(key) || undefined;
   if (operation === "deposit" && current) {
     const goalId = telegram ? chatGoalId(link!.id, current.name) : current.id;
-    await trackSaving(tx, userId, goalId, moneySchema.parse(form.get("amount")));
+    await recordSaving(tx,userId,goalId,current.name,moneySchema.parse(form.get("amount")),
+      todayInMalaysia(),readSavingChoice(form));
   }
   const next: Fund | undefined = operation === "deleteGoal" ? undefined : operation === "deposit"
     ? parsedFund.parse({ name: current!.name, target: current!.target, monthly: current!.monthly,
@@ -131,10 +137,20 @@ export async function savePlanning(userId: string, form: FormData) {
   const field = (key: string) => form.get(key);
   const operation = z.enum(["addDebt", "editDebt", "split", "pay", "removePayment", "deleteDebt",
     "addGoal", "editGoal", "deposit", "deleteGoal", "salary", "deleteSalary", "paydayBalance", "deletePaydayBalance",
-    "renameTag", "removeTag"]).parse(field("operation"));
+    "newSaving","reverseSaving","renameTag", "removeTag"]).parse(field("operation"));
   return getDatabase().$transaction(async tx => {
     // Serialize this owner's web edits with Telegram's approval and unlink flow.
     await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+    if(operation==="newSaving"){
+      const id=z.uuid().parse(field("savingId"));
+      await recordSaving(tx,userId,null,shortName.parse(field("label")),moneySchema.parse(field("amount")),
+        paymentDateSchema.parse(field("day")),{...readSavingChoice(form),savingId:id});
+      return;
+    }
+    if(operation==="reverseSaving"){
+      await reverseSaving(tx,userId,z.uuid().parse(field("id")));
+      return;
+    }
     if (["addGoal", "editGoal", "deleteGoal", "deposit"].includes(operation)) {
       await editGoal(tx, userId, form, operation);
       return;

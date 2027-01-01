@@ -1,3 +1,4 @@
+import { StatementFields } from "./statement-fields";
 import { WalletSelect } from "@/components/finance/wallet-select";
 import { PrivateAmount, AmountInput } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
@@ -26,7 +27,11 @@ async function BillFields({ categories, today, bill }: { categories: Categories;
   const cadenceLabels = { MONTHLY: t("Setiap bulan"), YEARLY: t("Setiap tahun") };
   return <>
     <label>{t("Nama bil")}<input name="name" defaultValue={bill?.name} maxLength={80} required /></label>
+    <label>{t("Jenis amaun")}<select name="priceType" defaultValue={bill?.variable?"variable":"fixed"}>
+      <option value="fixed">{t("Tetap")}</option><option value="variable">{t("Berubah setiap bulan · PayLater, utiliti")}</option>
+    </select></label>
     <label>{t("Amaun (MYR)")}<AmountInput name="amount" inputMode="decimal" defaultValue={bill?.amount} placeholder="RM129.00" maxLength={80} required /></label>
+    <small>{t("Untuk bil berubah, masukkan anggaran. Tetapkan amaun sebenar setiap penyata dalam senarai bil.")}</small>
     <CategorySelect categories={categories} value={bill?.categoryId} expenseOnly />
     <WalletSelect initial={bill?.financialAccountId} optional label={t("Dompet pilihan")} />
     <label>{t("Tarikh bil seterusnya")}<input name="nextDueOn" type="date" defaultValue={bill?.nextDueOn ?? today} min="2000-01-01" max={bill?.endsOn ?? "2100-12-31"} required /></label>
@@ -63,19 +68,34 @@ export default async function BillsPage() {
             <h2 className="bill-group-heading" key={group.id} id={group.id}>{group.title}</h2>,
             ...group.rows.map((bill) => <section key={bill.id} className="bill-record" aria-label={t("Bil {0}", bill.name)}>
               <div className="bill-record-heading">
-                <CategoryMark name={bill.categoryName} />
+                <CategoryMark style={bill} name={bill.categoryName} />
                 <div>
                   <h3>{bill.name}</h3>
                   <p>{t.category(bill.categoryName, bill.categoryId)} · {billScheduleLabel(bill, t.language)}</p>
                 </div>
-                <strong><PrivateAmount>{formatMyr(bill.amount)}</PrivateAmount>
-                  {bill.active && bill.outstanding !== bill.amount && <small> · {t("Baki bil")} <PrivateAmount>{formatMyr(bill.outstanding)}</PrivateAmount></small>}
+                <strong>{bill.variable && <small>{bill.statement?t("Penyata"):t("Anggaran")} · </small>}<PrivateAmount>{formatMyr(bill.statement??bill.amount)}</PrivateAmount>
+                  {bill.active && bill.outstanding !== (bill.statement??bill.amount) && <small> · {t("Baki bil")} <PrivateAmount>{formatMyr(bill.outstanding)}</PrivateAmount></small>}
                 </strong>
               </div>
               <div className="bill-record-actions">
                 <p>{bill.completed ? t("Tarikh bil terakhir") : t("Tarikh bil")} <time dateTime={bill.nextDueOn}>{displayDate(bill.nextDueOn, t.locale)}</time></p>
-                {bill.active && <Link className="quiet-button" href={`/bills/${bill.id}/payment`}>{t("Rekod bayaran")} <Icon name="arrow" size={15} /></Link>}
+                {bill.active && <Link data-review-bill={bill.id} className="quiet-button" href={`/bills/${bill.id}/payment`}>{t("Rekod bayaran")} <Icon name="arrow" size={15} /></Link>}
               </div>
+              {bill.active && <details className="bill-editor">
+                <summary>{bill.variable?t("Penyata dan jadual"):t("Urus jadual")}</summary>
+                {bill.variable && <MutationForm operation="statement" id={bill.id} version={bill.version} label={t("Simpan penyata")}>
+                  <StatementFields dates={bill.dates} key={bill.version}/>
+                </MutationForm>}
+                <MutationForm operation="statement" id={bill.id} version={bill.version} label={t("Laksanakan")} destructive>
+                  <input type="hidden" name="date" value={bill.nextDueOn}/>
+                  <label>{t("Tindakan")}<select name="statementAction" defaultValue="" required>
+                    <option value="" disabled>{t("Urus jadual")}</option>
+                    {bill.statement && <option value="clear">{t("Kembali kepada anggaran")}</option>}
+                    <option value="skip">{t("Langkau tarikh ini tanpa bayaran")}</option>
+                    <option value="end">{t("Tamatkan bil atau ansuran")}</option>
+                  </select></label>
+                </MutationForm>
+              </details>}
               <details className="bill-editor">
                 <summary>{bill.completed ? t("Urus bil selesai") : t("Ubah bil")}</summary>
                 {!bill.completed && <MutationForm operation="updateBill" id={bill.id} version={bill.version}>

@@ -3,7 +3,7 @@ export const planningTabs = [
   ["debts", "Hutang & piutang", "net", "money"],
   ["split", "Pecah bil", "pie", "money"],
   ["goals", "Tabung", "sparkle", "planning"],
-  ["salary", "Pelan gaji", "briefcase", "planning"],
+  ["salary", "Gaji dan hari gaji", "briefcase", "planning"],
   ["annual", "Laporan tahunan", "chart", "reports"],
   ["projects", "Projek & tag", "tag", "planning"],
   ["files", "Import & eksport", "book", "reports"],
@@ -14,5 +14,6 @@ export function selectedPlanningTab(tab: unknown) {
 }
 
 export function planningHref(tab: typeof planningTabs[number][0], year?: string) {
+  if(tab==="salary")return "/budgets/income?year="+(year && /^(?:20\d\d|2100)$/.test(year)?year:"");
   return `/planning?tab=${tab}${year && /^(?:20\d\d|2100)$/.test(year) ? `&year=${year}` : ""}`;
 }

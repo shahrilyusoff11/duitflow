@@ -95,7 +95,7 @@ export async function confirmTelegramLink(userId: string, input: unknown): Promi
       const row = await tx.telegramLinkToken.findFirst({ where: { userId, consumedAt: null, expiresAt: { gt: now }, pendingTelegramUserId: { not: null } } });
       const sender = row?.pendingTelegramUserId;
       if (!row || !sender || !timingSafeEqual(Buffer.from(code), Buffer.from(linkCode(row.hashedToken, sender)))) return false;
-      await tx.telegramConnection.create({ data: { userId, telegramUserId: sender } });
+      await tx.telegramConnection.create({ data: { userId, telegramUserId: sender, planningMemory:{language:"en"} } });
       await tx.telegramLinkToken.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: now, pendingTelegramUserId: null } });
       return true;
     });
@@ -137,7 +137,7 @@ export async function resolveTelegramUser(sender: string) {
   if (!connection) return null;
   const { admin, aiMode, assistant, freeChat, language, ...identity } = connection;
   const aiEnabled = allowsTelegramAi(aiMode, admin);
-  return { ...identity, language: readLanguage(language), aiEnabled, assistant: aiEnabled && assistant, freeChat: aiEnabled && freeChat };
+  return { ...identity, language: readLanguage(language ?? "ms"), aiEnabled, assistant: aiEnabled && assistant, freeChat: aiEnabled && freeChat };
 }
 
 // Called only after authorizeTelegram locks the live user and connection.

@@ -51,7 +51,7 @@ export function TypeCategoryFields({ categories, initialType, initialCategory = 
   const categorySelect = <label className={segmented ? "all-categories" : undefined} data-selected={!!other}>
     <span>{t("Kategori")}</span>
     {segmented && <span className="category-picker-label mobile-only" aria-hidden="true">
-      {other ? <CategoryMark name={other.name} income={type === "INCOME"} /> : <Icon name="overview" size={22} />}
+      {other ? <CategoryMark style={other} name={other.name} income={type === "INCOME"} /> : <Icon name="overview" size={22} />}
       <span>{other ? t.category(other.name, other.id) : t("Semua kategori")}</span>
       <Icon name="chevron" size={15} />
     </span>}
@@ -77,7 +77,7 @@ export function TypeCategoryFields({ categories, initialType, initialCategory = 
     </select></label>}
     {(favorites.length > 0 || segmented) && <div className="category-shortcuts" role="group" aria-label={t("Kategori pantas")}>
       {favorites.map(item => <button key={item.id} type="button" onClick={() => choose(item.id)} aria-pressed={selectedId === item.id}>
-        <CategoryMark name={item.name} income={type === "INCOME"} /><span>{t.category(item.name, item.id)}</span>
+        <CategoryMark style={item} name={item.name} income={type === "INCOME"} /><span>{t.category(item.name, item.id)}</span>
       </button>)}
       {segmented && categorySelect}
     </div>}

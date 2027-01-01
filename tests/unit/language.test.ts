@@ -13,9 +13,9 @@ import { matchCategory } from "@/lib/ai/interpret";
 vi.mock("server-only", () => ({}));
 
 describe("Malay and English presentation", () => {
-  it("defaults to Malay for missing and unrecognised values", () => {
+  it("defaults to English for missing and unrecognised values", () => {
     for (const value of [undefined, "ms", "constructor", "../en", "en-US", false]) {
-      expect(readLanguage(value)).toBe("ms");
+      expect(readLanguage(value)).toBe(value==="ms"?"ms":"en");
     }
     expect(readLanguage("en")).toBe("en");
     expect(translations.en("{0} transaksi", 1)).toBe("1 transaction");

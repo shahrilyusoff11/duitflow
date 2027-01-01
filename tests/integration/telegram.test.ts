@@ -3,11 +3,11 @@ import { createHash } from "node:crypto";
 import { createTestDatabase } from "../helpers/database";
 import { fixtureSessionCookie } from "../helpers/session-cookie";
 import { createAuth, type DuitFlowAuth } from "../../src/lib/auth/create-auth";
-import type { PrismaClient } from "../../src/generated/prisma/client";
+import { Prisma, type PrismaClient } from "../../src/generated/prisma/client";
 
 const context = vi.hoisted(() => ({ requestHeaders: new Headers(), auth: undefined as DuitFlowAuth | undefined, database: undefined as PrismaClient | undefined }));
 vi.mock("server-only", () => ({}));
-vi.mock("next/headers", () => ({ headers: async () => context.requestHeaders, cookies: async () => new Map() }));
+vi.mock("next/headers", () => ({ headers: async () => context.requestHeaders, cookies: async () => new Map([["duitflow-language",{value:"ms"}]]) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
@@ -54,6 +54,9 @@ async function connect() {
   const challenge = await telegram.redeemLinkToken(issued.token, sender);
   if (typeof challenge === "string") throw new Error(challenge);
   expect(await telegram.confirmTelegramLink(alice, challenge.code)).toBe(true);
+  expect((await telegram.resolveTelegramUser(sender))?.language).toBe("en");
+  // The established conversation cases exercise Malay replies.
+  await db.prisma.telegramConnection.update({where:{userId:alice},data:{planningMemory:Prisma.DbNull}});
 }
 
 beforeAll(async () => {
@@ -79,8 +82,8 @@ beforeEach(async () => {
   vi.mocked(answerCallbackQuery).mockReset().mockResolvedValue(undefined);
 });
 
-const messageUpdate = (updateId: number, text: string, identity = Number(sender), chatType = "private") => ({ update_id: updateId, message: { message_id: updateId + 1, from: { id: identity, is_bot: false }, chat: { id: identity, type: chatType }, text } });
-const callbackUpdate = (updateId: number, id: string, identity = Number(sender), code = "a") => ({ update_id: updateId, callback_query: { id: `callback-${updateId}`, from: { id: identity, is_bot: false }, message: { message_id: 10, chat: { id: identity, type: "private" } }, data: `${code}:${id}` } });
+const messageUpdate = (updateId: number, text: string, identity = Number(sender), chatType = "private") => ({ update_id: updateId, message: { message_id: updateId + 1, from: { id: identity, is_bot: false, language_code:"ms" }, chat: { id: identity, type: chatType }, text } });
+const callbackUpdate = (updateId: number, id: string, identity = Number(sender), code = "a") => ({ update_id: updateId, callback_query: { id: `callback-${updateId}`, from: { id: identity, is_bot: false, language_code:"ms" }, message: { message_id: 10, chat: { id: identity, type: "private" } }, data: `${code}:${id}` } });
 const deliver = (body: unknown) => POST(new Request("http://localhost/api/telegram/webhook", { method: "POST", headers: { "x-telegram-bot-api-secret-token": environment.TELEGRAM_WEBHOOK_SECRET }, body: JSON.stringify(body) }));
 
 describe("long-lived Telegram planning, drafts and safeguards", () => {

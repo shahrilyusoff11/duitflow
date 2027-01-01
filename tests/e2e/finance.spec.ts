@@ -229,13 +229,17 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   if (device === "mobile") await page.keyboard.press("Escape");
   const createCategory = page.locator("form").filter({ has: page.getByRole("button", { name: "Tambah kategori", exact: true }) });
   await createCategory.getByLabel("Nama kategori").fill("Synthetic food");
+  await createCategory.locator(".df-icons summary").click();
+  await createCategory.locator(".df-palette button:has([data-icon=ticket])").click();
+  await createCategory.getByRole("button", { name: "Jingga", exact:true }).click();
   await createCategory.getByRole("button", { name: "Tambah kategori", exact: true }).click();
   const category = page.getByRole("region", { name: "Kategori Synthetic food", exact: true });
   await expect(category).toBeVisible();
-  await category.locator("summary").click();
+  await expect(category.locator(".category-editor > summary .category-mark")).toHaveAttribute("data-icon","ticket");
+  await category.locator(".category-editor > summary").click();
   await category.getByLabel("Nama kategori").fill("Synthetic meals");
   await category.getByRole("button", { name: "Simpan", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Kategori Synthetic meals", exact: true }).locator("summary")).toHaveText("Synthetic meals");
+  await expect(page.getByRole("region", { name: "Kategori Synthetic meals", exact: true }).locator(".category-editor > summary")).toHaveText("Synthetic meals");
   const quick = page.getByRole("dialog", { name: "Tambah transaksi" });
   await page.getByRole("button", { name: device === "mobile" ? "Tambah transaksi" : "Catat pantas", exact: true }).click();
   await expect(quick.locator("select[name=categoryId] option")).toContainText(["Synthetic meals"]);
@@ -347,7 +351,7 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
 
   await page.goto("/categories");
   const usedCategory = page.getByRole("region", { name: "Kategori Synthetic meals", exact: true });
-  await usedCategory.locator("summary").click();
+  await usedCategory.locator(".category-editor > summary").click();
   await usedCategory.getByRole("button", { name: "Padam kategori", exact: true }).click();
   await usedCategory.getByRole("button", { name: "Sahkan padam", exact: true }).click();
   await expect(usedCategory.getByRole("alert")).toContainText("Kategori masih digunakan");
@@ -365,7 +369,7 @@ test("web finance CRUD updates monthly totals and budget warnings", async ({ pag
   await expect(page).toHaveURL(/\/transactions$/);
   await expect(page.getByRole("link", { name: "Synthetic lunch", exact: true })).toHaveCount(0);
   await page.goto("/categories");
-  await usedCategory.locator("summary").click();
+  await usedCategory.locator(".category-editor > summary").click();
   await usedCategory.getByRole("button", { name: "Padam kategori", exact: true }).click();
   await usedCategory.getByRole("button", { name: "Sahkan padam", exact: true }).click();
   await expect(usedCategory).toHaveCount(0);
@@ -421,6 +425,7 @@ test("populated dashboard keeps activity, trend, bills and budgets usable", asyn
   const bills = activity.getByRole("region", { name: "Bil akan datang" });
   const budgets = activity.getByRole("region", { name: "Had Kategori" });
   await expect(budgets.getByRole("link", { name: "Urus bajet" })).toHaveAttribute("href", "/budgets/limits?month=2026-08");
+  await budgets.locator(".df-limits summary").click();
   await expect(budgets.getByText("93.3%")).toBeVisible();
   await expect(budgets.getByText(/sekurang-kurangnya 80%/)).toBeVisible();
   await expect(budgets.getByRole("heading", { level: 3 }).first()).toHaveText("Makanan & Minuman");

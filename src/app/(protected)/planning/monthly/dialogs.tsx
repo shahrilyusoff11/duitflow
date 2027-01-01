@@ -5,6 +5,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslations } from "@/components/language";
 import { Icon } from "@/components/icon";
 import { AmountInput, PrivateAmount, useAmountsHidden } from "@/components/finance/privacy";
+import { SavingFields } from "@/components/finance/saving-fields";
 import { WalletSelect } from "@/components/finance/wallet-select";
 import { displayDate, monthRange } from "@/lib/finance/dates";
 import { monthDates } from "@/lib/finance/ledger-links";
@@ -144,11 +145,11 @@ export function PaymentDialog({ data, today, payment, close, submit, busy, error
       }}>
         <fieldset disabled={busy}>
           <label>{t("Amaun (MYR)")}<AmountInput inputMode="decimal" name="amount" required maxLength={80} defaultValue={amount} /></label>
-          {source.kind === "bill" && <Settlement expected={source.expected!} outstanding={amount} />}
+          {source.kind === "bill" && <Settlement variable={source.variable} expected={source.expected!} outstanding={amount} />}
           <label>{t("Tarikh")}<input type="date" name="occurredOn" required min={source.kind === "bill" ? "2000-01-01" : from}
             max={source.kind === "bill" ? today : latest} defaultValue={source.kind === "bill" ? today : latest} /></label>
           <PaymentReview match={payment.match} />
-          {source.kind !== "goal" && <WalletSelect initial={source.wallet} />}
+          {source.kind === "goal" ? <SavingFields initial={source.wallet}/> : <WalletSelect initial={source.wallet} />}
           <p>{source.kind === "goal" ? t("Caruman ini menambah baki tabung tanpa transaksi belanja.")
             : source.kind === "debt" ? t("Bayaran ini mengurangkan hutang dan direkod sekali dalam dompet yang dipilih.")
             : t("Semak amaun dan tarikh bayaran sebenar. Pengesahan ini menambah satu perbelanjaan dan mengemas kini jadual bil.")}</p>

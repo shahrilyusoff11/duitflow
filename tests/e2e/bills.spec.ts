@@ -50,7 +50,7 @@ test("dashboard shows a recurring bill and confirmation records its actual payme
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await upcoming.screenshot({ path: testInfo.outputPath("upcoming-bills.png") });
   await upcoming.getByRole("link", { name: "Rekod bayaran Synthetic internet" }).click();
-  await checkActive();
+  await expect(page.getByRole("dialog",{name:"Semak bayaran"})).toBeVisible();
   await expect(page.getByLabel("Keterangan")).toHaveValue("Synthetic internet");
   await expect(page.getByLabel("Amaun (MYR)")).toHaveValue("129.00");
   await expect(page.getByLabel("Tarikh", { exact: true })).toHaveValue(dueOn);
@@ -58,6 +58,7 @@ test("dashboard shows a recurring bill and confirmation records its actual payme
   await page.getByLabel("Amaun (MYR)").fill("130.00");
   await page.getByRole("combobox", { name: /Lebih daripada bil/ }).selectOption("other");
   await page.getByRole("button", { name: "Sahkan bayaran" }).click();
+  await page.getByRole("dialog").getByRole("link",{name:"Lihat transaksi"}).click();
   await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
   await expect(page.getByRole("heading", { name: "Synthetic internet", exact: true })).toBeVisible();
   await expect(page.getByLabel("Tarikh", { exact: true })).toHaveAttribute("max", dueOn);
@@ -110,9 +111,10 @@ test("a finite schedule completes on the last payment and reopens when its expen
   await expect(bill).toContainText("Ansuran · 1/2 dibayar");
   const pay = bill.getByRole("link", { name: "Rekod bayaran" });
   await pay.click();
-  await expect(page.getByRole("heading", { name: "Rekod bayaran", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Semak bayaran" })).toBeVisible();
   await expect(page.getByText(/Ansuran · 1\/2 dibayar/)).toBeVisible();
   await page.getByRole("button", { name: "Sahkan bayaran" }).click();
+  await page.getByRole("dialog").getByRole("link",{name:"Lihat transaksi"}).click();
   await expect(page).toHaveURL(/\/transactions\/[^/]+$/);
   await expect(page.getByRole("heading", { name: "Synthetic installment", exact: true })).toBeVisible();
   const paymentUrl = page.url();

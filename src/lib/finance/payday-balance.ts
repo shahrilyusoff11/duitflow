@@ -15,9 +15,10 @@ export async function billForecast(tx: Tx, userId: string, end: Date) {
   const current = await amountsDue(tx,userId,bills);
   let count = 0, total = new Decimal(0);
   for (const bill of bills) {
-    const n = billsDueBetween(bill, bill.nextDueOn,end).length;
-    count += n;
-    if (n) total = total.plus(current.get(bill.id)!).plus(bill.amount.times(n - 1));
+    for (const due of billsDueBetween(bill, bill.nextDueOn, end)) {
+      count++;
+      total = total.plus(current.atDate(bill, due));
+    }
   }
   return { count, total };
 }
@@ -57,6 +58,8 @@ async function windowCash(tx: Tx, userId: string, plan: PaydayBalance, date: Dat
       SELECT p.amount, d.receivable, p."paidOn", p."createdAt", false
       FROM "DebtPayment" p JOIN "Debt" d ON d.id = p."debtId" AND d."userId" = p."userId"
       WHERE p."userId" = ${userId}
+      UNION ALL
+      SELECT amount, false, day, "createdAt", false FROM "SavingEntry" WHERE "userId" = ${userId}
     ) entries
     WHERE day BETWEEN ${startsOn}::date AND ${date}::date
       AND (day > ${startsOn}::date OR "createdAt" > ${createdAt})`;

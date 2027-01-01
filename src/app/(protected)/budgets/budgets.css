@@ -4,7 +4,7 @@
 .budget-history-row:hover b { text-decoration: underline; }
 .planning-tabs.budget-tabs { display: flex; margin-bottom: 16px; }
 @media (max-width: 540px) {
-  .planning-tabs.budget-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin-bottom: 12px; }
+  .planning-tabs.budget-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; margin-bottom: 12px; }
   .planning-tabs.budget-tabs a { padding: 6px 4px; font-size: 13px; line-height: 1.25; justify-content: center; text-align: center; }
   .budget-tabs a svg { display: none; }
 }
@@ -153,3 +153,13 @@ a.budget-outside > span { color: var(--warning); font-weight: 600; }
   .budget-copy footer > button { width: 100%; }
 }
 .monthly-shortcut { margin: 0 0 18px; width: fit-content; }
+
+@media (max-height: 620px) and (max-width: 540px) {
+  .planning-tabs.budget-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .planning-tabs.budget-tabs a { flex: none; padding-inline: 10px; }
+}

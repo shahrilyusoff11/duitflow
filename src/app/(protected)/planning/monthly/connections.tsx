@@ -1,12 +1,13 @@
 "use client";
 import { calendarPeriod, inPeriod } from "@/lib/finance/budget-period";
 
+import { useAmountsHidden } from "@/components/finance/privacy";
 import { useState } from "react";
 import { Icon } from "@/components/icon";
 import { useTranslations } from "@/components/language";
 import { amountValue, isSaving, type MonthlyDraft, type PlanGroup } from "@/lib/finance/monthly-draft";
 import type { MonthlyView } from "@/lib/finance/monthly-plan";
-import { spendingType, linkKey, suggestLink, type Target } from "@/lib/finance/monthly-projection";
+import { projectMonth, spendingType, linkKey, suggestLink, type Target } from "@/lib/finance/monthly-projection";
 import { Dialog, Money } from "./dialogs";
 
 type Props = {
@@ -20,6 +21,7 @@ type Props = {
 export function ConnectionsDialog({ data, draft, index, targets, targetName, apply, close }: Props) {
   const t = useTranslations();
   const [keep,setKeep] = useState(new Set<string>());
+  const hidden=useAmountsHidden();
   const original = draft.groups[index];
   const [group, setGroup] = useState(original);
   const changed = group.categoryId !== original.categoryId || group.items.some((item, i) => {
@@ -41,11 +43,12 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
     const link = target && { kind: target.kind, id: target.id };
     setGroup({ ...group, items: group.items.map(item => item.id === id ? { ...item, link, paid: link ? false : original.items.find(row => row.id === item.id)?.paid ?? item.paid } : item) });
   }
-  return <Dialog title={t("Sambungkan")} connect={group.name.trim() || t("Kumpulan {0}", index + 1)} close={close}>
+  const preview=projectMonth({...draft,groups:draft.groups.map((g,i)=>i===index?group:g)},data.activity).groups[index];
+  return <Dialog title={t("Kategori dikongsi")} connect={group.name.trim() || t("Kumpulan {0}", index + 1)} close={close}>
     <div className="monthly-connect-body">
       {!group.saving && <section>
         <label>
-          <strong>{t("Jejak belanja kumpulan")}</strong>
+          <strong>{t("Kategori dikongsi")}</strong>
           <select aria-label={t("Jejak belanja kumpulan")} value={group.categoryId ?? ""}
             onChange={e => setGroup({ ...group, categoryId: e.target.value || null })}>
             <option value="">{manual}</option>
@@ -53,11 +56,13 @@ export function ConnectionsDialog({ data, draft, index, targets, targetName, app
               disabled={group.categoryId !== c.id && groupCategories.has(c.id)}>{t.category(c.name, c.id)}</option>)}
           </select>
         </label>
-        <p>{draft.integrated ? t("Belanja kategori ini mengisi item tanpa pautan sendiri mengikut turutan.")
+        <p>{draft.integrated ? hidden ? t("Belanja kategori diagih mengikut turutan item.") : t("Kategori digunakan mengikut turutan. Contohnya, RM125 mengisi item pertama RM100 dan item kedua RM25.")
           : t("Bandingkan jumlah belanja satu kategori dengan bajet kumpulan ini.")}</p>
       </section>}
       {draft.integrated && <section>
-        <strong>{t("Sambungkan item")}</strong>
+        {group.categoryId && <div><strong>{t("Pratonton agihan")}</strong>
+          {preview.items.filter(row=>row.shared).map(row=><p key={row.id}>{row.name} · <Money value={row.actual}/> / <Money value={row.planned}/></p>)}</div>}
+        <strong>{t("Jejak item ini")}</strong>
         <p>{!rows.length ? t("Taip nama item dahulu untuk menyambungkannya.")
           : !group.saving ? t("Beberapa item boleh berkongsi kategori. Belanja kategori diagih mengikut turutan item.")
           : options.length ? t("Pilih tabung untuk menjejak caruman setiap item.")

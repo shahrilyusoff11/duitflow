@@ -2,7 +2,7 @@ export type Language = "ms" | "en";
 export const languageCookie = "duitflow-language";
 
 export function readLanguage(value: unknown): Language {
-  return value === "en" ? "en" : "ms";
+  return value === "ms" ? "ms" : "en";
 }
 
 export function isSingular(count: unknown) {

@@ -224,7 +224,8 @@ test("loans, goals, salary, annual review and CSV use the private ledger", async
   await fill("Simpanan bulanan (MYR)", "50");
   await press("Simpan tabung");
   await expect(main.getByRole("article")).toContainText("20%");
-  await tab("Pelan gaji");
+  await page.goto("/planning?tab=salary");
+  await expect(page).toHaveURL(/\/budgets\/income/);
   await fill("Gaji bersih (MYR)", "2500");
   await fill("Peruntukan", "Food");
   await fill("Amaun (MYR)", "200");
@@ -232,7 +233,7 @@ test("loans, goals, salary, annual review and CSV use the private ledger", async
   await expect(main).toContainText("RM 2,216.66");
   await capture("salary");
   await page.goto("/dashboard");
-  await expect(main.locator(".daily-allowance")).toHaveAttribute("href", "/planning?tab=salary");
+  await expect(main.locator(".daily-allowance")).toHaveAttribute("href", /\/budgets\/income/);
   await expect(main.locator(".overview-debts")).toContainText("RM 56.36");
   await expect(main.getByRole("progressbar", { name: "Trip" })).toHaveAttribute("value", "20");
   await expect(main.locator(".overview-goals")).toContainText("RM 100.00 / RM 500.00");

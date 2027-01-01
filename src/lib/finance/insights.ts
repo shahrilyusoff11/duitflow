@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { payWindow } from "@/lib/telegram/forecast";
-import { funds, reservedSavings } from "@/lib/telegram/funds";
+import { funds } from "@/lib/telegram/funds";
 import { planningSchema } from "@/lib/telegram/schemas";
 import { billsBefore, dailyAmount, pendingPayday, readBalanceWindow } from "./payday-balance";
 import { chatGoalId } from "./monthly-sources";
@@ -57,15 +57,24 @@ export async function readSalary(tx: Tx, userId: string, today: string) {
 }
 
 async function salaryEstimate(tx: Tx, userId: string, today: string,
-  plan: Awaited<ReturnType<typeof salaryPlan>>, { memory, goals }: Goals) {
+  plan: Awaited<ReturnType<typeof salaryPlan>>, { memory, goals, link }: Goals) {
   const payday = plan?.payday ?? memory.payday ?? 1;
   const { start, end, days } = payWindow(today, payday);
   const expenses = await tx.transaction.groupBy({ by: ["type"], where: { userId,
     occurredOn: { gte: start, lte: parseDate(today) } }, _sum: { amount: true } });
   const actual = (type: "INCOME" | "EXPENSE") => expenses.find(r => r.type === type)?._sum.amount ?? new Decimal(0);
   const due = await billsBefore(tx, userId, end);
-  const savings = total(goals.filter(g => !g.telegram).map(g => Decimal.max(0,
-    Decimal.min(g.monthly ?? 0, new Decimal(g.target).minus(g.saved ?? 0))))).plus(reservedSavings(memory).total);
+  // Reserve only the unpaid part of each goal. Standalone contributions
+  // still reduce available cash, including after their goal is deleted.
+  const deposits = await tx.savingDay.groupBy({ by:["goalId"], where:{
+    userId, day:{gte:start,lte:parseDate(today)},
+  }, _sum:{amount:true} });
+  const paid = new Map(deposits.map(d=>[d.goalId,d._sum.amount!]));
+  const savings = total([...paid.values()]).plus(total(goals.map(g=>{
+    const key=g.telegram ? chatGoalId(link!.id,g.name) : g.id;
+    const left=new Decimal(g.monthly??0).minus(paid.get(key)??0);
+    return Decimal.max(0, Decimal.min(left, new Decimal(g.target).minus(g.saved??0)));
+  }))).plus(!memory.goal && memory.monthly ? memory.monthly : 0);
   const reserved = total(plan?.allocations.map(a => a.amount) ?? []);
   const salary = plan?.salary ?? actual("INCOME");
   const remaining = salary.minus(actual("EXPENSE")).minus(due).minus(savings).minus(reserved);
@@ -108,7 +117,11 @@ export async function readDashboardPlanning(tx: Tx, userId: string, today: strin
       })),
     },
     paydayBalance: balance && { daily: balance.daily, days: balance.days, end: balance.end, remaining: balance.remaining },
-    salary: estimate && { daily: estimate.daily, days: estimate.days, end: estimate.end },
+    salary: estimate && {
+      daily: dailyAmount(new Decimal(estimate.remaining).minus(
+        Decimal.max(0,new Decimal(estimate.salary).minus(estimate.income))),estimate.days),
+      days: estimate.days, end: estimate.end,
+    },
     debts: new Decimal(debts.incoming).plus(debts.outgoing).gt(0) ? {
       incoming: new Decimal(debts.incoming).toFixed(2), outgoing: new Decimal(debts.outgoing).toFixed(2), overdue: debts.overdue,
     } : null,

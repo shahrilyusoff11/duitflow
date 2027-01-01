@@ -1,6 +1,6 @@
 "use client";
 
-import { WalletSelect } from "@/components/finance/wallet-select";
+import { WalletImpact, WalletSelect } from "@/components/finance/wallet-select";
 import { Fragment, useRef, useState, useTransition } from "react";
 import { draftTransaction } from "@/app/(protected)/actions";
 import { useTranslations } from "@/components/language";
@@ -48,7 +48,7 @@ export function EntryFields({ categories, initialDate, quick = false, preset }: 
     initialCategory={draft ? draft.categoryId : preset?.categoryId} segmented={quick} shortcuts onCategoryChange={quick ? setSuggestion : undefined} />;
   const dateField = <label>{t("Tarikh")}<input ref={date} name="occurredOn" type="date"
     defaultValue={draft?.occurredOn ?? initialDate} min="2000-01-01" max="2100-12-31" required /></label>;
-  const wallet = <WalletSelect initial={draft?.walletId} />;
+  const wallet = <><WalletSelect initial={draft?.walletId} /><WalletImpact /></>;
   return <>
     <div className="phrase-entry" data-open={composing}>
       <button type="button" className="phrase-toggle" disabled={pending} aria-expanded={composing}

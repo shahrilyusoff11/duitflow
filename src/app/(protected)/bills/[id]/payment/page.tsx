@@ -33,7 +33,7 @@ export default async function BillPaymentPage({ params }: { params: Promise<{ id
     </header>
     <div className="detail-layout">
       <section className="account-card record-summary" aria-labelledby="payment-heading">
-        <CategoryMark name={bill.categoryName} />
+        <CategoryMark style={bill} name={bill.categoryName} />
         <h2 id="payment-heading">{bill.name}</h2>
         <strong><PrivateAmount>{formatMyr(bill.amount)}</PrivateAmount></strong>
         <dl>
@@ -48,7 +48,7 @@ export default async function BillPaymentPage({ params }: { params: Promise<{ id
         <MutationForm operation="recordBillPayment" id={bill.id} version={bill.version} label={t("Sahkan bayaran")}>
           <WalletSelect initial={bill.financialAccountId} />
           <TransactionDetailsFields payment value={{ amount: bill.outstanding, description: bill.name, occurredOn: todayInMalaysia() }} />
-          <Settlement expected={bill.amount} outstanding={bill.outstanding} />
+          <Settlement variable={bill.variable} expected={bill.amount} outstanding={bill.outstanding} />
         </MutationForm>
       </section>
     </div>

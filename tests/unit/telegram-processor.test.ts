@@ -139,7 +139,7 @@ describe("callback processing failure and acknowledgement", () => {
   it("acknowledges unlinked callbacks and does not read or write finances", async () => {
     mock.resolveTelegramUser.mockResolvedValue(null);
     await processTelegramUpdate(callback());
-    expect(mock.answerCallbackQuery).toHaveBeenCalledExactlyOnceWith("synthetic-callback", "Sambungkan akaun di Tetapan dahulu.");
+    expect(mock.answerCallbackQuery).toHaveBeenCalledExactlyOnceWith("synthetic-callback", "Link your account in Settings first.");
     expect(mock.approvePendingAction).not.toHaveBeenCalled();
     expect(mock.sendMessage).not.toHaveBeenCalled();
   });

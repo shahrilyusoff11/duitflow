@@ -12,10 +12,10 @@ self.addEventListener("fetch", event => {
 // Embedded so a cold launch works offline without Cache Storage or cookies.
 function offlinePage() {
   return new Response(`<!doctype html>
-<html lang="ms-MY"><head>
+<html lang="en-MY"><head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>DuitFlow · Tiada sambungan internet</title>
+  <title>DuitFlow · Offline</title>
   <style>
     :root{color-scheme:light dark;--paper:light-dark(#fffbf2,#191817);--ink:light-dark(#1e1d19,#fff6e6)}
     body{margin:0;min-height:100svh;display:grid;place-items:center;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
@@ -24,10 +24,10 @@ function offlinePage() {
   </style>
 </head><body><main>
   <b>DuitFlow</b>
-  <h1>Tiada sambungan internet</h1>
-  <p>Sambung semula untuk melihat atau menyimpan rekod.</p>
-  <p lang="en">You’re offline. Reconnect to view or save records.</p>
-  <a href="">Cuba lagi · <span lang="en">Try again</span></a>
+  <h1>You’re offline</h1>
+  <p lang="ms">Tiada sambungan internet. Sambung semula untuk melihat atau menyimpan rekod.</p>
+  <p lang="en">Reconnect to view or save records.</p>
+  <a href="">Try again · <span lang="ms">Cuba lagi</span></a>
 </main></body></html>`, {
     status: 503,
     headers: {

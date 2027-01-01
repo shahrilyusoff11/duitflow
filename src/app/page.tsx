@@ -5,6 +5,7 @@ import { Brand } from "@/components/brand";
 import { LanguageToggle } from "@/components/language";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Icon } from "@/components/icon";
+import { DemoBalance } from "@/components/finance/demo-balance";
 import { Summary } from "@/components/finance/summary";
 import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { MonthPreview } from "@/components/finance/month-preview";
@@ -19,8 +20,10 @@ export default async function Home() {
     [t("Boleh cuba tanpa akaun?"), t("Boleh. Demo memaparkan rekod rekaan yang boleh anda terokai tanpa log masuk. Gunakan akaun GitHub untuk menyimpan rekod sendiri.")],
     [t("Perlu sambungkan akaun bank?"), t("Tidak. Anda sendiri yang merekodkan pendapatan dan perbelanjaan. DuitFlow tidak mengakses akaun bank anda atau membuat bayaran.")],
     [t("Adakah Telegram wajib?"), t("Tidak. Anda boleh mengurus semua transaksi, bajet dan bil di web. Jika anda lebih suka mencatat melalui chat, pautkan bot di Tetapan.")],
-    [t("Bagaimana anggaran harian dikira?"), t("Untuk bajet bersepadu, DuitFlow mengambil kira duit yang sudah diterima dan memperuntukkan wang untuk komitmen, belanja fleksibel dan simpanan. Baki selamat dibahagi dengan bilangan hari hingga akhir bulan, termasuk hari ini.")],
+    [t("Bagaimana anggaran harian dikira?"), t("Bajet harian menggunakan baki fleksibel yang dibiayai selepas bil dan simpanan.")],
     [t("Boleh mula di tengah bulan?"), t("Boleh. Masukkan baki hari ini dan tarikh gaji seterusnya untuk menganggarkan belanja harian selepas menolak bil dan wang yang ingin diketepikan.")],
+    [t("Perlu masukkan baki ASB?"),t("Tidak. Rekod caruman dan pilih dompet sumber. Baki dompet berkurang tanpa menambah belanja.")],
+    [t("Bagaimana dengan PayLater?"),t("Gunakan bil berubah. Masukkan anggaran dan sahkan amaun sebenar mengikut penyata.")],
     [t("Bila AI digunakan?"), t("Jika tersedia untuk akaun anda, AI hanya digunakan selepas anda memberikan persetujuan di Tetapan. Anda boleh mencatat belanja dan menyemak bajet tanpa AI.")],
     [t("Bagaimana bil berulang dikira?"), t("Bil yang dijadualkan muncul dalam senarai bil akan datang. Amaun hanya dikira sebagai perbelanjaan selepas anda mengesahkan rekod bayaran.")],
   ];
@@ -78,10 +81,7 @@ export default async function Home() {
             period: month,
             summary: <>
               {month === demo.period && <Link className="preview-safe" href="/demo#ringkasan">
-                <Icon name="calendar" size={22} />
-                <span>{t("Baki selamat dibelanjakan")} <b>{formatMyr(demo.plan.safe)}</b></span>
-                <span><strong>{formatMyr(demo.plan.daily)}</strong> {t("sehari hingga akhir bulan")}</span>
-                <Icon name="arrow" size={21} />
+                <DemoBalance demo={demo} linked />
               </Link>}
               <Summary level={3} period={month} totals={{
                 income, expense, net: new Decimal(income).minus(expense).toFixed(2),

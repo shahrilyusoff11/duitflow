@@ -1331,9 +1331,9 @@ async function processMessage(update: TelegramUpdate) {
 
 export async function processTelegramUpdate(update: TelegramUpdate) {
   // The Telegram client language helps during linking. Once linked, the
-  // connection's confirmed preference takes precedence (Malay by default).
+  // connection’s confirmed preference takes precedence.
   const sender = update.message?.from ?? update.callback_query?.from;
-  const initial = /^en(?:-|$)/i.test(sender?.language_code ?? "") ? "en" : "ms";
+  const initial = /^ms(?:-|$)/i.test(sender?.language_code ?? "") ? "ms" : "en";
   return withBotLanguage(initial, () => handleUpdate(update));
 }
 

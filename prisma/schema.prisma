@@ -49,6 +49,8 @@ model User {
   isDemo           Boolean  @default(false)
   suspended        Boolean  @default(false)
   accessVersion    Int      @default(0)
+  categoryAlerts String @default("exceeded") @db.VarChar(10)
+  savingEntries SavingEntry[]
   walletsEnabled   Boolean  @default(false)
   walletVersion    Int      @default(0)
   financialAccounts FinancialAccount[]
@@ -125,6 +127,8 @@ model Verification {
 }
 
 model Category {
+  icon String? @db.VarChar(24)
+  colour String? @db.VarChar(12)
   id              String          @id @default(cuid())
   userId          String
   name            String          @db.VarChar(80)
@@ -142,6 +146,8 @@ model Category {
 }
 
 model FinancialAccount {
+  snapshotOn DateTime? @db.Date
+  savingsOnly Boolean @default(false)
   id        String   @id @default(cuid())
   userId    String
   name      String   @db.VarChar(40)
@@ -167,6 +173,8 @@ model FinancialAccount {
 
 // Two endpoints represent an internal transfer, one represents a balance correction.
 model WalletMovement {
+  saving SavingEntry?
+  @@unique([id,userId])
   id         String   @id @db.Uuid
   userId     String
   fromId     String?
@@ -183,6 +191,7 @@ model WalletMovement {
 }
 
 model Transaction {
+  inOpening Boolean @default(false)
   financialAccountId String?
   financialAccount   FinancialAccount? @relation(fields: [financialAccountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
   @@index([userId, financialAccountId, occurredOn])
@@ -213,6 +222,7 @@ model Transaction {
 
 // One short-lived snapshot per user. It never contributes to finance queries.
 model TransactionUndo {
+  inOpening Boolean @default(false)
   financialAccountId String?
   financialAccount   FinancialAccount? @relation(fields: [financialAccountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
   userId               String            @id
@@ -321,6 +331,7 @@ model PaydayDecision {
 }
 
 model MonthlyPlan {
+  inheritSalary Boolean @default(false)
   // period is the stable budget label. Both dates null selects calendar mode.
   cycleStart DateTime? @db.Date
   cycleEnd   DateTime? @db.Date
@@ -451,7 +462,35 @@ model Budget {
   @@index([userId, year, month])
 }
 
+model SavingEntry {
+  id String @id @db.Uuid
+  userId String
+  goalId String?
+  label String @db.VarChar(80)
+  day DateTime @db.Date
+  amount Decimal @db.Decimal(12, 2)
+  movementId String? @unique @db.Uuid
+  reused Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movement WalletMovement? @relation(fields: [movementId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
+  @@unique([movementId, userId])
+  @@index([userId, day])
+}
+
+model BillStatement {
+  userId String
+  billId String
+  dueOn DateTime @db.Date
+  amount Decimal @db.Decimal(12, 2)
+  bill RecurringBill @relation(fields: [billId,userId], references: [id,userId], onDelete: Cascade)
+  @@id([userId,billId,dueOn])
+}
+
 model RecurringBill {
+  variable Boolean @default(false)
+  statements BillStatement[]
+  @@unique([id,userId])
   financialAccountId String?
   financialAccount   FinancialAccount? @relation(fields: [financialAccountId, userId], references: [id, userId], onDelete: NoAction, onUpdate: NoAction)
   id           String          @id @default(cuid())

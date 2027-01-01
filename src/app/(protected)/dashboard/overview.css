@@ -54,47 +54,11 @@
   .dashboard-page .net-panel .mini-trend { width: 27%; }
   .dashboard-page .mini-trend polygon { display: block; }
   .dashboard-page .mini-trend polyline { stroke-width: 2.5; }
-  .month-overview:has(.daily-allowance + .overview-wallets) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.26fr);
-    column-gap: var(--dashboard-gap);
-  }
   .month-overview > :is(.summary-grid, .partial-records, .dashboard-shortcuts) { grid-column: 1 / -1; }
-  .month-overview :is(.daily-allowance, .overview-wallets) { min-width: 0; margin-top: var(--dashboard-gap); }
-  .month-overview .partial-records:not([open]) ~ .overview-wallets { margin-top: 0; }
+  .month-overview .daily-allowance { min-width: 0; margin-top: var(--dashboard-gap); }
   .month-overview .daily-allowance { padding: 12px 16px; gap: 10px; }
-  .month-overview:has(.overview-wallets details[open]) .daily-allowance { align-self: start; }
   .month-overview .allowance-copy { font-size: 15px; }
   .month-overview .daily-allowance strong { max-width: 40%; font-size: clamp(19px, 1.65vw, 26px); }
-  .overview-wallets { container-type: inline-size; }
-  .wallet-strip {
-    display: flex;
-    height: 100%;
-    overflow: hidden;
-    border: var(--outline);
-    border-radius: 16px;
-    background: var(--surface);
-  }
-  .wallet-strip a {
-    flex: 1 1 auto; min-width: 0; padding: 10px clamp(10px, 2.3cqi, 20px);
-    align-content: center; overflow-wrap: anywhere;
-  }
-  .wallet-strip a:first-child { background: var(--mint); }
-  .wallet-strip a + a { border-left: 1px solid var(--line); }
-  .wallet-strip a:hover { background: var(--sand); }
-  .wallet-strip a:focus-visible { outline-offset: -4px; border-radius: 14px; }
-  .wallet-strip span { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; }
-  .wallet-strip strong { display: block; margin-top: 2px; font: 750 clamp(16px, 3.25cqi, 20px)/1.2 var(--display); }
-  .wallet-strip a.inline-link { flex: none; min-width: 44px; justify-content: center; }
-  @container (max-width: 560px) {
-    .wallet-strip .inline-link span { display: none; }
-  }
-  @container (max-width: 465px) {
-    .wallet-strip span svg { display: none; }
-  }
-  .overview-wallets details { background: var(--surface); border: var(--outline); border-radius: 16px; }
-  .overview-wallets details summary { min-height: 66px; border-radius: 15px; }
-  .overview-wallets details[open] summary { border-radius: 15px 15px 0 0; }
-  .overview-wallets details a:hover { background: var(--sand); }
 }
 @media (min-width: 1025px) and (max-width: 1250px) {
   .month-overview .allowance-icon { display: none; }
@@ -102,21 +66,6 @@
   .month-overview .allowance-copy { font-size: 14px; }
   .dashboard-page .summary-grid h2 svg { width: 24px; height: 24px; padding: 3px; }
 }
-@media (max-width: 1024px) {
-  .overview-wallets { margin-top: 8px; border-radius: 12px; background: var(--sand); }
-  .overview-wallets a.mobile-only { display: flex; }
-}
-.overview-wallets :where(summary, details a, a.mobile-only) {
-  align-items: center; min-height: 44px; gap: 8px;
-  padding: 6px 12px; font-size: 13px; font-weight: 650; overflow-wrap: anywhere;
-}
-.overview-wallets details :is(summary, a) { display: flex; }
-.overview-wallets :is(summary, a.mobile-only) { background: var(--mint); border-radius: 12px; list-style: none; }
-.overview-wallets summary::-webkit-details-marker { display: none; }
-.overview-wallets [open] summary > svg { transform: rotate(180deg); }
-.overview-wallets details a + a { border-top: 1px solid var(--line); }
-.overview-wallets :is(details, a.mobile-only) span { display: flex; align-items: center; gap: 6px; }
-.overview-wallets :is(details, a.mobile-only) strong { margin-left: auto; font-size: 15px; text-align: right; }
 .dashboard-shortcuts {
   display: flex;
   align-items: center;

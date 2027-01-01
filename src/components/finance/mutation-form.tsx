@@ -23,7 +23,7 @@ export function MutationForm({ operation, id, version, label, destructive = fals
     onReset={(event) => {
       // A rejected submission should keep the draft, including the dependent category.
       if (!state.ok) event.preventDefault();
-      else if (transactionEntry) setFieldsVersion((version) => version + 1);
+      else if (transactionEntry||operation==="createCategory") setFieldsVersion((version) => version + 1);
     }}>
     <input type="hidden" name="operation" value={operation} />
     {id && <input type="hidden" name="id" value={id} />}
@@ -33,8 +33,8 @@ export function MutationForm({ operation, id, version, label, destructive = fals
       <Fragment key={fieldsVersion}>{children}</Fragment>
       <PaymentReview match={state.match} billId={state.billId} />
       {destructive && !confirmed ? <button type="button" className="danger" onClick={() => setConfirmed(true)}>{label ?? t("Simpan")}</button> : <>
-        {destructive && <p>{operation === "deleteTransaction" ? t("Padam transaksi ini? Anda boleh pulihkan pemadaman terakhir dalam 60 saat.") : t("Padam rekod ini secara kekal?")} <button type="button" onClick={() => setConfirmed(false)}>{t("Batal")}</button></p>}
-        <button className={destructive ? "danger" : "button"} type="submit">{pending ? destructive ? t("Memadam…") : t("Menyimpan…") : destructive ? t("Sahkan padam") : label ?? t("Simpan")}</button>
+        {destructive && <p>{operation==="statement"?t("Sahkan perubahan jadual ini?"):operation === "deleteTransaction" ? t("Padam transaksi ini? Anda boleh pulihkan pemadaman terakhir dalam 60 saat.") : t("Padam rekod ini secara kekal?")} <button type="button" onClick={() => setConfirmed(false)}>{t("Batal")}</button></p>}
+        <button className={destructive ? "danger" : "button"} type="submit">{pending ? destructive ? t("Memadam…") : t("Menyimpan…") : destructive ? operation==="statement"?t("Sahkan"):t("Sahkan padam") : label ?? t("Simpan")}</button>
       </>}
     </fieldset>
     {state.message && !pending && <p id={feedbackId} role={state.ok ? "status" : "alert"} className={state.ok ? "form-success" : "form-error"}>

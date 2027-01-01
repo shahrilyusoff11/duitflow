@@ -105,11 +105,12 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
       const end = paymentDay(today, today.getUTCDate(), 12);
       const dates = billsDueBetween(bill, today, end);
       const count = dates.length;
-      const first = (await amountsDue(tx,userId,[bill])).get(bill.id)!;
+      const due = await amountsDue(tx,userId,[bill]);
+      const first = due.get(bill.id)!;
       const partial = dates.some(d => d.getTime() === bill.nextDueOn.getTime()) && !first.eq(bill.amount);
-      const total = partial ? bill.amount.times(count-1).plus(first) : bill.amount.times(count);
+      const total = dates.reduce((sum,d) => sum.plus(due.atDate(bill,d)),new Decimal(0));
       return [botText("Jika hentikan {0} hari ini, potensi penjimatan 12 bulan ialah {1}.", bill.name, money(total)),
-        partial ? botText("Baki bil semasa {0}. Bayaran berikutnya mengikut jadual.",money(first)) : botText("{0} bayaran × {1} mengikut jadual mulai {2}. Tunggakan dan caj pembatalan tidak termasuk.", count, money(bill.amount), date),
+        partial || bill.variable ? botText("Baki bil semasa {0}. Bayaran berikutnya mengikut jadual.",money(first)) : botText("{0} bayaran × {1} mengikut jadual mulai {2}. Tunggakan dan caj pembatalan tidak termasuk.", count, money(bill.amount), date),
         botText("Ini simulasi sahaja. Langganan dan jadual bil masih aktif.")].join("\n");
     }
     const purchase = request.kind === "purchase" ? request.amount : undefined;
@@ -136,10 +137,12 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
     const integrated = label && await readIntegrated(tx, userId, label, date);
     if (integrated) {
       const after = new Decimal(integrated.projected).minus(purchase ?? 0);
+      const available = Decimal.min(integrated.everyday, new Decimal(integrated.liquid).plus(integrated.flexibleLeft)
+        .minus(integrated.unlinked).minus(purchase ?? 0), after.plus(integrated.flexibleLeft));
       return [monthlyBreakdown(integrated, true),
         purchase && botText("Simulasi belian di luar bajet · {0}", formatMyr(purchase)),
         botText("Baki bebas dijangka {0}", money(after)),
-        botText(integrated.cycle ? "Sehingga {0} sehari hingga akhir kitaran." : "Sehingga {0} sehari hingga akhir bulan.", formatMyr(dailyAmount(after, integrated.days)))].filter(Boolean).join("\n");
+        botText(integrated.cycle ? "Sehingga {0} sehari hingga akhir kitaran." : "Sehingga {0} sehari hingga akhir bulan.", formatMyr(dailyAmount(available, integrated.days)))].filter(Boolean).join("\n");
     }
     const { start, end, days } = payWindow(date, memory.payday ?? 1);
     const totals = await tx.transaction.groupBy({

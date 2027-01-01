@@ -67,8 +67,9 @@ test("Malay landing page supports keyboard navigation and working section links"
   const net = page.locator(".net-panel .metric-amount");
   const safe = page.locator(".preview-safe");
   await expect(safe).toHaveAttribute("href", "/demo#ringkasan");
-  await expect(safe).toContainText("RM 1,074.60");
-  await expect(safe).toContainText("RM 67.16");
+  await expect(safe.locator("dd").first()).toHaveText("RM 4,074.50");
+  await expect(safe).toContainText("RM 184.50");
+  await expect(safe).toContainText("RM 11.53");
   await expect(net).toHaveText("RM 3,104.50");
   await preview.getByRole("button", { name: "Jun 2026" }).press("Enter");
   await expect(safe).toHaveCount(0);

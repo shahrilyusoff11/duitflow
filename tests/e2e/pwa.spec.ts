@@ -106,7 +106,8 @@ test("offline launch discloses no records and reconnecting rechecks authenticati
   const response = await page.reload();
   expect(response?.fromServiceWorker()).toBe(true);
   expect(response?.status()).toBe(503);
-  await expect(page.getByRole("heading")).toHaveText("Tiada sambungan internet");
+  await expect(page.getByRole("heading")).toHaveText("You’re offline");
+  await expect(page.locator("body")).toContainText("Tiada sambungan internet");
   await expect(page.locator("body")).not.toContainText(/RM|Aina|7\.90/);
   expect(await page.evaluate(() => caches.keys())).toEqual([]);
   expect(await page.evaluate(() => fetch("/api/profile").then(() => "response", () => "network error"))).toBe("network error");

@@ -20,8 +20,8 @@ async function BillDueList({ rows, today }: { rows: BillForecast["occurrences"];
         <div className="bill-due-name"><strong>{bill.name}</strong>
           <span>{days === 0 ? t("Hari ini") : days === 1 ? t("Esok") : t("{0} hari lagi", days)}</span>
         </div>
-        <strong className="bill-due-amount"><PrivateAmount>{formatMyr(bill.amount)}</PrivateAmount></strong>
-        {bill.canPay && <Link className="bill-payment" href={`/bills/${bill.id}/payment`} aria-label={t("Rekod bayaran {0}", bill.name)}>{t("Rekod")}</Link>}
+        <strong className="bill-due-amount">{bill.estimated && <small>{t("Anggaran")} · </small>}<PrivateAmount>{formatMyr(bill.amount)}</PrivateAmount></strong>
+        {bill.canPay && <Link data-review-bill={bill.id} className="bill-payment" href={`/bills/${bill.id}/payment`} aria-label={t("Rekod bayaran {0}", bill.name)}>{t("Rekod")}</Link>}
       </li>;
     })}
   </ul>;

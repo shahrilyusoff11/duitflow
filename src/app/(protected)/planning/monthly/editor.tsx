@@ -351,7 +351,9 @@ function Editor({ data: original, today, initial, carry, clear, onSave, saved, a
             <label>{t("Gaji bersih")} <span>RM <AmountInput aria-label={t("Gaji bersih (MYR)")} inputMode="decimal" maxLength={80} value={draft.salary}
               aria-invalid={!!draft.salary.trim() && !amountValue(draft.salary)} placeholder={t("Pilihan")} onChange={e => change({ ...draft, salary: e.target.value })} /></span></label>
             <p className="month-normal">{t("Gaji pilihan. Masukkan nama item dan amaun. Tekan Enter untuk baris baharu.")}</p>
-            {report && !draft.salary && report.salary !== "0.00" && <p>{t("Tanpa gaji di sini, anggaran menggunakan Pelan gaji atau pendapatan direkod.")} <Money value={report.salary} /></p>}
+            {report && !draft.salary && report.salary !== "0.00" && <p>{data.activity.salary?t("Daripada gaji biasa"):t("Daripada pendapatan direkod")} · <Money value={report.salary} /></p>}
+            {report && !draft.salary && data.activity.template && !data.activity.salary && <button type="button" className="inline-link" onClick={()=>change({...draft,salary:data.activity.template!})}>{t("Gunakan gaji biasa")} · <Money value={data.activity.template}/></button>}
+            {report && report.carry!=="0.00" && <p>{t("Baki dibawa")} · <Money value={report.carry}/></p>}
           </div>
           {draft.groups.map((g, index) => {
             const groupNumber = index + (loose ? 0 : 1);
@@ -393,7 +395,7 @@ function Editor({ data: original, today, initial, carry, clear, onSave, saved, a
                 {(!g.saving || report) && <button className="monthly-connect-button" type="button" aria-haspopup="dialog"
                   aria-label={t("Sambungkan kumpulan {0}", groupNumber)} data-connected={connections > 0}
                   onClick={() => setConnecting(index)}>
-                  <Icon name="link" size={16} />{t("Sambungkan")}
+                  <Icon name="link" size={16} />{t("Kategori dikongsi")}
                   {connections > 0 && <span>{connections}</span>}
                 </button>}
               </div></>}

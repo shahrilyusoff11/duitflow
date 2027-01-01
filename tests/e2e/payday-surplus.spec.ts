@@ -15,7 +15,8 @@ for (const choice of ["budget", "goal", "wallet"]) {
     const confirm = dialog.getByRole("button", { name: "Sahkan pilihan" });
     await expect(card).toContainText("RM 180.50");
     await expect(page.locator(".payday-link")).toHaveCount(0);
-    await expect(page.locator(".balance-main")).toContainText("RM 200.00");
+    await expect(page.locator(".balance-main")).toContainText("RM 1,680.50");
+    await expect(page.locator(".balance-estimates")).toContainText("RM 200.00");
     if (choice === "budget") {
       await page.screenshot({ path: info.outputPath("payday-card.png"), scale: "css", animations: "disabled" });
       await page.getByRole("button", { name: "Sembunyi amaun" }).click();
@@ -51,7 +52,7 @@ for (const choice of ["budget", "goal", "wallet"]) {
     await expect(page.locator(".payday-saved")).toBeVisible();
     await page.reload();
     await expect(card).toHaveCount(0);
-    await expect(page.locator(".balance-main")).toContainText(choice === "budget" ? "RM 380.50" : "RM 200.00");
+    await expect(page.locator(".balance-estimates")).toContainText(choice === "budget" ? "RM 380.50" : "RM 200.00");
     await expect(page.locator(".overview-wallets")).toContainText("RM 1,680.50");
     await expect(page.locator(".flow-income")).toContainText("RM 1,500.00");
     if (choice === "goal") {

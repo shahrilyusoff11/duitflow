@@ -1,5 +1,31 @@
 # Decisions
 
+## 2027-01-02 — Personal finance workflows
+
+- Owner approved local implementation of the [finance review](FINANCE_UX_REVIEW.md).
+  Use an additive migration. Preserve the signup trigger and existing wallet
+  links. New budgets use salary templates only when applied. Preserve legacy
+  implicit salary use on previously integrated plans.
+- Keep balance snapshots, recorded income and budget allocations distinct.
+  A wallet snapshot covers earlier dates. Same-day inclusion is explicit.
+  Keep contributions outside expense totals. Store reversals against a
+  contribution ID and preserve previously linked wallet transfers.
+- Put the spending wallet total first on the current Dashboard. Show
+  the unused flexible allocation, one funded daily suggestion and unallocated
+  balance separately. The one-off balance until payday takes priority for
+  the daily suggestion. Keep current wallet totals out of historical reports.
+- Key statement prices by owner, bill and scheduled date. Keep scheduled
+  dates separate from cash dates. Do not replace a future estimate with
+  this month's payment. Use funded everyday cash for the daily estimate.
+- New web visitors and Telegram links start in English. Keep existing
+  language choices and stored text. Dashboard warnings default to limits
+  reached. Users can hide them or include threshold warnings.
+- Reset and deletion operate on the signed-in owner in a serializable
+  transaction. Review counts, session freshness, user access and system
+  settings again before acting. Retain system controls and global update
+  deduplication. Prevent deletion of the only administrator while sign-up
+  is closed or maintenance is active. Neither operation affects GitHub.
+
 ## 2026-12-30 — Per-budget pay cycles
 
 The owner requested a choice of calendar month or variable paydays for

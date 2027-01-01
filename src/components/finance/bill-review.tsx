@@ -26,7 +26,7 @@ export function PaymentReview({ match, billId }: Review) {
 
 // Shared by the bill page and the monthly editor. The native amount field
 // keeps its own privacy mask and keyboard behaviour.
-export function Settlement({ expected, outstanding }: { expected: string; outstanding: string }) {
+export function Settlement({ expected, outstanding, variable=false }: { expected: string; outstanding: string; variable?:boolean }) {
   const t = useTranslations();
   const ref = useRef<HTMLDivElement>(null);
   const [value, setValue] = useState(outstanding);
@@ -47,8 +47,8 @@ export function Settlement({ expected, outstanding }: { expected: string; outsta
         <option disabled value="">{t("Pilih sebab perbezaan")}</option>
         {delta.lt(0) && <option value="discount">{t("Diskaun bulan ini · selesai")}</option>}
         {delta.lt(0) && <option value="partial">{t("Bayaran sebahagian · kekalkan baki")}</option>}
-        {expected === outstanding && <option value="permanent">{t("Harga baharu kekal · ubah bil seterusnya")}</option>}
-        <option value="other">{t("Lain-lain · selesai untuk bulan ini")}</option>
+        {!variable && expected === outstanding && <option value="permanent">{t("Harga baharu kekal · ubah bil seterusnya")}</option>}
+        <option value="other">{variable?t("Amaun sebenar penyata ini"):t("Lain-lain · selesai untuk bulan ini")}</option>
       </select>
     </label>}
   </div>;

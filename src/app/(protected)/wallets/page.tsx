@@ -30,6 +30,9 @@ export default async function WalletsPage({ searchParams }: { searchParams: Sear
     <label>{t("Jenis dompet")}<select name="kind" defaultValue={row?.kind}>
       {Object.entries(kinds).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
     </select></label>
+    <label>{t("Kegunaan")}<select name="purpose" defaultValue={row?.savingsOnly ? "savings":"daily"}>
+      <option value="daily">{t("Belanja harian")}</option><option value="savings">{t("Simpanan sahaja")}</option>
+    </select></label>
   </>;
   const note = <label>{t("Catatan (pilihan)")}<input name="note" maxLength={120} /></label>;
   const options = book.rows.map(row => <option key={row.id} value={row.id}>{row.name}</option>);
@@ -60,7 +63,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Sear
             <div><small>{kinds[row.kind as keyof typeof kinds]}{row.isDefault && <> · {t("Dompet utama")}</>}</small><h2>{row.name}</h2></div>
             <strong data-negative={row.balance.startsWith("-")}><PrivateAmount>{formatMyr(row.balance)}</PrivateAmount></strong>
           </header>
-          <p>{t("Baki permulaan")} · <PrivateAmount>{formatMyr(row.opening)}</PrivateAmount></p>
+          <p>{row.snapshotOn ? t("Baki semasa")+" · "+displayDate(row.snapshotOn,t.locale) : t("Baki permulaan")} · <PrivateAmount>{formatMyr(row.opening)}</PrivateAmount></p>
           <Link className="inline-link" href={ledgerHref({ walletId: row.id })}>{t("Lihat transaksi")} <Icon name="outward" size={16} /></Link>
           <details>
             <summary>{t("Semak dan laraskan baki")}</summary>
@@ -80,9 +83,9 @@ export default async function WalletsPage({ searchParams }: { searchParams: Sear
           <h2>{t("Pindahan dan pelarasan")}</h2>
           <p>{t("Memadam rekod membalikkan kesannya pada baki.")}</p>
           {book.history.map(m => <details key={m.id}>
-            <summary>{m.from && m.to ? m.from + " → " + m.to : (m.from ?? m.to) + " · " + t("Pelarasan")} · <PrivateAmount>{!m.to ? "−" : !m.from ? "+" : ""}{formatMyr(m.amount)}</PrivateAmount></summary>
+            <summary>{m.from && m.to ? m.from + " → " + m.to : (m.from ?? m.to) + " · " + (m.saving?t("Simpanan"):t("Pelarasan"))} · <PrivateAmount>{!m.to ? "−" : !m.from ? "+" : ""}{formatMyr(m.amount)}</PrivateAmount></summary>
             <p>{displayDate(m.date, t.locale)} {m.note}</p>
-            <WalletForm operation="reverse" id={m.id} label={t("Padam rekod")} danger />
+            {m.saving ? <Link href="/planning?tab=goals#contributions">{t("Sejarah caruman")}</Link> : <WalletForm operation="reverse" id={m.id} label={t("Padam rekod")} danger />}
           </details>)}
           <div className="wallet-buttons">
             {page > 1 && <Link href={`/wallets?page=${page - 1}#history`}>{t("Sebelumnya")}</Link>}
@@ -106,6 +109,11 @@ export default async function WalletsPage({ searchParams }: { searchParams: Sear
           <p>{t("Gunakan nama ringkas tanpa nombor akaun. Baki permulaan tidak dikira sebagai pendapatan.")}</p>
           <WalletForm operation="create" label={t("Simpan dompet")}>
             {fields()}
+            <label>{t("Jenis baki")}<select name="basis">
+              <option value="current">{t("Baki semasa")} · {displayDate(book.today,t.locale)}</option>
+              <option value="opening">{t("Baki sebelum transaksi pertama")}</option>
+            </select></label>
+            <p>{t("Baki semasa merangkumi rekod sebelum hari ini. Jika gaji hari ini sudah masuk, tandakan semasa merekodnya.")}</p>
             <label>{t("Baki permulaan (MYR)")}<AmountInput name="opening" inputMode="decimal" maxLength={80} placeholder="0.00" /></label>
           </WalletForm>
         </section>

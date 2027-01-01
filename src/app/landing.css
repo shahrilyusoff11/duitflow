@@ -27,15 +27,8 @@
 .preview-months button:hover { background: var(--sand); }
 .preview-months button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 .preview-layout > [aria-live], .preview-footer { grid-column: 1 / -1; }
-.preview-safe {
-  display: flex; align-items: center; gap: 12px; padding: 14px 20px; margin-bottom: 16px;
-  background: var(--surface); border: var(--outline); border-radius: 18px; font-weight: 600;
-}
-.preview-safe:hover { box-shadow: var(--shadow); }
-.preview-safe b, .preview-safe strong { font: 800 23px/1.2 var(--display); letter-spacing: -.03em; vertical-align: middle; }
-.preview-safe b { margin-left: 8px; }
-.preview-safe strong { color: var(--green); margin-right: 4px; }
-.preview-safe span + span { margin-left: auto; }
+.preview-safe { display: block; border-radius: 20px; }
+.preview-safe:hover .demo-balance div:first-child dt { text-decoration: underline; }
 .preview-footer { justify-content: space-between; margin-top: -10px; }
 .preview-footer > span { color: var(--muted); font-size: 14px; }
 .how, .faq { padding-block: clamp(56px, 7vw, 100px); }
@@ -93,8 +86,6 @@
   .site-header .button { padding-inline: 16px; }
 }
 @media (max-width: 990px) {
-  .preview-safe { font-size: 14px; padding: 12px 16px; }
-  .preview-safe b, .preview-safe strong { font-size: 19px; }
   .hero-actions { gap: 16px; }
   .hero-actions .button { padding: 13px 17px; font-size: 15px; gap: 9px; }
   .hero-secondary { font-size: 14px; gap: 6px; }
@@ -109,13 +100,6 @@
   .hero-art { width: min(84%, 360px); }
   .preview-layout { grid-template-columns: minmax(0,1fr); gap: 18px; }
   .preview-title { justify-content: space-between; }
-  .preview-safe { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; font-size: 13px; }
-  .preview-safe span { grid-column: 1; }
-  .preview-safe span + span { margin: 0; }
-  .preview-safe b { display: block; font-size: 25px; margin: 2px 0; }
-  .preview-safe strong { font: 800 14px var(--dm); }
-  .preview-safe svg:first-child { display: none; }
-  .preview-safe svg:last-child { grid-area: 1 / 2 / 3; }
   .preview-months button { min-width: 0; min-height: 40px; }
   .preview-footer { margin-top: 0; }
   .preview-footer .inline-link, .preview-footer > span { font-size: 13px; }

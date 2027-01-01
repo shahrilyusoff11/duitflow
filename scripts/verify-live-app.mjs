@@ -19,7 +19,7 @@ try {
   assert.equal(new URL(page.url()).pathname, "/sign-in");
   assert.equal((await context.request.get(`${baseURL}/api/profile`)).status(), 401);
   console.log("Anonymous dashboard redirects to sign-in; profile returns HTTP 401: PASS");
-  const disabled = await page.getByRole("button", { name: "Teruskan dengan GitHub" }).isDisabled();
+  const disabled = await page.getByRole("button", { name: /^(Continue with GitHub|Teruskan dengan GitHub)$/ }).isDisabled();
   console.log(disabled ? "Real GitHub OAuth verification: pending provider credentials" : "GitHub button available; external consent/login not attempted by this read-only check");
   assert.equal(errors.length, 0);
   console.log("Browser runtime errors: 0");

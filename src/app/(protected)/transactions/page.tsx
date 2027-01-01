@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { WalletSelect } from "@/components/finance/wallet-select";
 import { PrivateAmount } from "@/components/finance/privacy";
 import { getTranslations } from "@/lib/i18n/server";
@@ -32,6 +33,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const wallet = filters.walletId ? (await getWalletOptions(user.id)).choices.find(w => w.id === filters.walletId) : null;
   if (filters.walletId && !wallet) return <p role="alert">{t(invalidFiltersMessage)} <Link href="/transactions">{t("Tetapkan semula")}</Link></p>;
   const [categories, result] = await Promise.all([listEntryCategories(user.id), listTransactions(user.id, filters)]);
+  const pages=Math.max(1,Math.ceil(result.total/result.pageSize));
+  if(result.page>pages)redirect(ledgerHref({...filters,page:pages}));
   const category = categories.find((row) => row.id === filters.categoryId);
   if (filters.categoryId && (!category || (filters.type && category.transactionType !== filters.type))) {
     return <p role="alert">{t(invalidFiltersMessage)} <Link className="text-link" href="/transactions">{t("Tetapkan semula")}</Link></p>;
@@ -98,7 +101,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
               active.length > 0 && <Link className="text-link" href="/transactions#rekod">{t("Papar semua transaksi")}</Link>}
           </div>}
         {(result.page > 1 || result.total > result.pageSize) && <nav className="records-pages" aria-label={t("Halaman transaksi")}>
-          <span>{t("Halaman")} {result.page}</span>
+          <span>{t("Halaman {0} daripada {1}",result.page,pages)} · {(result.page-1)*result.pageSize+1}–{Math.min(result.total,result.page*result.pageSize)} / {result.total}</span>
           {result.page > 1 && <Link href={ledgerHref({ ...filters, page: result.page - 1 })}>{t("Sebelumnya")}</Link>}
           {result.page * result.pageSize < result.total && <Link href={ledgerHref({ ...filters, page: result.page + 1 })}>{t("Seterusnya")}</Link>}
         </nav>}

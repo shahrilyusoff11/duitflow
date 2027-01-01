@@ -1,10 +1,11 @@
+import { dailyAmount } from "@/lib/finance/payday-balance";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { PrivateAmount } from "./privacy";
 import { getTranslations } from "@/lib/i18n/server";
 import { monthRange } from "@/lib/finance/dates";
 import { displayCycleDates } from "@/lib/finance/budget-period";
-import { dailyAmount } from "@/lib/finance/payday-balance";
+
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import type { IntegratedReport } from "@/lib/finance/monthly-read";
 import { MonthlyBreakdown } from "./monthly-breakdown";
@@ -31,8 +32,7 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
   const { pending, flexible } = openAllocations(plan);
   const categories = linkedLimits(plan);
   const dashboard = !!children;
-  const daily = demo && plan.days > 0 ? dailyAmount(new Decimal(plan.safe), plan.days) : plan.daily;
-  const primary = dashboard ? plan.closeAmount ?? plan.safe : plan.projected;
+  const daily = plan.daily;
   const breakdown = <MonthlyBreakdown plan={plan} t={t} pendingCount={pending.length} />;
   const adjustments = <div className="integrated-split">
     {!dashboard && <div><span>{t("Baki selamat dibelanjakan")}</span><b><Money value={plan.safe} /></b></div>}
@@ -57,12 +57,10 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
         : <Link className="inline-link" prefetch={false} href={href}>{t("Lihat bajet penuh")}<Icon name="arrow" size={16} /></Link>}
     </header>
     <div className="integrated-figures" data-dashboard={dashboard}>
-      {(!dashboard || demo) && <div className="integrated-hero" data-low={primary.startsWith("-")}>
-        <span>{dashboard ? plan.closeAmount !== null ? t("Baki akhir bulan") : t("Baki selamat dibelanjakan") : t("Baki bebas dijangka")}</span>
-        <strong><Money value={primary} /></strong>
+      {!dashboard && <div className="integrated-hero" data-low={plan.projected.startsWith("-")}>
+        <span>{t("Baki bebas dijangka")}</span>
+        <strong><Money value={plan.projected} /></strong>
         {showDaily && daily && <span><Money value={daily} /> {dailyLabel}</span>}
-        {dashboard && <div className="dashboard-projected">{t("Baki bebas dijangka")}
-          <b data-low={plan.projected.startsWith("-")}><Money value={plan.projected} /></b></div>}
       </div>}
       <div className="integrated-split">
         <div><b>{t("Gaji dirancang")}</b><b><Money value={plan.salary} /></b></div>

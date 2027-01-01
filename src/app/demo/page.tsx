@@ -8,6 +8,7 @@ import { Brand } from "@/components/brand";
 import { LanguageToggle } from "@/components/language";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Icon } from "@/components/icon";
+import { DemoBalance } from "@/components/finance/demo-balance";
 import { Summary } from "@/components/finance/summary";
 import { PlanningOverview } from "@/components/finance/planning-overview";
 import { MonthlyOverview } from "@/components/finance/monthly-overview";
@@ -32,7 +33,7 @@ export default async function DemoPage() {
   const projectTotal = project.reduce((total, row) => total.plus(row.amount), new Decimal(0));
   const calculations = [
     [t("Gaji dirancang"), plan.salary], [t("Komitmen tetap"), plan.committed],
-    [t("Bajet fleksibel"), plan.flexible], [t("Simpanan bulanan"), plan.savings], [t("Baki selamat dibelanjakan"), plan.safe],
+    [t("Bajet fleksibel"), plan.flexible], [t("Simpanan bulanan"), plan.savings], [t("Baki belum diperuntukkan"), plan.safe],
   ];
   return <>
     <a className="skip-link" href="#kandungan">{t("Langkau ke kandungan")}</a>
@@ -59,6 +60,7 @@ export default async function DemoPage() {
       </div>
       <section id="ringkasan" aria-labelledby="ringkasan-title" className="demo-section">
         <h2 className="section-title" id="ringkasan-title">{t("Ringkasan November 2026")} <small>{displayDate(demo.today, t.locale)}</small></h2>
+        <DemoBalance demo={demo} />
         <MonthlyOverview plan={plan} demo>
           <div className="demo-items">
             {plan.groups.map(group => <details key={group.name}>
@@ -85,7 +87,7 @@ export default async function DemoPage() {
           <dl>{calculations.map(([label, amount], index) => <div key={label}><dt>{label}</dt>
             <dd>{index > 0 && index < calculations.length - 1 && "− "}{formatMyr(amount)}</dd></div>)}</dl>
           <p>{t("Dalam contoh ini, belanja yang direkodkan sudah termasuk dalam peruntukan. Gaji yang dirancang kekal sama walaupun ada pendapatan sambilan.")}</p>
-          <p>{t("Bahagikan {0} dengan baki {1} hari termasuk hari ini. Anggarannya {2} sehari hingga akhir bulan.", formatMyr(plan.safe), plan.days, formatMyr(plan.daily))}</p>
+          <p>{t("Bajet harian menggunakan baki fleksibel yang dibiayai selepas bil dan simpanan.")} {t("Bahagikan {0} dengan baki {1} hari termasuk hari ini. Anggarannya {2} sehari hingga akhir bulan.", formatMyr(plan.everyday), plan.days, formatMyr(plan.daily))}</p>
         </details>
         <Summary totals={demo} period={demo.period} level={3} />
       </section>

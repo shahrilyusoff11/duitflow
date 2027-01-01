@@ -35,7 +35,7 @@ export async function monthlyAction(operation: "save" | "matches" | "source" | "
       for (const path of ["/transactions", "/wallets", "/bills"]) revalidatePath(path);
       revalidatePath("/bills/[id]/payment", "page");
     } else throw new Error("INVALID");
-    for (const path of ["/planning", "/dashboard", "/budgets", "/budgets/limits", "/budgets/history"]) revalidatePath(path);
+    for (const path of ["/planning", "/dashboard", "/budgets/income", "/budgets", "/budgets/limits", "/budgets/history"]) revalidatePath(path);
     return { saved: true };
   } catch (e) {
     if (e instanceof Error && e.message === "CYCLE_DATES") return { error: t("Pilih tempoh yang meliputi bulan ini. Gaji seterusnya mesti selepas tarikh mula.") };
@@ -45,6 +45,7 @@ export async function monthlyAction(operation: "save" | "matches" | "source" | "
     if (e instanceof Error && e.message === "SURPLUS_LIMIT") return { error: t("Amaun melebihi lebihan bulan ini.") };
     if (e instanceof Error && e.message === "GOAL_LIMIT") return { error: t("Amaun melebihi baki sasaran tabung.") };
     if (e instanceof AccessError) return { error: t("Sesi tidak sah. Sila log masuk semula.") };
+    if (e instanceof WalletError && e.code==="FUNDS") return { error: t("Baki dompet tidak mencukupi.") };
     if (e instanceof WalletError) return { error: t("Dompet berubah. Muat semula dan semak pilihan anda.") };
     if (e instanceof Error && e.message === "LINK_CONFLICT") return { error: t("Bil, hutang, tabung dan transaksi yang sama hanya boleh dipaut sekali dalam satu bulan.") };
     if (e instanceof Error && e.message === "SOURCE_EXISTS") return { error: t("Nama ini sudah digunakan. Pilih rekod sedia ada dalam pilihan item.") };

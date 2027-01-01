@@ -36,7 +36,7 @@ export default async function TransactionPage({ params, searchParams }: { params
     </header>
     <div className="detail-layout">
       <section className="account-card record-summary">
-        <CategoryMark name={transaction.categoryName} income={transaction.type === "INCOME"} />
+        <CategoryMark style={transaction} name={transaction.categoryName} income={transaction.type === "INCOME"} />
         <h2>{transaction.description}</h2>
         <strong data-flow={transaction.type}>{transaction.type === "INCOME" ? "+" : "−"}<PrivateAmount>{formatMyr(transaction.amount)}</PrivateAmount></strong>
         <dl>

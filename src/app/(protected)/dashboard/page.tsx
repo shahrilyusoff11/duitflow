@@ -24,7 +24,7 @@ import { BalanceRollover } from "./balance-rollover";
 import { PaydaySurplus } from "./payday-surplus";
 import { BudgetItems } from "./budget-items";
 import { MonthlyOverview } from "@/components/finance/monthly-overview";
-import { DashboardBalance } from "./dashboard-balance";
+import { DashboardBalance, WalletBalance } from "./dashboard-balance";
 import { SpendingInsights } from "./spending-insights";
 import "./activity.css";
 import "./overview.css";
@@ -51,7 +51,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const editPayday = (label: string) => <Link className="cycle-edit" href={"/budgets?month=" + label + "&arrival=edit#tempoh"}
     aria-label={t("Ubah tarikh gaji")} title={t("Ubah tarikh gaji")}><Icon name="edit" size={17} /></Link>;
   const overdueDebts = planning?.debts?.overdue ?? 0;
-  const warnings = budgets.filter(({ status }) => status !== "OK").length;
+  const warnings = dashboard.categoryAlerts==="hidden" ? 0 : budgets.filter(({ status }) =>
+    status==="EXCEEDED" || (dashboard.categoryAlerts==="all"&&status==="WARNING")).length;
+  const spendingWallets = wallets.rows.filter(row => !row.savingsOnly);
+  const wallet = planning && report !== "monthly" && spendingWallets.length > 0
+    ? { balance: wallets.spending, rows: spendingWallets }
+    : undefined;
+  const showPlan = integrated && !(planning && cycle && today < cycle.start);
+  const combineWallet = !!wallet && showPlan && integrated.closeAmount === null && integrated.days > 0;
   const hasTrend = dashboard.trend.some((row) => !new Decimal(row.income).isZero() || !new Decimal(row.expense).isZero());
   const hasSpending = dashboard.breakdown.length > 0;
   const nextBill = bills.occurrences[0];
@@ -60,33 +67,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const hasOverview = !!integrated || hasTrend || budgets.length > 0 || hasAlerts || bills.occurrences.length > 0;
   const summary = planning?.partialMonth
     ? <StartingSummary partial={planning.partialMonth} totals={dashboard} period={period} />
-    : <Summary totals={dashboard} period={period} linkRecords deposits={dashboard.calendarDeposits} />;
+    : <Summary totals={dashboard} period={period} linkRecords />;
   // Preserve the one-off starting balance and its calendar rollover.
-  const summaryFirst = !integrated && (!!planning?.partialMonth || !!planning?.paydayBalance || (!planning?.salary && !hasAlerts));
+  const summaryFirst = !wallet && !integrated && (!!planning?.partialMonth || !!planning?.paydayBalance || (!planning?.salary && !hasAlerts));
   const billLabel = bills.overdue ? t("{0} bil tertunggak", bills.overdue) :
     bills.occurrences.length === 1 && nextBill.dueOn === today ? t("1 bil hari ini") :
     bills.occurrences.length ? t("{0} bil akan datang", bills.occurrences.length) : t("Bil berulang");
-  const walletLinks = <>
-    {wallets.rows.map(w => <Link key={w.id} href={`/transactions?walletId=${encodeURIComponent(w.id)}`} prefetch={false}>
-      <span>{w.name}</span><strong><PrivateAmount>{formatMyr(w.balance)}</PrivateAmount></strong>
-    </Link>)}
-    <Link href="/wallets" className="inline-link" aria-label={t("Urus dompet")} title={t("Urus dompet")}>
-      <span>{t("Urus dompet")}</span> <Icon name="arrow" />
-    </Link>
-  </>;
-  const walletTotal = <>
-    <span><Icon name="wallet" />{t("Baki hari ini")}</span>
-    <strong>{wallets.rows.length ? <PrivateAmount>{formatMyr(wallets.total)}</PrivateAmount> : t("Tambah dompet pertama")}</strong>
-  </>;
-  const walletOverview = wallets.enabled && <section className="overview-wallets" aria-label={t("Dompet")}>
-    {wallets.rows.length <= 2 && <div className="wallet-strip desktop-only">
-      <Link href="/wallets">{walletTotal}</Link>{walletLinks}
-    </div>}
-    {wallets.rows.length ? <details className={wallets.rows.length <= 2 ? "mobile-only" : undefined}>
-      <summary>{walletTotal}<Icon name="chevron" size={16} /></summary>
-      {walletLinks}
-    </details> : <Link className="mobile-only" href="/wallets">{walletTotal}</Link>}
-  </section>;
+  const allowance = planning?.paydayBalance && !combineWallet ? <PaydayLink plan={planning.paydayBalance} />
+    : !integrated && planning?.salary ? <DailyAllowance salary={planning.salary} />
+    : !integrated && planning && !planning.paydayBalance && !planning.partialMonth && !planning.paydaySurplus
+      ? <PaydayLink plan={null} /> : null;
   const shortcuts = [
     { id: "bil", icon: "receipt", label: billLabel, alert: bills.overdue > 0 || billDueSoon },
     { id: "bajet", icon: warnings ? "alert" : "wallet", label: warnings ? t("{0} amaran bajet", warnings) : budgets.length ? t("{0} bajet", budgets.length) : dashboard.integrated ? t("Had Kategori") : t("Belum ada bajet"), alert: warnings > 0 },
@@ -108,31 +98,34 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       </div>
     </header>
     <div className="month-overview month-change" key={period}>
+      {wallet && !combineWallet && <div className="wallet-summary">
+        <WalletBalance wallet={wallet} />
+        {allowance}
+      </div>}
       {integrated && cycle && <section className="cycle-banner">
         <div className="cycle-info"><h2><Icon name="calendar" size={17} />
           {integrated.days ? t("Kitaran gaji aktif") : today < cycle.start ? t("Kitaran gaji akan datang") : t("Kitaran gaji tamat")}</h2>
           {integrated.closeAmount === null && editPayday(integrated.month)}
           <p>{displayCycleDates(cycle, t.locale)}{integrated.days > 0 && <> · {t("{0} hari berbaki", integrated.days)}</>}</p>
-          {integrated.days > 0 && !planning?.paydayBalance && <p>{t("Baki fleksibel")} <b><PrivateAmount>{formatMyr(integrated.flexibleLeft)}</PrivateAmount></b>
-            {" · "}<PrivateAmount>{formatMyr(new Decimal(integrated.flexibleLeft).div(integrated.days).toFixed(2, Decimal.ROUND_DOWN))}</PrivateAmount> {t("sehari")}</p>}
+
         </div>
         {payday && <div className="cycle-tools">
           <span>{t("Gaji pada {0}", cycleDate(payday))}</span>
           <Link href={"/budgets?month=" + integrated.month + "&arrival=1#tempoh"}>{t("Gaji dah masuk")}</Link>
         </div>}
       </section>}
-      {integrated && !(planning && cycle && today < cycle.start) && <DashboardBalance plan={integrated} showDaily={!planning?.paydayBalance} />}
+      {showPlan && <DashboardBalance plan={integrated} wallet={combineWallet ? wallet : undefined}
+        payday={planning?.paydayBalance} />}
       {ended && <div className="cycle-ended">
         <span>{t("Kitaran {0} sudah tamat.", cycleLabel(ended.month))}</span>
         <Link className="inline-link" href={"/budgets?month=" + ended.month + "&close=1"}>{t("Semak lebihan")} <Icon name="arrow" size={16} /></Link>
         {ended.month !== integrated?.month && editPayday(ended.month)}
       </div>}
       {summaryFirst && summary}
-      {planning?.paydayBalance && <PaydayLink plan={planning.paydayBalance} />}
+      {!wallet && allowance}
       {planning && <PaydaySurplus pending={planning.paydaySurplus} />}
-      {!integrated && planning?.salary && <DailyAllowance salary={planning.salary} />}
-      {!integrated && planning && !planning.salary && !planning.paydayBalance && !planning.partialMonth && !planning.paydaySurplus && <PaydayLink plan={null} />}
-      {!integrated && walletOverview}
+      {wallets.enabled && planning && !wallets.rows.length && report !== "monthly" &&
+        <Link className="inline-link wallet-create" href="/wallets"><Icon name="wallet" />{t("Tambah dompet pertama")}</Link>}
       <nav className={hasOverview ? "dashboard-shortcuts" : "dashboard-shortcuts mobile-only"} aria-label={t("Bahagian dashboard")}>
         {hasAlerts && <strong className="attention-title">{t("Perlu perhatian")}</strong>}
         {overdueDebts > 0 && <Link href={planningHref("debts")} data-alert="true">
@@ -148,7 +141,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         </Fragment>)}
       </nav>
       {!summaryFirst && summary}
-      {integrated && walletOverview}
       {integrated && <MonthlyOverview plan={integrated} openReport={report === "monthly"}>
           {dashboard.budgetActions && <BudgetItems month={integrated.month} cycle={cycle} today={today} categories={categories}
           closable={integrated.closable} surplusSaved={integrated.surplusSaved}
@@ -158,6 +150,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     <div className="dashboard-activity">
       <div className="dashboard-column">
         <RecentActivity hasCategories={categories.length > 0} rows={dashboard.recent} period={period} spendingDays={dashboard.spendingDays} />
+      {planning && <div className="df-compact"><Link href="/planning?tab=goals">{t("Caruman bulan ini")} · <b><PrivateAmount>{formatMyr(dashboard.calendarDeposits??"0.00")}</PrivateAmount></b></Link>
+        <Link className="inline-link" href="/planning?tab=goals#external">{t("Rekod simpanan")} <Icon name="arrow" size={16}/></Link></div>}
         {reachedGoal && <div className="goal-reached">
           <WalletMascot mood="celebrating" />
           <div><strong>{t("Sasaran simpanan tercapai!")}</strong><p><Link href={planningHref("goals")}>{t("Tabung")} →</Link></p></div>
@@ -187,7 +181,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
               {budgets.length || dashboard.integrated ? t("Urus bajet") : t("Tetapkan bajet")} <Icon name="arrow" size={16} />
             </Link>
           </header>
-          {budgets.length ? <div className="budget-items">{budgets.map((budget) =>
+          {budgets.length ? <details className="df-limits"><summary>{t("Lihat had kategori")} ({budgets.length})</summary><div className="budget-items">{budgets.map((budget) =>
             <section key={budget.id}>
               <h3><Link prefetch={false} href={budget.fromPlan && cycle ? ledgerHref({ ...periodDates(cycle), type: "EXPENSE", categoryId: budget.categoryId }) : categoryHref(period, budget.categoryId)}
                 aria-label={t("Semak perbelanjaan bajet {0}", t.category(budget.categoryName, budget.categoryId))}>
@@ -195,7 +189,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
               </Link></h3>
               <BudgetStatus budget={budget} compact />
             </section>
-          )}</div> : <div className="dashboard-empty empty-hint">
+          )}</div></details> : <div className="dashboard-empty empty-hint">
             <WalletMascot mood="planning" />
             <p>{dashboard.integrated ? t("Tetapkan had belanja mengikut kategori untuk memantau baki dan menerima amaran.") :
               t("Mulakan bajet dengan nama item dan amaun.")}</p>

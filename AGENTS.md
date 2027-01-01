@@ -100,7 +100,7 @@ is required for lint, tests, typecheck, generate, or build.
 
 ## Folder conventions
 
-- `src/app/`: App Router pages, layouts and route handlers. UI defaults to ms-MY.
+- `src/app/`: App Router pages, layouts and route handlers. UI defaults to en-MY and respects an explicit ms-MY preference.
 - `src/lib/i18n/`: Malay and English messages. Read the web language from the
   browser cookie and the Telegram language from the linked chat. Localise
   display labels only. Preserve stored user text, category IDs and amounts.

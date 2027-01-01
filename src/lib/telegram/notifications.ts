@@ -39,7 +39,7 @@ async function readUpcomingBills(tx: Tx, userId: string, start: Date, end: Date)
   });
   const due = await amountsDue(tx,userId,schedules);
   return schedules.flatMap((bill) => billsDueBetween(bill, start, end).map((nextDueOn) =>
-    ({ id: bill.id, name: bill.name, amount: nextDueOn.getTime() === bill.nextDueOn.getTime() ? due.get(bill.id)! : bill.amount, nextDueOn })))
+    ({ id: bill.id, name: bill.name, amount: due.atDate(bill,nextDueOn), nextDueOn })))
     .sort((a, b) => a.nextDueOn.getTime() - b.nextDueOn.getTime() || a.id.localeCompare(b.id));
 }
 

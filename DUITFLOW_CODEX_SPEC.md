@@ -2,7 +2,7 @@
 
 > **Purpose:** Primary implementation brief for an AI coding agent (Codex). Build a working, testable, documented MVP, not a UI mockup.
 >
-> **Language:** English for code, database names, commit messages and technical docs. User-facing UI and Telegram messages default to Bahasa Melayu (Malaysia), MYR currency, `Asia/Kuala_Lumpur` timezone.
+> **Language:** English for code, database names, commit messages and technical docs. The web UI and newly linked Telegram chats default to English (Malaysia), with Bahasa Melayu available, MYR currency, `Asia/Kuala_Lumpur` timezone.
 >
 > **Budget constraint.** Target **RM0/month** for hosting and database on free tiers. The owner authorized metered DeepSeek Flash inference on the existing API balance on 18 November 2026. Separate approval is required for top-ups, payment methods, paid upgrades and other paid services.
 
@@ -301,7 +301,7 @@ Browser (Next.js React UI)        Telegram User
 - Clean, modern, responsive (desktop and mobile).
 - Pages (Core): Landing (optional), Sign in, Dashboard, Transactions, Budgets, Settings / Telegram connection. Recurring Commitments only if built (Stretch).
 - Loading skeletons, error feedback, success toasts, accessible labels, keyboard navigation.
-- Default Bahasa Melayu labels (`ms-MY`) with an English option (`en-MY`).
+- Default English labels (`en-MY`) with a Bahasa Melayu option (`ms-MY`).
   Keep MYR and Malaysian dates in both languages. The browser and linked
   Telegram chat have independent choices.
 - **Demo mode (strongly preferred):** a seeded demo account with fake data only.
@@ -449,7 +449,8 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 - [ ] Confirm home screen installation, launch, GitHub sign-in and offline
   recovery on physical Android and iOS devices after release.
 
-- [x] The integrated Dashboard prioritises safe spending and a compact mobile breakdown. A past month's surplus can be saved from the Dashboard or the closing review. Local tests cover the remaining balance, goal limits, replay, reopening, cross-user access and Telegram unlinking. See [usage](README.md#bill-settlement-and-month-end).
+- [x] Local finance update on 2 January 2027. First visits use English with BM available. Verified a wallet snapshot plus salary, external and internal savings, matched transfers, owner isolation, reset rollback, category appearance, changing statements, successive payment reviews and an empty budget after removing the plan. See the [acceptance record](docs/STATUS.md).
+- [x] The current Dashboard leads with the spending wallet total, followed by the flexible budget left, suggested daily spend and unallocated balance. The breakdown explains the calculation on desktop and mobile. A past month's surplus can be saved from the Dashboard or the closing review. Local tests cover the remaining balance, goal limits, replay, reopening, cross-user access and Telegram unlinking. See [usage](README.md#bill-settlement-and-month-end).
 
 - [x] Integrated dashboard rows show standalone items and expandable groups, planned and actual amounts, balances and status. Local checks cover quick edits, receipts, partial bills, goal deposits, masking and two items sharing a category. Closed and stale plans reject quick edits.
 

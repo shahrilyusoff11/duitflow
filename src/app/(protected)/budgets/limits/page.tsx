@@ -111,6 +111,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
   if (!period) return <p role="alert">{t(invalidFiltersMessage)} <Link href="/budgets/limits">{t("Tetapkan semula")}</Link></p>;
   const plan = await getBudgetPlan(user.id, period);
   const { categories, budgets, available } = plan;
+  const styles = new Map(categories.map(category => [category.id, category]));
   const previous = shiftMonth(period, -1);
   return <div className="budget-page">
     <header className="workspace-heading">
@@ -135,7 +136,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
           {budgets.map((budget) => (
             <section className="budget-item" key={budget.id} id={`bajet-${budget.id}`} tabIndex={-1} aria-label={t("Bajet {0}", t.category(budget.categoryName, budget.categoryId))}>
               <header>
-                <h2><CategoryMark name={budget.categoryName} />{t.category(budget.categoryName, budget.categoryId)}</h2>
+                <h2><CategoryMark style={styles.get(budget.categoryId)} name={budget.categoryName} />{t.category(budget.categoryName, budget.categoryId)}</h2>
                 <Link className="inline-link" prefetch={false} href={budget.fromPlan && plan.integrated?.cycle
                   ? ledgerHref({ ...periodDates(plan.integrated.cycle), type: "EXPENSE", categoryId: budget.categoryId })
                   : categoryHref(period, budget.categoryId)}>

@@ -56,6 +56,7 @@ test("switch a saved January budget to a salary cycle, preserve its items and sw
   await expect(spent).toContainText("RM 35.00");
   await confirmDates.check();
   await save.click();
+  await expect(page.locator(".monthly-save")).toContainText("Perubahan disimpan.");
   await expect(save).toBeDisabled();
   await page.reload();
   await expect(mode).toHaveAttribute("aria-pressed", "false");
@@ -102,7 +103,7 @@ test("follow an active prior label and review an early payday without booking in
   await expect(page.locator(".monthly-save")).toContainText("Perubahan disimpan.");
   await page.goto("/dashboard");
   await expect(page.locator(".cycle-banner")).toContainText("3 hari berbaki");
-  await expect(page.locator(".cycle-banner")).toContainText("RM 106.66");
+  await expect(page.locator(".balance-estimates")).toContainText("RM 0.00");
   await page.screenshot({ path: info.outputPath("active-cycle.png"), scale: "css", animations: "disabled" });
   if (mobile) {
     await page.setViewportSize({ width: 320, height: 568 });

@@ -90,7 +90,7 @@ test("monthly note review, free editing, payment, comparison and a clean copy", 
   await expect(main.getByRole("heading", { name: "Monthly Budget", exact: true })).toBeVisible();
   await expect(label("Group 2 name")).toHaveValue("💰 Simpanan");
   await press("Connect group 1");
-  const settings = main.getByRole("dialog", { name: "Connect" });
+  const settings = main.getByRole("dialog", { name: "Shared category" });
   await expect(settings.getByLabel("Track group spending")).toBeVisible();
   await page.keyboard.press("Escape");
   await fits();
@@ -117,7 +117,7 @@ test("monthly links require acceptance and only integrated months appear on the 
   await main.getByLabel("Nota bajet").fill("Gaji RM 900\n🍲 Cafe\n- Makan: RM 110\n💰 Simpanan\n- Trip: RM 45");
   await click("Semak nota");
   await click("Guna dalam draf");
-  const dialog = main.getByRole("dialog", { name: "Sambungkan" });
+  const dialog = main.getByRole("dialog", { name: "Kategori dikongsi" });
   const meal = main.getByLabel("Sambungkan item Makan");
   await expect(meal).toHaveCount(0);
   await expect(main.getByLabel("Jejak belanja kumpulan")).toHaveCount(0);
@@ -212,7 +212,7 @@ test("group tracking and individual connections stay separate and reversible", a
   if (mobile) await page.setViewportSize({ width: 320, height: 645 });
   const main = page.getByRole("main");
   const click = (name: string) => main.getByRole("button", { name, exact: true }).click();
-  const dialog = main.getByRole("dialog", { name: "Sambungkan" });
+  const dialog = main.getByRole("dialog", { name: "Kategori dikongsi" });
   const group = dialog.getByLabel("Jejak belanja kumpulan");
   const drink = dialog.getByLabel("Sambungkan item Jus");
   await page.goto("/planning?tab=monthly&month=2025-08");

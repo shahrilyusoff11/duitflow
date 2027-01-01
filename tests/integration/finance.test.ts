@@ -6,11 +6,16 @@ import type { PrismaClient } from "../../src/generated/prisma/client";
 
 const context = vi.hoisted(() => ({ requestHeaders: new Headers(), auth: undefined as DuitFlowAuth | undefined, database: undefined as PrismaClient | undefined }));
 vi.mock("server-only", () => ({}));
-vi.mock("next/headers", () => ({ headers: async () => context.requestHeaders, cookies: async () => new Map() }));
+vi.mock("next/headers", () => ({ headers: async () => context.requestHeaders, cookies: async () => new Map([["duitflow-language",{value:"ms"}]]) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getAuth: () => context.auth }));
 vi.mock("@/lib/db", () => ({ getDatabase: () => context.database }));
 
+import { projectMonth } from "../../src/lib/finance/monthly-projection";
+import { dailyAmount } from "../../src/lib/finance/payday-balance";
+import { Decimal } from "../../src/lib/finance/money";
+import { monthlyMessage } from "../../src/lib/telegram/monthly";
+import { accountReview, clearAccountData, saveAlerts } from "../../src/lib/finance/account-data";
 import * as finance from "../../src/lib/finance/dal";
 import { decidePayday, updateCycle } from "../../src/lib/finance/monthly-plan";
 import { closeMonth, editMonthlyItem, getMonthlyPlan, monthlyHistory, monthlyPaymentSource, saveMonthlyPlan, monthlyMatches, postMonthlyPayment, removeMonthlyPlan } from "../../src/lib/finance/monthly-plan";
@@ -472,7 +477,7 @@ describe("integrated plans", () => {
       { name: "Saving", categoryId: null, saving: true, items: [saving] },
     ] };
     await saveMonthlyPlan(alice, { draft, revision: null, month });
-    expect((await dashboard()).integrated).toMatchObject({ projected: "20.00", daily: "1.11", committed: "52.00",
+    expect((await dashboard()).integrated).toMatchObject({ projected: "20.00", daily: "0.00", committed: "52.00",
       unpaid: "52.00", flexible: "125.01", flexibleLeft: "125.01", savings: "25.00", saved: "0.00", deposits: "0.00" });
     await changeWallet(alice, plan("toggle", { version: "0", enabled: "on" }));
     await changeWallet(alice, plan("create", { version: "1", name: "A", kind: "BANK", opening: "400" }));
@@ -623,7 +628,7 @@ describe("optional manual wallets", () => {
     await expect(db.prisma.walletMovement.create({ data: { userId: alice, fromId: a.walletId, toId: foreign.id, amount: "1",
       id: crypto.randomUUID(), occurredOn: new Date(), note: "" } })).rejects.toThrow();
     await change("remove", 3, { id: a.walletId });
-    expect((await getWalletOptions(alice)).choices).toEqual([{ name: "TNG", id: b.walletId, isDefault: true }]);
+    expect((await getWalletOptions(alice)).choices).toMatchObject([{ name: "TNG", id: b.walletId, isDefault: true }]);
   });
 
   it("previews, checks both sides, posts once, reconciles to zero and reverses", async () => {
@@ -805,7 +810,7 @@ describe("starting from today's balance", () => {
     const before = await finance.getDashboard(alice, "2026-12", new Date("2026-12-31T15:59:59Z"));
     expect(before.planning).toMatchObject({ salary: null, paydayBalance: { days: 1, daily: "75.53" } });
     const after = await finance.getDashboard(alice, "2027-01", new Date("2026-12-31T16:00:00Z"));
-    expect(after.planning).toMatchObject({ salary: { days: 31, daily: "64.51" }, paydayBalance: null });
+    expect(after.planning).toMatchObject({ salary: { days: 31, daily: "0.00" }, paydayBalance: null });
   });
 });
 
@@ -1288,8 +1293,9 @@ describe("finance CRUD through real sessions and Prisma", () => {
     expect(await dashboard()).toMatchObject({
       debts: { incoming: "39.00", outgoing: "26.53", overdue: 1 },
       goals: [{ name: "Trip", telegram: true, percent: "51" }, { name: "Trip", telegram: false, percent: "18" }],
-      salary: { daily, days, end },
+      salary: { daily:"0.00", days, end },
     });
+    expect(daily).toBe("131.66"); // Salary template preview, before income is posted.
     expect((await finance.getDashboard(alice, "2026-10", date)).planning).toBeNull();
     await signIn(bob);
     expect((await finance.getDashboard(bob, "2026-11", date)).planning).toMatchObject({
@@ -1425,8 +1431,8 @@ describe("finance CRUD through real sessions and Prisma", () => {
   it("creates, reads, updates and deletes a category and transaction with string money", async () => {
     const category = await finance.createCategory(alice, { name: "Synthetic category", transactionType: "EXPENSE" });
     await finance.updateCategory(alice, category.id, { name: "Renamed", transactionType: "EXPENSE" });
-    expect(await finance.listCategories(alice)).toContainEqual({ id: category.id, name: "Renamed", transactionType: "EXPENSE" });
-    expect(await finance.listEntryCategories(alice)).toContainEqual({ id: category.id, name: "Renamed", transactionType: "EXPENSE", frequency: 0 });
+    expect(await finance.listCategories(alice)).toContainEqual({ id: category.id, icon:null, colour:null, name: "Renamed", transactionType: "EXPENSE" });
+    expect(await finance.listEntryCategories(alice)).toContainEqual({ id: category.id, icon:null, colour:null, name: "Renamed", transactionType: "EXPENSE", frequency: 0 });
     const row = await finance.createTransaction(alice, transaction(category.id, "12 ringgit 50 sen"));
     expect(row).toMatchObject({ amount: "12.50", source: "WEB", occurredOn: "2026-11-01" });
     await finance.updateTransaction(alice, row.id, row.updatedAt, { ...transaction(category.id, "RM0.30", "2026-10-31"), description: "Changed" });
@@ -1704,5 +1710,335 @@ describe("finance CRUD through real sessions and Prisma", () => {
     context.requestHeaders = new Headers();
     expect(await mutateFinance({ message: "", ok: false }, form)).toMatchObject({ ok: false });
     expect(await db.prisma.transaction.count()).toBe(1);
+  });
+});
+
+describe("finance workflow regressions", () => {
+  const day = "2024-03-14",
+    month = "2024-03",
+    now = new Date(day + "T00:00:00Z");
+  const dash = async () => (await finance.getDashboard(alice, month, now)).integrated!;
+  const draft = (salary = "", amount = "300", billId?: string) => ({
+    integrated: true,
+    salary,
+    groups: [
+      looseItems([
+        {
+          id: crypto.randomUUID(),
+          name: "Rent",
+          amount,
+          paid: false,
+          ...(billId ? { link: { kind: "bill" as const, id: billId } } : {}),
+        },
+      ]),
+    ],
+  });
+  const blank = async (label = month) =>
+    projectMonth({ integrated: true, salary: "", groups: [] }, (await getMonthlyPlan(alice, label)).activity);
+  const saveDraft = async (salary = "3000", amount = "300", billId?: string) =>
+    saveMonthlyPlan(alice, { month, revision: null, draft: draft(salary, amount, billId) });
+  const initWallet = async () => {
+    await changeWallet(alice, plan("toggle", { version: "0", enabled: "on" }));
+    await changeWallet(
+      alice,
+      plan("create", { version: "1", name: "Bank A", kind: "BANK", basis: "current", opening: "3000" }),
+    );
+    return { walletId: (await getWalletOptions(alice)).choices[0].id, walletVersion: "2" };
+  };
+  it("opening plus salary and external deposit", async () => {
+    const wallet = await initWallet();
+    await finance.createTransaction(alice, {
+      ...transaction(income, "3000", todayInMalaysia(), "INCOME"),
+      inOpening: true,
+      ...wallet,
+    });
+    expect((await getWalletBook(alice)).total).toBe("3000.00");
+    await savePlanning(alice, plan("addGoal", { ...wallet, name: "Test fund", target: "1200" }));
+    const goal = (await getGoals(alice)).rows[0];
+    await savePlanning(
+      alice,
+      plan("deposit", {
+        id: goal.id,
+        version: "0",
+        amount: "500",
+        savingFrom: wallet.walletId,
+        savingVersion: "2",
+        savingTo: "external",
+      }),
+    );
+    expect((await getGoals(alice)).saved).toBe("500.00");
+    expect((await getWalletBook(alice)).total).toBe("2500.00");
+    expect((await finance.listTransactions(alice)).expense).toBe("0.00");
+    const { id } = await db.prisma.savingEntry.findFirstOrThrow({ where: { userId: alice } });
+    await savePlanning(alice, plan("reverseSaving", { id }));
+    expect((await getWalletBook(alice)).total).toBe("3000.00");
+    expect((await getGoals(alice)).saved).toBe("0.00");
+  });
+  it("deleted transactions and budget with and without salary defaults", async () => {
+    expect((await blank()).projected).toBe("0.00");
+    await savePlanning(alice, plan("salary", { salary: "3000", payday: "1" }));
+    const tx = await finance.createTransaction(alice, transaction(income, "3000", day, "INCOME"));
+    await saveDraft("");
+    await finance.deleteTransaction(alice, tx.id, tx.updatedAt);
+    await removeMonthlyPlan(alice, { month, revision: (await getMonthlyPlan(alice, month)).revision });
+    expect((await finance.listTransactions(alice)).total).toBe(0);
+    expect((await getMonthlyPlan(alice, month)).draft).toBeNull();
+    expect(await blank()).toMatchObject({ projected: "0.00", safe: "0.00" });
+    await savePlanning(alice, plan("deleteSalary", { version: "0" }));
+    expect((await blank()).projected).toBe("0.00");
+  });
+  it("goal history after deletion in an otherwise empty budget", async () => {
+    await savePlanning(alice, plan("addGoal", { name: "Test fund", target: "1200" }));
+    const goal = (await getGoals(alice)).rows[0];
+    await savePlanning(alice, plan("deposit", { id: goal.id, version: "0", amount: "500" }));
+    await savePlanning(alice, plan("deleteGoal", { id: goal.id, version: "1" }));
+    expect((await getGoals(alice)).rows.length).toBe(0);
+    expect(await blank(todayInMalaysia().slice(0, 7))).toMatchObject({ deposits: "500.00", projected: "-500.00" });
+  });
+  it("same funded daily amount with salary still unreceived", async () => {
+    await saveDraft();
+    const report = await dash();
+    expect(report).toMatchObject({ safe: "0.00", projected: "2700.00", days: 18, daily: "0.00" });
+    expect(dailyAmount(new Decimal(report.safe), report.days)).toBe("0.00");
+    expect(monthlyMessage(report)).not.toContain("150.00");
+  });
+  it("future salary does not count towards safe cash today", async () => {
+    await saveDraft();
+    await finance.createTransaction(alice, transaction(income, "3000", "2024-03-29", "INCOME"));
+    expect(await dash()).toMatchObject({ safe: "0.00", income: "0.00" });
+  });
+  it("the projected balance reserves the full bill before and after a partial payment", async () => {
+    const b = await finance.createBill(alice, bill(expense, day, "240"));
+    await saveDraft("3000", "100", b.id);
+    await finance.createTransaction(alice, transaction(income, "3000", day, "INCOME"));
+    expect(await dash()).toMatchObject({ safe: "2760.00", unpaid: "240.00", upcomingExcess: "140.00" });
+    await finance.recordBillPayment(alice, b.id, "0", {
+      amount: "20",
+      description: "Test",
+      occurredOn: day,
+      settlement: "partial",
+    });
+    expect(await dash()).toMatchObject({ safe: "2760.00", unpaid: "220.00", upcomingExcess: "140.00" });
+  });
+  it("one-off bill amount can differ without changing the next bill", async () => {
+    const b = await finance.createBill(alice, bill(expense, day, "180"));
+    await finance.recordBillPayment(alice, b.id, "0", {
+      amount: "93",
+      description: "Test",
+      occurredOn: day,
+      settlement: "other",
+    });
+    expect(await finance.getBill(alice, b.id)).toMatchObject({ nextDueOn: "2024-04-14", amount: "180.00" });
+    expect((await finance.listTransactions(alice)).expense).toBe("93.00");
+  });
+  it("21 rows paginate as 20 and 1, deleting last row leaves the ledger page empty", async () => {
+    for (let n = 0; n < 21; n++)
+      await finance.createTransaction(alice, { ...transaction(expense, "1", day), description: "Test " + n });
+    const p1 = await finance.listTransactions(alice),
+      p2 = await finance.listTransactions(alice, { page: 2 });
+    expect(p1.rows.length).toBe(20);
+    expect(p2.rows.length).toBe(1);
+    expect(p2.expense).toBe("21.00");
+    const last = p2.rows[0];
+    await finance.deleteTransaction(alice, last.id, last.updatedAt);
+    expect(await finance.listTransactions(alice, { page: 2 })).toMatchObject({ total: 20, rows: [], page: 2 });
+  });
+  it("two monthly due dates in one long cycle keep the row open after the first receipt", async () => {
+    const b = await finance.createBill(alice, bill(expense, "2024-03-02", "100"));
+    const long = { ...draft("1000", "200", b.id), cycle: { start: "2024-03-01", end: "2024-04-04" } };
+    await saveMonthlyPlan(alice, { month, revision: null, draft: long });
+    await finance.createTransaction(alice, transaction(income, "1000", "2024-03-01", "INCOME"));
+    await finance.recordBillPayment(alice, b.id, "0", { amount: "100", description: "Test", occurredOn: "2024-03-02" });
+    expect(await finance.getBill(alice, b.id)).toMatchObject({ nextDueOn: "2024-04-02", outstanding: "100.00" });
+    const view = await getMonthlyPlan(alice, month);
+    expect(view.projection).toMatchObject({ paid: "100.00", unpaid: "100.00", released: "0.00", safe: "800.00" });
+    await postMonthlyPayment(alice, {
+      month,
+      revision: view.revision,
+      itemId: long.groups[0].items[0].id,
+      operation: "source",
+      sourceVersion: 1,
+      amount: "100",
+      occurredOn: "2024-04-02",
+    });
+    expect((await getMonthlyPlan(alice, month)).projection).toMatchObject({ paid: "200.00", unpaid: "0.00" });
+  });
+  it("a bill with no link limits everyday spending", async () => {
+    await finance.createBill(alice, bill(expense, day, "240"));
+    await saveDraft();
+    await finance.createTransaction(alice, transaction(income, "3000", day, "INCOME"));
+    expect(await dash()).toMatchObject({ unpaid: "300.00", safe: "2700.00", unlinked: "240.00", everyday: "2460.00" });
+  });
+  it("group category fills rows in display order after deducting the linked bill", async () => {
+    const b = await finance.createBill(alice, bill(expense, day, "80"));
+    const items = [
+      ...draft("", "100").groups[0].items,
+      ...draft("", "150").groups[0].items,
+      ...draft("", "80", b.id).groups[0].items,
+    ];
+    const grouped = {
+      integrated: true,
+      salary: "3000",
+      groups: [{ name: "Utilities", saving: false, categoryId: expense, items }],
+    };
+    await saveMonthlyPlan(alice, { month, revision: null, draft: grouped });
+    await finance.createTransaction(alice, transaction(expense, "125", day));
+    await finance.recordBillPayment(alice, b.id, "0", { amount: "80", description: "Test", occurredOn: day });
+    expect((await dash()).groups[0].items.map((i) => i.actual)).toEqual(["100.00", "25.00", "80.00"]);
+  });
+  it("applies variable statements by due date, skips a month and ends a series", async () => {
+    const b = await finance.createBill(alice, { ...bill(expense, day, "90"), variable: true });
+    const change = (version: string, date: string, action: string, amount?: string) =>
+      finance.changeStatement(alice, { id: b.id, version, date, action, amount });
+    await change("0", "2024-04-14", "set", "128.35");
+    await change("1", day, "set", "42");
+    await expect(change("1", day, "skip")).rejects.toThrow();
+    expect(await finance.getBill(alice, b.id)).toMatchObject({ outstanding: "42.00" });
+    await finance.recordBillPayment(alice, b.id, "2", { amount: "42", description: "First", occurredOn: day });
+    expect(await finance.getBill(alice, b.id)).toMatchObject({ nextDueOn: "2024-04-14", outstanding: "128.35" });
+    await change("3", "2024-04-14", "skip");
+    expect(await finance.getBill(alice, b.id)).toMatchObject({ nextDueOn: "2024-05-14", outstanding: "90.00" });
+    await change("4", "2024-05-14", "end");
+    expect(await finance.getBill(alice, b.id)).toMatchObject({ active: false });
+    expect((await finance.listTransactions(alice)).total).toBe(1);
+  });
+  it("requires a fresh matching review and resets only the owner, restoring seeded categories", async () => {
+    const wallet = await initWallet();
+    await saveAlerts(alice, "hidden");
+    const pending = await db.prisma.pendingTelegramAction.create({
+      data: {
+        userId: alice,
+        kind: "PROPOSAL",
+        telegramUserId: "987654321",
+        payload: { proposed: true },
+        expiresAt: new Date(Date.now() + 120000),
+      },
+    });
+    const first = await accountReview(alice);
+    await expect(accountReview(bob)).rejects.toThrow();
+    await finance.createTransaction(alice, { ...transaction(income, "1", day, "INCOME"), ...wallet });
+    await savePlanning(
+      alice,
+      plan("newSaving", {
+        label: "Fund",
+        amount: "120",
+        day: todayInMalaysia(),
+        savingFrom: wallet.walletId,
+        savingVersion: "2",
+        savingId: crypto.randomUUID(),
+      }),
+    );
+    await saveDraft();
+    const reset = (token: string, confirmation = "RESET") =>
+      clearAccountData(alice, { kind: "RESET", token, confirmation });
+    await expect(reset(first.token)).rejects.toThrow();
+    const review = await accountReview(alice);
+    expect(review).toMatchObject({ fresh: true, alerts: "hidden", counts: { transactions: 1, contributions: 1 } });
+    await expect(reset(review.token, "DELETE")).rejects.toThrow();
+    expect((await getWalletBook(alice)).total).toBe("2880.00");
+    expect(await reset(review.token)).toBe("RESET");
+    expect(await db.prisma.pendingTelegramAction.findUnique({ where: { id: pending.id } })).toMatchObject({
+      payload: null,
+      consumedAt: expect.any(Date),
+    });
+    await expect(reset(review.token)).rejects.toThrow();
+    await signIn(alice);
+    expect(await accountReview(alice)).toMatchObject({
+      alerts: "exceeded",
+      counts: { transactions: 0, contributions: 0, plans: 0, categories: 10, wallets: 0 },
+    });
+    expect((await getWalletOptions(alice)).enabled).toBe(false);
+    const { token } = await accountReview(alice);
+    expect(await clearAccountData(alice, { kind: "DELETE", confirmation: "DELETE", token })).toBe("DELETE");
+    expect(await db.prisma.user.findUnique({ where: { id: alice } })).toBeNull();
+    await signIn(bob);
+    expect(await finance.listCategories(bob)).toHaveLength(10);
+  });
+  it("refuses old sessions even when the typed confirmation matches", async () => {
+    await db.prisma.session.updateMany({
+      where: { userId: alice },
+      data: { createdAt: new Date(Date.now() - 360000) },
+    });
+    const { fresh, token } = await accountReview(alice);
+    expect(fresh).toBe(false);
+    await expect(clearAccountData(alice, { kind: "DELETE", confirmation: "DELETE", token })).rejects.toThrow("STALE");
+    expect(await finance.listCategories(alice)).toHaveLength(10);
+  });
+
+  it("links a previous transfer once and reverses only the savings entry", async () => {
+    const { walletId } = await initWallet();
+    await changeWallet(
+      alice,
+      plan("create", { version: "2", name: "Reserve", kind: "BANK", purpose: "savings", opening: "0" }),
+    );
+    const other = (await getWalletBook(alice)).rows.find((w) => w.savingsOnly)!;
+    const preview = await changeWallet(
+      alice,
+      plan("transfer", { id: walletId, destination: other.id, amount: "100", version: "3" }),
+    );
+    await changeWallet(alice, plan("confirm", { review: JSON.stringify(preview), version: "3" }));
+    const transferId = (await getWalletPage(alice, 1)).history[0].id;
+    const id = crypto.randomUUID();
+    const link = (savingId: string) =>
+      savePlanning(
+        alice,
+        plan("newSaving", {
+          savingId,
+          label: "Reserve",
+          amount: "100",
+          day: todayInMalaysia(),
+          savingFrom: "existing",
+          transferId,
+          savingVersion: "3",
+        }),
+      );
+    await link(id);
+    await expect(link(crypto.randomUUID())).rejects.toThrow();
+    await expect(changeWallet(alice, plan("reverse", { id: transferId, version: "3" }))).rejects.toThrow();
+    expect(await getWalletBook(alice)).toMatchObject({ spending: "2900.00", total: "3000.00" });
+    await savePlanning(alice, plan("reverseSaving", { id }));
+    expect((await getWalletPage(alice, 1)).history).toHaveLength(1);
+    expect(await getWalletBook(alice)).toMatchObject({ spending: "2900.00", total: "3000.00" });
+  });
+
+  it("excludes earlier records from a snapshot and preserves report-only income through undo", async () => {
+    const options = await initWallet();
+    await finance.createTransaction(alice, { ...transaction(expense, "100", day), ...options });
+    const row = await finance.createTransaction(alice, {
+      ...transaction(income, "3000", todayInMalaysia(), "INCOME"),
+      ...options,
+      inOpening: true,
+    });
+    const removed = await finance.deleteTransaction(alice, row.id, row.updatedAt);
+    await finance.undoTransactionDelete(alice, removed.token);
+    expect((await getWalletBook(alice)).total).toBe("3000.00");
+    expect(await finance.listTransactions(alice)).toMatchObject({ income: "3000.00", expense: "100.00" });
+  });
+
+  it("keeps selected icons and colours on rename and rejects an unknown icon", async () => {
+    const fields = { name: "Cinema", transactionType: "EXPENSE", icon: "ticket", colour: "peach" };
+    const { id } = await finance.createCategory(alice, fields);
+    await finance.updateCategory(alice, id, { name: "Films", transactionType: "EXPENSE" });
+    const row = await finance.createTransaction(alice, transaction(id));
+    expect(await finance.getTransaction(alice, row.id)).toMatchObject({
+      icon: "ticket",
+      colour: "peach",
+      categoryName: "Films",
+    });
+    await expect(finance.createCategory(alice, { ...fields, name: "Other test", icon: "invalid" })).rejects.toThrow();
+  });
+
+  it("rolls back revocation and financial deletion together if reset fails at the last step", async () => {
+    await finance.createTransaction(alice, transaction(expense));
+    const { token } = await accountReview(alice);
+    // Synthetic database only. Reject the category re-seed after clearing the owner.
+    await db.prisma.$executeRaw`ALTER TABLE "Category" ADD CONSTRAINT synthetic_reseed_failure CHECK (false) NOT VALID`;
+    try {
+      await expect(clearAccountData(alice, { token, kind: "RESET", confirmation: "RESET" })).rejects.toThrow();
+    } finally {
+      await db.prisma.$executeRaw`ALTER TABLE "Category" DROP CONSTRAINT synthetic_reseed_failure`;
+    }
+    expect((await accountReview(alice)).counts).toMatchObject({ transactions: 1, categories: 10 });
+    expect((await finance.listTransactions(alice)).expense).toBe("12.50");
   });
 });

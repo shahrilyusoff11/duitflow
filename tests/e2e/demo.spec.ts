@@ -23,8 +23,7 @@ test("public demo shows exact synthetic totals and remains read-only", async ({ 
   await expect(page.locator(".record-amount").first()).toContainText("−RM 12.50");
   await expect(page.getByRole("progressbar", { name: "Penggunaan bajet Makanan" })).toHaveAttribute("value", "88.1");
   await expect(page.locator("#bajet")).toContainText("−RM 20.00");
-  await expect(page.locator(".integrated-hero")).toContainText("RM 67.16");
-  await expect(page.locator(".integrated-hero strong")).toHaveText("RM 1,074.60");
+  await expect(page.locator(".demo-balance dd")).toHaveText(["RM 4,074.50", "RM 184.50", "RM 11.53", "RM 1,074.60"]);
   await expect(page.locator(".demo-wallets dd")).toHaveCount(3);
   await expect(page.getByRole("progressbar", { name: "Dana kecemasan" })).toHaveAttribute("value", "75");
   await expect(page.locator(".overview-debts")).toContainText("RM 25.00");

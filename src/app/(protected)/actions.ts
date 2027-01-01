@@ -15,9 +15,16 @@ import { parseTelegramText } from "@/lib/telegram/parser";
 import { sensitiveInput } from "@/lib/telegram/text";
 import { ledgerHref, readLedgerFilters } from "@/lib/finance/ledger-links";
 import { PaymentMatch } from "@/lib/finance/bill-payments";
-import { BillCandidate, copyBudgets, createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, listCategories, recordBillPayment, undoTransactionDelete, updateBill, updateBudget, updateCategory, updateTransaction } from "@/lib/finance/dal";
+import { listBills, changeStatement, BillCandidate, copyBudgets, createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, listCategories, recordBillPayment, undoTransactionDelete, updateBill, updateBudget, updateCategory, updateTransaction } from "@/lib/finance/dal";
 
-export type MutationState = { message: string; ok: boolean; match?: { token: string; reusable: boolean }; billId?: string };
+export type MutationState = { message: string; ok: boolean; match?: { token: string; reusable: boolean }; billId?: string; paymentId?:string };
+
+export async function reviewBillQueue() {
+  const user=await requireUser();
+  const rows=await listBills(user.id);
+  return {today:todayInMalaysia(),rows:rows.filter(row=>row.active).map(({id,name,financialAccountId,variable,statement,outstanding,nextDueOn,version,amount})=>
+    ({id,name,financialAccountId,variable,statement,outstanding,nextDueOn,version,amount}))};
+}
 
 export async function refreshEntryDay() {
   await requireUser();
@@ -46,20 +53,21 @@ export async function draftTransaction(text: string, formDate?: string) {
 export async function mutateFinance(_previous: MutationState, form: FormData): Promise<MutationState> {
   const t = await getTranslations();
   const budgetChanged = t("Bajet sudah berubah. Muat semula halaman dan semak pilihan anda.");
+  let paymentId:string|undefined;
   let redirectTo: string | undefined;
   let message = t("Perubahan disimpan.");
   try {
     const user = await requireUser();
-    const operation = z.enum(["createCategory", "updateCategory", "deleteCategory", "createTransaction", "updateTransaction", "deleteTransaction", "undoTransaction", "createBudget", "copyBudgets", "updateBudget", "deleteBudget", "createBill", "updateBill", "deleteBill", "recordBillPayment"]).parse(form.get("operation"));
+    const operation = z.enum(["createCategory", "updateCategory", "deleteCategory", "createTransaction", "updateTransaction", "deleteTransaction", "undoTransaction", "createBudget", "copyBudgets", "updateBudget", "deleteBudget", "createBill", "updateBill", "deleteBill", "statement", "recordBillPayment"]).parse(form.get("operation"));
     const id = z.string().max(100).parse(form.get("id") ?? "");
     const fields = (names: string[]) => Object.fromEntries(names.map((name) => [name, form.get(name)]));
     const wallet = { walletId: form.get("walletId") ?? undefined, walletVersion: form.get("walletVersion") ?? undefined };
     switch (operation) {
-      case "createCategory": await createCategory(user.id, fields(["name", "transactionType"])); break;
-      case "updateCategory": await updateCategory(user.id, id, fields(["name", "transactionType"])); break;
+      case "createCategory": await createCategory(user.id, {...fields(["name", "transactionType"]),icon:form.get("icon")||null,colour:form.get("colour")||null}); break;
+      case "updateCategory": await updateCategory(user.id, id, {...fields(["name", "transactionType"]),icon:form.get("icon")||null,colour:form.get("colour")||null}); break;
       case "deleteCategory": await deleteCategory(user.id, id); break;
-      case "createTransaction": await createTransaction(user.id, { ...fields(["amount", "type", "categoryId", "description", "occurredOn"]), ...wallet, tags: form.get("tags") ?? undefined }, String(form.get("reviewedBill") ?? "")); break;
-      case "updateTransaction": await updateTransaction(user.id, id, form.get("version"), { ...fields(["amount", "type", "categoryId", "description", "occurredOn"]), ...wallet, tags: form.get("tags") ?? undefined }); break;
+      case "createTransaction": await createTransaction(user.id, { ...fields(["amount", "type", "categoryId", "description", "occurredOn"]), ...wallet, inOpening:form.has("reviewOpening") ? form.get("inOpening")==="on" : undefined, tags: form.get("tags") ?? undefined }, String(form.get("reviewedBill") ?? "")); break;
+      case "updateTransaction": await updateTransaction(user.id, id, form.get("version"), { ...fields(["amount", "type", "categoryId", "description", "occurredOn"]), ...wallet, inOpening:form.has("reviewOpening") ? form.get("inOpening")==="on" : undefined, tags: form.get("tags") ?? undefined }); break;
       case "undoTransaction": {
         await undoTransactionDelete(user.id, form.get("token"));
         message = t("Transaksi dipulihkan.");
@@ -88,16 +96,20 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
         break;
       }
       case "deleteBudget": await deleteBudget(user.id, id, form.get("version")); break;
-      case "createBill": await createBill(user.id, { ...wallet, ...fields(["name", "amount", "categoryId", "cadence", "nextDueOn", "active"]) }); break;
-      case "updateBill": await updateBill(user.id, id, form.get("version"), { ...wallet, ...fields(["name", "amount", "categoryId", "cadence", "nextDueOn", "active"]) }); break;
+      case "createBill": await createBill(user.id, { ...wallet, variable:form.get("priceType")==="variable", ...fields(["name", "amount", "categoryId", "cadence", "nextDueOn", "active"]) }); break;
+      case "updateBill": await updateBill(user.id, id, form.get("version"), { ...wallet, variable:form.get("priceType")==="variable", ...fields(["name", "amount", "categoryId", "cadence", "nextDueOn", "active"]) }); break;
       case "deleteBill": await deleteBill(user.id, id, form.get("version")); break;
+      case "statement": await changeStatement(user.id,{ id,version:form.get("version"),action:form.get("statementAction"),
+        date:form.get("date"),amount:form.get("amount")||undefined });break;
       case "recordBillPayment": {
         const payment = await recordBillPayment(user.id, id, form.get("version"), { ...wallet, settlement: form.get("settlement") ?? undefined, reviewedMatch: form.get("reviewedMatch") ?? undefined, ...fields(["amount", "description", "occurredOn"]) });
-        redirectTo = `/transactions/${payment.id}`;
+        if(form.has("inline"))paymentId=payment.id;
+        else redirectTo = `/transactions/${payment.id}`;
         break;
       }
     }
     revalidatePath("/wallets");
+    revalidatePath("/budgets/income");
     revalidatePath("/planning");
     revalidatePath("/dashboard");
     revalidatePath("/categories");
@@ -135,5 +147,5 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
     return { ok: false, message: t("Perubahan tidak dapat disimpan. Sila cuba lagi.") };
   }
   if (redirectTo) redirect(redirectTo);
-  return { ok: true, message };
+  return { ok: true, message, ...(paymentId && {paymentId}) };
 }

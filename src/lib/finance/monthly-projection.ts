@@ -2,11 +2,12 @@ import { Decimal } from "./money";
 import { amountValue, isSaving, type MonthlyDraft, type PlanItem, type PlanLink } from "./monthly-draft";
 
 export type Target = PlanLink & {
-  name: string; version: number; telegram?: boolean; due?: string; scheduled?: string; wallet?: string | null;
+  name: string; version: number; variable?:boolean; telegram?: boolean; due?: string; scheduled?: string; wallet?: string | null;
   available?: string; expected?: string; completed?: boolean; active?: boolean; outstanding?: string;
 };
 export type Activity = {
-  income: string; salary: string | null;
+  income: string; salary: string | null; template?: string;
+  billOpen?: Record<string,string>; futureIncome?: string;
   billPrices?: Record<string,string>;
   carry?: string; paydaySurplus?: string; paydayIncome?: string; reserve?: string; cashExpenses?: string;
   closeChoice?: string | null; closeAmount?: string | null;
@@ -103,11 +104,12 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
       const bill = item.link?.kind === "bill" ? item.link.id : null;
       const fixedCost = !saving && spendingType(item, !!g.categoryId) === "fixed";
       const categoryDone = fixedCost && item.link?.kind === "category" && item.paid && used.gt(0);
-      const checked = bill ? settled.has(bill) : tracked ? categoryDone || (used.gte(limit) && used.gt(0)) : item.paid;
+      const openBill = bill && activity.billOpen?.[bill];
+      const checked = bill ? !openBill && settled.has(bill) : tracked ? categoryDone || (used.gte(limit) && used.gt(0)) : item.paid;
       const unused = Decimal.max(0, limit.minus(used));
       const release = fixedCost && checked && tracked ? unused : zero();
       released = released.plus(release);
-      const pendingBill = bill && !checked && activity.billPrices?.[bill];
+      const pendingBill = openBill ? used.plus(openBill).toFixed(2) : bill && !checked && activity.billPrices?.[bill];
       const left = checked ? zero() : pendingBill ? Decimal.max(0,new Decimal(pendingBill).minus(used)) : unused;
       // A partial payment does not release any spare allocation. Reserve
       // the remainder of the actual bill even when the plan was too low.
@@ -150,15 +152,20 @@ export function projectMonth(draft: MonthlyDraft, activity: Activity) {
   const allocated = committed.plus(flexible).plus(savings);
   const free = plannedSalary.plus(carry).minus(allocated);
   const projected = free.plus(released).minus(over).minus(outside).minus(upcomingExcess).minus(surplusSaved);
-  const recorded = new Decimal(activity.income).minus(cashLedger).minus(other);
+  const unlinked = Object.entries(activity.billOpen ?? {}).reduce((n,[id,price]) => bills.has(id) ? n : n.plus(price),zero());
+  const received = new Decimal(activity.income).minus(activity.futureIncome ?? 0);
+  const recorded = received.minus(cashLedger).minus(other);
   const marked = fixedMarked.plus(flexibleMarked);
   const liquid = recorded.plus(carry).minus(paydayIncome).minus(unpaid).minus(flexibleLeft).minus(held).minus(marked).minus(unspentSavings);
   const safe = Decimal.min(projected, liquid);
+  // The flexible envelope has already been reserved in liquid.
+  const funded = safe.plus(flexibleLeft).minus(unlinked);
+  const everyday = Decimal.max(0,flexible.gt(0) ? Decimal.min(flexibleLeft,funded) : funded);
   // Only recorded, unreserved cash can go to the next month. Unused flexible
   // envelopes expire at close. Fixed obligations and savings stay reserved.
   const closable = Decimal.max(0, safe.plus(flexibleLeft));
   const closed = !!activity.closeChoice;
-  return { groups, salary: fixed(plannedSalary), income: activity.income, allocated: fixed(allocated.plus(reserve)),
+  return { groups, everyday: fixed(everyday), unlinked: fixed(unlinked), salary: fixed(plannedSalary), income: fixed(received), allocated: fixed(allocated.plus(reserve)),
     committed: fixed(committed), paid: fixed(paid), unpaid: fixed(unpaid),
     flexible: fixed(flexible), flexibleSpent: fixed(flexibleSpent), flexibleLeft: fixed(flexibleLeft),
     savings: fixed(savings.plus(reserve)), saved: fixed(saved.plus(surplusSaved)), savingsLeft: fixed(unspentSavings.plus(reserve)),

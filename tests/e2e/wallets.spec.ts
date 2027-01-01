@@ -28,6 +28,7 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   await expect(toggle).toBeChecked();
   await capture("wallet-switch");
   await main.getByRole("link", { name: "Tambah dompet pertama" }).click();
+  await expect(main.locator("#new-wallet")).toBeVisible();
   if (device === "mobile") {
     const more = page.getByRole("button", { name: "Lagi", exact: true });
     await expect(more).toHaveAttribute("aria-current", "true");
@@ -63,7 +64,8 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   await expect(strip).toContainText("RM 530.50");
   if (device === "mobile") {
     const summary = main.locator(".summary-grid");
-    expect((await strip.boundingBox())!.y).toBeGreaterThan((await summary.boundingBox())!.y);
+    // Spending wallets come before the monthly report on the current dashboard.
+    expect((await strip.boundingBox())!.y).toBeLessThan((await summary.boundingBox())!.y);
   }
   await page.getByRole("button", { name: "Tambah transaksi", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -75,11 +77,9 @@ test("wallet settings, reviewed transfers and quick entry persist across toggles
   await page.screenshot({ path: info.outputPath("entry-wallet.png"), scale: "css", animations: "disabled" });
   await dialog.getByRole("button", { name: "Simpan transaksi" }).click();
   await expect(strip).toContainText("RM 518.00");
-  if (device === "mobile") {
-    const total = strip.locator("summary");
-    await expect(total).toContainText("RM 518.00");
-    await total.click();
-  }
+  const total = strip.locator("summary");
+  await expect(total).toContainText("RM 518.00");
+  await total.click();
   await strip.getByRole("link", { name: /TNG/ }).click();
   await expect(main.getByLabel("Buang penapis TNG")).toBeVisible();
   if (device === "desktop") {

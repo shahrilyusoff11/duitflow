@@ -74,7 +74,7 @@ export function ItemOptions({ draft, index, item, data, choices, targetName, clo
   return <Dialog title={t("Pilihan item")} connect={item.name.trim() || t("Tambah item")} close={close}>
     <div className="monthly-connect-body item-options">
       <section>
-        {draft.integrated && !receipt && <label>{t("Sambungkan item")}
+        {draft.integrated && !receipt && <label>{t("Jejak item ini")}
           <select value={selection} onChange={e => choose(e.target.value)}>
             <option value="">{destinationGroup?.categoryId && kind !== "saving" ? t("Ikut kategori kumpulan") : t("Manual (tanpa pautan)")}</option>
             <optgroup label={t("Cipta baharu")}>

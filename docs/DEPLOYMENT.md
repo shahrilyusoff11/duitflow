@@ -1,5 +1,17 @@
 # Phase 5 deployment runbook — complete
 
+**Finance workflows and wallet dashboard, 2 January 2027.** The release
+requires `20270102000000_finance_flow` before deploying the connected
+`main` branch. Verify the direct production compute, recovery window and
+existing migration checksums. The migration adds statement amounts, category
+appearance and wallet snapshots. It copies dated savings aggregates into
+reversible history and preserves salary inheritance for existing plans.
+Verify the migration history and savings totals after applying it and after
+the cutover. If the app needs recovery, retain the expanded schema and prefer
+a forward fix once the new workflows have recorded data. Verify the
+canonical deployment SHA, landing page, demo, readiness and anonymous
+access to the finance routes.
+
 **Budget cycles, 30 December 2026.** The approved production release
 requires both `20261230000000_payday_decisions`
 and `20261230000001_budget_cycles` in order before serving the new build.

@@ -41,7 +41,7 @@ export function PlanForm({ operation, id, version, label, danger, children }: {
         try {
           const next = await planAction(data);
           if (next.message) {
-            if (["addGoal", "addDebt", "pay", "deposit", "split"].includes(operation)) form.reset();
+            if (["newSaving","addGoal", "addDebt", "pay", "deposit", "split"].includes(operation)) form.reset();
             setConfirm(false);
           }
           setState(next);

@@ -33,7 +33,7 @@ export async function TransactionLedger({ rows, query, grouped = false }: {
           financialAccountId: row.financialAccountId, tags: row.tags,
           money, date, created: created.format(new Date(row.createdAt)),
         }}>
-          <CategoryMark name={row.categoryName} income={income} />
+          <CategoryMark style={row} name={row.categoryName} income={income} />
           <strong id={`record-name-${row.id}`} className="ledger-name">{row.description}</strong>
           <span id={`record-category-${row.id}`} className="ledger-category" data-repeated={repeated}>
             {category}<WalletName id={row.financialAccountId} />{row.tags?.map(tag => " #" + tag)}

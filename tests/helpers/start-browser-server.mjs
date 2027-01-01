@@ -56,7 +56,7 @@ try {
   });
   if (migrationCode !== 0) throw new Error("Browser test migration failed");
 
-  for (const project of ["surplus-desktop", "surplus-mobile", "item-desktop", "item-mobile", "integrated-desktop", "integrated-mobile", "monthly-desktop", "monthly-mobile", "rollover-desktop", "rollover-mobile", "payday-desktop", "payday-mobile", "overview", "wallets-desktop", "wallets-mobile", "planning-desktop", "planning-mobile", "desktop", "mobile", "language-desktop", "language-mobile", "finance-desktop", "finance-mobile", "activity-desktop", "activity-mobile", "quick-desktop", "quick-mobile", "entry-desktop", "entry-mobile", "workspace-desktop", "workspace-mobile", "budget-desktop", "budget-mobile", "bills-desktop", "bills-mobile", "finite-bills-desktop", "finite-bills-mobile", "telegram-desktop", "telegram-mobile", "telegram-linked-desktop", "telegram-linked-mobile", "telegram-confirm-desktop", "telegram-confirm-mobile", "ai-desktop", "ai-mobile"]) {
+  for (const project of ["leave-desktop","leave-mobile","series-desktop","series-mobile","flow-desktop", "flow-mobile", "surplus-desktop", "surplus-mobile", "item-desktop", "item-mobile", "integrated-desktop", "integrated-mobile", "monthly-desktop", "monthly-mobile", "rollover-desktop", "rollover-mobile", "payday-desktop", "payday-mobile", "overview", "wallets-desktop", "wallets-mobile", "planning-desktop", "planning-mobile", "desktop", "mobile", "language-desktop", "language-mobile", "finance-desktop", "finance-mobile", "activity-desktop", "activity-mobile", "quick-desktop", "quick-mobile", "entry-desktop", "entry-mobile", "workspace-desktop", "workspace-mobile", "budget-desktop", "budget-mobile", "bills-desktop", "bills-mobile", "finite-bills-desktop", "finite-bills-mobile", "telegram-desktop", "telegram-mobile", "telegram-linked-desktop", "telegram-linked-mobile", "telegram-confirm-desktop", "telegram-confirm-mobile", "ai-desktop", "ai-mobile"]) {
     await embedded.query(`INSERT INTO "User" ("id", "name", "email", "updatedAt") VALUES ($1, $2, $3, now())`,
       [`browser-${project}`, project.startsWith("quick-") || project.startsWith("wallets-") ? "Aina" : `${project === "desktop" ? "Desktop" : "Mobile"} Test`, `${project}@example.test`]);
     await embedded.query(`INSERT INTO "Session" ("id", "token", "userId", "expiresAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '1 hour', now())`,
@@ -76,7 +76,7 @@ try {
   }
   const paydayCases = ["budget", "goal", "wallet"].flatMap(choice =>
     ["desktop", "mobile"].map(device => "decision-" + choice + "-" + device));
-  for (const project of ["admin", "managed-desktop", "managed-mobile", "member", "v2", ...paydayCases,
+  for (const project of ["admin", "managed-desktop", "managed-mobile", "member", "v2", "v2-payday", ...paydayCases,
     "cycles-mobile", "cycles-desktop", "active-mobile", "active-desktop"]) {
     await embedded.query(`INSERT INTO "User" ("id","name","email","updatedAt") VALUES ($1,$2,$3,now())`,
       [`browser-${project}`, project === "admin" ? "Aina" : "Synthetic member", `${project}@example.test`]);
@@ -126,9 +126,23 @@ try {
   await embedded.exec(`INSERT INTO "Account" (id,"accountId","providerId","userId","updatedAt") VALUES
     ('synthetic-owner','740000001','github','browser-admin',now()),
     ('synthetic-member','740000002','github','browser-member',now())`);
+  // A separate starting balance supplies the single daily suggestion until payday.
+  await embedded.exec(`
+    UPDATE "User" SET "walletsEnabled" = true WHERE id = 'browser-v2-payday';
+    INSERT INTO "FinancialAccount" (id,"userId",name,kind,opening,"isDefault")
+      VALUES ('v2-cash','browser-v2-payday','Cash','BANK',250,true);
+    INSERT INTO "PaydayBalance" ("userId",revision,opening,reserved,"startsOn",payday)
+      SELECT 'browser-v2-payday',gen_random_uuid(),250,50,day,day+5
+        FROM (SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS day) d;
+    INSERT INTO "MonthlyPlan" ("userId",period,salary,integrated,revision)
+      VALUES ('browser-v2-payday',date_trunc('month',now() AT TIME ZONE 'Asia/Kuala_Lumpur'),3000,true,gen_random_uuid());
+  `);
   // Current-month dashboard with a planned salary above recorded income.
   await embedded.exec(`
-    UPDATE "User" SET "name" = 'Aina' WHERE id = 'browser-v2';
+    UPDATE "User" SET "name" = 'Aina', "walletsEnabled" = true WHERE id = 'browser-v2';
+    INSERT INTO "FinancialAccount" (id,"userId",name,kind,opening,"isDefault","savingsOnly") VALUES
+      ('v2-spending','browser-v2','RHB','BANK',NULL,true,false),
+      ('v2-savings','browser-v2','Reserve','BANK',4000,false,true);
     INSERT INTO "MonthlyPlan" ("userId",period,salary,integrated,revision)
       VALUES ('browser-v2',date_trunc('month',now() AT TIME ZONE 'Asia/Kuala_Lumpur'),3500,true,gen_random_uuid());
     INSERT INTO "RecurringBill" (id,"userId","categoryId",name,amount,cadence,"nextDueOn","dayOfMonth","updatedAt")
@@ -148,6 +162,8 @@ try {
         ('v2-salary','salary','INCOME',3200,'Gaji',0),('v2-food','food','EXPENSE',180,'Barang dapur',0),
         ('v2-fuel','transport','EXPENSE',20,'Petrol',0),('v2-before','food','EXPENSE',160,'Barang dapur',1)
       ) AS i(id,category,direction,amount,label,months_back) WHERE p."userId" = 'browser-v2';
+    UPDATE "Transaction" SET "financialAccountId" = 'v2-spending'
+      WHERE "userId" = 'browser-v2' AND id IN ('v2-salary','v2-food','v2-fuel');
   `);
   // Dedicated read-only browser fixture with all the optional dashboard sections.
   await embedded.exec(`
@@ -225,6 +241,7 @@ try {
       FROM (SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS due_on) AS schedule
     `, [finiteBillOwner]);
     const userId = `browser-activity-${device}`;
+    await embedded.query('UPDATE "User" SET "categoryAlerts" = $1 WHERE id IN ($2,$3,$4)',["all",userId,quickUser,"browser-overview"]);
     await embedded.query(`INSERT INTO "Budget" ("id", "userId", "categoryId", "year", "month", "limitAmount", "updatedAt") VALUES
       ($1 || ':budget-food', $1, $1 || ':default:food', 2026, 8, 15, now()),
       ($1 || ':budget-home', $1, $1 || ':default:home', 2026, 8, 100, now())`, [userId]);

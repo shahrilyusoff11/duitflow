@@ -85,7 +85,7 @@ export function getDemoSnapshot(language: "ms" | "en" = "ms") {
       categoryId: r.categoryName, amount: r.amount, billId: r.categoryName === "Bil" ? "utilities" : null,
     })),
   });
-  const plan = { ...report, month: period, days, start: period + "-01", end, cycle: undefined, closeAmount: null, daily: dailyAmount(new Decimal(report.safe), days) };
+  const plan = { ...report, month: period, days, start: period + "-01", end, cycle: undefined, closeAmount: null, daily: dailyAmount(new Decimal(report.everyday), days) };
   const october = priorMonths.at(-1)!;
   const surplus = new Decimal(october.income).minus(october.expense);
   const saved = "500.00";

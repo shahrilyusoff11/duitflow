@@ -55,27 +55,30 @@ export async function walletBook(tx: Tx, userId: string, today = todayInMalaysia
   const totals = accounts.length ? await tx.$queryRaw<{ id: string; change: Decimal }[]>`
     SELECT id, sum(delta) AS change FROM (
       SELECT "financialAccountId" AS id, CASE WHEN type = 'INCOME' THEN amount ELSE -amount END AS delta
-        FROM "Transaction" WHERE "userId" = ${userId} AND "occurredOn" <= ${cutoff} AND "financialAccountId" IS NOT NULL
+        FROM "Transaction" t WHERE "userId" = ${userId} AND "occurredOn" <= ${cutoff} AND "financialAccountId" IS NOT NULL
+        AND NOT "inOpening" AND NOT EXISTS (SELECT 1 FROM "FinancialAccount" a WHERE a.id=t."financialAccountId" AND a."userId"=t."userId" AND a."snapshotOn">t."occurredOn")
       UNION ALL
       SELECT "fromId", -amount FROM "WalletMovement" WHERE "userId" = ${userId} AND "occurredOn" <= ${cutoff}
       UNION ALL
       SELECT "toId", amount FROM "WalletMovement" WHERE "userId" = ${userId} AND "occurredOn" <= ${cutoff}
       UNION ALL
       SELECT "financialAccountId", CASE WHEN receivable THEN -amount ELSE amount END
-        FROM "Debt" WHERE "userId" = ${userId} AND "openedOn" <= ${cutoff}
+        FROM "Debt" d WHERE NOT EXISTS (SELECT 1 FROM "FinancialAccount" a WHERE a.id=d."financialAccountId" AND a."userId"=d."userId" AND a."snapshotOn">d."openedOn") AND "userId" = ${userId} AND "openedOn" <= ${cutoff}
       UNION ALL
       SELECT p."financialAccountId", CASE WHEN d.receivable THEN p.amount ELSE -p.amount END
         FROM "DebtPayment" p JOIN "Debt" d ON d.id = p."debtId" AND d."userId" = p."userId"
-        WHERE p."userId" = ${userId} AND p."paidOn" <= ${cutoff}
+        WHERE NOT EXISTS (SELECT 1 FROM "FinancialAccount" a WHERE a.id=p."financialAccountId" AND a."userId"=p."userId" AND a."snapshotOn">p."paidOn") AND p."userId" = ${userId} AND p."paidOn" <= ${cutoff}
     ) entries WHERE id IS NOT NULL GROUP BY id` : [];
   let sum = new Decimal(0);
   const rows = accounts.map(a => {
     const amount = new Decimal(a.opening ?? 0).plus(totals.find(t => t.id === a.id)?.change ?? 0);
     sum = sum.plus(amount);
     return { id: a.id, name: a.name, kind: a.kind, isDefault: a.isDefault,
+      snapshotOn: a.snapshotOn?.toISOString().slice(0,10), savingsOnly:a.savingsOnly,
       opening: a.opening?.toFixed(2) ?? "0.00", balance: amount.toFixed(2) };
   });
-  return { enabled: user.walletsEnabled, version: user.walletVersion, rows, total: sum.toFixed(2), today };
+  const spending = rows.filter(r=>!r.savingsOnly).reduce((n,r)=>n.plus(r.balance),new Decimal(0)).toFixed(2);
+  return { spending, enabled: user.walletsEnabled, version: user.walletVersion, rows, total: sum.toFixed(2), today };
 }
 
 export type WalletBook = Awaited<ReturnType<typeof walletBook>>;

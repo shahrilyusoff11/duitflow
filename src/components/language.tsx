@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { languageCookie, type Language } from "@/lib/i18n/language";
 import { translations } from "@/lib/i18n/web";
 
-const LanguageContext = createContext<Language>("ms");
+const LanguageContext = createContext<Language>("en");
 
 export function LanguageProvider({ language, children }: { language: Language; children: ReactNode }) {
   return <LanguageContext.Provider value={language}>{children}</LanguageContext.Provider>;

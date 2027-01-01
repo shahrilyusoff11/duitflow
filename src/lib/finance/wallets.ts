@@ -2,18 +2,16 @@ import "server-only";
 import { z } from "zod";
 import { getDatabase } from "@/lib/db";
 import { sensitiveInput } from "@/lib/telegram/text";
+import { parseDate, todayInMalaysia } from "./dates";
 import { authorize } from "./dal";
 import { billVersionSchema, idSchema } from "./validation";
 import { lockWalletOwner, movementSchema, postMovement, prepareMovement, walletBook, WalletError, zeroOrMoney } from "./wallet-core";
 
 export async function getWalletOptions(userId: string) {
   await authorize(userId);
-  const user = await getDatabase().user.findUniqueOrThrow({ where: { id: userId },
-    select: { walletsEnabled: true, walletVersion: true, financialAccounts: {
-      where: { userId, user: { walletsEnabled: true } }, orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-      select: { id: true, name: true, isDefault: true },
-    } } });
-  return { enabled: user.walletsEnabled, version: user.walletVersion, choices: user.financialAccounts };
+  const book = await getDatabase().$transaction(tx=>walletBook(tx,userId),{isolationLevel:"RepeatableRead"});
+  return {enabled:book.enabled,version:book.version,choices:book.rows.map(({id,name,isDefault,balance,snapshotOn,savingsOnly,opening})=>
+    ({id,name,isDefault,balance,snapshotOn,savingsOnly,opening}))};
 }
 
 export async function getWalletBook(userId: string) {
@@ -26,10 +24,10 @@ export async function getWalletPage(userId: string, page: number) {
   z.number().int().min(1).max(10000).parse(page);
   return getDatabase().$transaction(async tx => {
     const book = await walletBook(tx, userId);
-    const history = book.enabled ? await tx.walletMovement.findMany({ where: { userId },
+    const history = book.enabled ? await tx.walletMovement.findMany({ where: { userId }, include:{saving:{select:{id:true}}},
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * 12, take: 13 }) : [];
     return { ...book, more: history.length > 12, history: history.slice(0, 12).map(m => ({
-      id: m.id, from: book.rows.find(a => a.id === m.fromId)?.name, to: book.rows.find(a => a.id === m.toId)?.name,
+      id: m.id, saving:!!m.saving, from: book.rows.find(a => a.id === m.fromId)?.name, to: book.rows.find(a => a.id === m.toId)?.name,
       amount: m.amount.toFixed(2), note: m.note, date: m.occurredOn.toISOString().slice(0, 10),
     })) };
   }, { isolationLevel: "RepeatableRead" });
@@ -59,7 +57,7 @@ export async function changeWallet(userId: string, form: FormData) {
     }
     if (operation === "reverse") {
       const id = z.uuid().parse(form.get("id"));
-      if (!(await tx.walletMovement.deleteMany({ where: { id, userId } })).count) throw new WalletError();
+      if (!(await tx.walletMovement.deleteMany({ where: { id, userId, saving:null } })).count) throw new WalletError();
       return;
     }
     const where = { id: userId, walletVersion: version };
@@ -74,14 +72,16 @@ export async function changeWallet(userId: string, form: FormData) {
     if (operation === "create" || operation === "edit") {
       const name = nameSchema.parse(form.get("name"));
       const kind = kindSchema.parse(form.get("kind"));
+      const savingsOnly = form.get("purpose") === "savings";
       if (rows.some(row => row.name.toLowerCase() === name.toLowerCase() && (operation === "create" || row.id !== account?.id))) throw new WalletError("DUPLICATE");
       if (operation === "create") {
         if (rows.length >= 30) throw new WalletError("LIMIT");
         const opening = zeroOrMoney.parse(form.get("opening") || "0");
-        await tx.financialAccount.create({ data: { userId, name, kind, opening: opening === "0.00" ? null : opening, isDefault: !rows.length } });
+        await tx.financialAccount.create({ data: { userId, name, kind, savingsOnly,
+          snapshotOn: form.get("basis")==="current" ? parseDate(todayInMalaysia()) : null, opening: opening === "0.00" ? null : opening, isDefault: !rows.length } });
       } else {
         if (!account) throw new WalletError();
-        await tx.financialAccount.update({ where: { userId, id: account.id }, data: { name, kind } });
+        await tx.financialAccount.update({ where: { userId, id: account.id }, data: { name, kind, savingsOnly: form.has("purpose") ? savingsOnly : undefined } });
       }
     } else {
       if (!account) throw new WalletError();

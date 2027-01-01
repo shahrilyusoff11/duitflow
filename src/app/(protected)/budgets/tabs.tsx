@@ -6,6 +6,7 @@ import "./budgets.css";
 
 const tabs = [
   ["monthly", "/budgets", "Bajet Bulanan", "calendar"],
+  ["income","/budgets/income","Gaji dan hari gaji","briefcase"],
   ["limits", "/budgets/limits", "Had Kategori", "tag"],
   ["history", "/budgets/history", "Sejarah Bulanan", "book"],
 ] as const;

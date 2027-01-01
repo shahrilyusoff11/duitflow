@@ -19,9 +19,17 @@ export async function activeBillNameTaken(tx: Tx, userId: string, name: string, 
 }
 
 type Scheduled = { id: string; nextDueOn: Date; amount: Decimal };
-export async function amountsDue(tx: Pick<Tx,"transaction">, userId: string, bills: Scheduled[]) {
-  const amounts = new Map(bills.map(b => [b.id, new Decimal(b.amount)]));
-  if (!bills.length) return amounts;
+export async function amountsDue(tx: Pick<Tx,"transaction" | "billStatement">, userId: string, bills: Scheduled[]) {
+  const statements = bills.length ? await tx.billStatement.findMany({
+    where: { userId, billId: { in: bills.map(b => b.id) }, bill: { variable: true } },
+  }) : [];
+  const prices = new Map(statements.map(s => [s.billId + "/" + s.dueOn.getTime(),s.amount]));
+  const price = (bill: Scheduled, due: Date) => prices.get(bill.id + "/" + due.getTime());
+  const amounts = new Map(bills.map(b => [b.id, new Decimal(price(b,b.nextDueOn) ?? b.amount)]));
+  const result = Object.assign(amounts, { price, atDate(bill: Scheduled, due: Date) {
+    return due.getTime() === bill.nextDueOn.getTime() ? amounts.get(bill.id)! : price(bill,due) ?? bill.amount;
+  } });
+  if (!bills.length) return result;
   const rows = await tx.transaction.groupBy({ by: ["billId","billDueOn"],
     where: { userId, billSettlement: "partial", billId: { in: bills.map(b => b.id) },
       billDueOn: { in: bills.map(b => b.nextDueOn) } }, _sum: { amount: true } });
@@ -29,7 +37,7 @@ export async function amountsDue(tx: Pick<Tx,"transaction">, userId: string, bil
   for (const row of rows) if (row.billId && dates.get(row.billId) === row.billDueOn?.getTime()) {
     amounts.set(row.billId, Decimal.max(0, amounts.get(row.billId)!.minus(row._sum.amount!)));
   }
-  return amounts;
+  return result;
 }
 
 export class PaymentMatch extends Error {
@@ -50,7 +58,7 @@ export async function saveBillPayment(
   const partial = settlement === "partial";
   const permanent = settlement === "permanent";
   if ((partial || settlement === "discount") && amount.gte(remaining)) return null;
-  if (permanent && !remaining.eq(bill.amount)) return null;
+  if (permanent && (bill.variable || !remaining.eq(bill.amount))) return null;
   const occurredOn = parseDate(payment.occurredOn);
   const match = await tx.transaction.findFirst({ where: { userId, type: "EXPENSE", occurredOn, amount,
     OR: [{ billId, billDueOn: bill.nextDueOn }, { billId: null, description: literalMatch(bill.name) }, { billId: null, description: literalMatch(details.description) }] },

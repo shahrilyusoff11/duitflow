@@ -1,3 +1,4 @@
+import { categoryIcons, categoryColours } from "./category-style";
 import { z } from "zod";
 import { parseMoney } from "./money";
 import { monthRange, parseDate, todayInMalaysia } from "./dates";
@@ -10,7 +11,8 @@ export const moneySchema = z.string().max(80).transform((value, ctx) => {
 });
 export const dateSchema = z.string().refine((value) => { try { parseDate(value); return true; } catch { return false; } }, "Tarikh tidak sah (2000–2100).");
 export const monthSchema = z.string().refine((value) => { try { monthRange(value); return true; } catch { return false; } }, "Bulan tidak sah (2000–2100).");
-export const categorySchema = z.object({ name: z.string().trim().min(1).max(80), transactionType: typeSchema }).strict();
+export const categorySchema = z.object({ name: z.string().trim().min(1).max(80), transactionType: typeSchema,
+  icon:z.enum(categoryIcons).nullish(),colour:z.enum(categoryColours).nullish() }).strict();
 export const tagSchema = z.string().trim().min(1).max(40).regex(/^[^,\p{Cc}]+$/u);
 export const tagListSchema = z.string().max(350).transform(text => text.trim() ? text.split(",").map(tag => tag.trim()) : [])
   .pipe(z.array(tagSchema).max(8)).transform(tags => [...new Set(tags)]);
@@ -34,7 +36,7 @@ export const billDetailsSchema = z.object({
   cadence: z.enum(["MONTHLY", "YEARLY"]),
   nextDueOn: dateSchema,
 }).strict();
-export const billSchema = billDetailsSchema.extend({ active: z.enum(["yes", "no"]).transform((value) => value === "yes") });
+export const billSchema = billDetailsSchema.extend({ variable: z.boolean().optional(), active: z.enum(["yes", "no"]).transform((value) => value === "yes") });
 export const billVersionValueSchema = z.number().int().min(0).max(2_147_483_647);
 export const billVersionSchema = z.string().regex(/^\d{1,10}$/).transform(Number).pipe(billVersionValueSchema);
 export const paymentDateSchema = dateSchema.refine((date) => date <= todayInMalaysia(), "Tarikh bayaran tidak boleh selepas hari ini.");

@@ -21,7 +21,7 @@ export async function DailyAllowance({ salary, demo = false }: {
   const content = <>
     <span className="allowance-icon"><Icon name="briefcase" size={22} /></span>
     <span className="allowance-copy">
-      <b>{t("Anggaran belanja bebas sehari")}</b>
+      <b>{t("Cadangan belanja sehari")}</b>
       <small>{t("Gaji dalam {0} hari", salary.days)} · <time dateTime={salary.end}>{displayDate(salary.end, t.locale)}</time></small>
     </span>
     <strong><Money value={salary.daily} /></strong>

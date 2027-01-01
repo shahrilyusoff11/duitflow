@@ -1,8 +1,9 @@
+import { SavingFields } from "@/components/finance/saving-fields";
 import { WalletSelect, WalletName } from "@/components/finance/wallet-select";
 import { MonthlyOverview } from "@/components/finance/monthly-overview";
 import Link from "next/link";
 import { getTranslations } from "@/lib/i18n/server";
-import { displayDate, monthRange } from "@/lib/finance/dates";
+import { displayDate, monthRange, todayInMalaysia } from "@/lib/finance/dates";
 import { getGoals, getSalary } from "@/lib/finance/planning";
 import { WalletMascot } from "@/components/finance/wallet-mascot";
 import { Icon } from "@/components/icon";
@@ -38,11 +39,30 @@ function Source({ goals, row }: { goals: Goals; row?: Goal }) {
 export async function Savings({ userId }: { userId: string }) {
   const t = await getTranslations();
   const goals = await getGoals(userId);
+  const today=todayInMalaysia();
   return <>
     <Figures items={[[t("Sudah disimpan"), goals.saved], [t("Baki sasaran"), goals.remaining]]} />
     <div className="plan-columns">
       <div className="plan-stack">
         <div className="plan-row"><h2>{t("Tabung")}</h2><a className="inline-link" href="#new-goal"><Icon name="plus" />{t("Tambah tabung")}</a></div>
+        <details className="account-card plan-item" id="external">
+          <summary>{t("Rekod simpanan tanpa sasaran")}</summary>
+          <PlanForm operation="newSaving" label={t("Rekod simpanan")}>
+            <input name="savingId" type="hidden" value={crypto.randomUUID()}/>
+            <label>{t("Nama simpanan")}<input name="label" required maxLength={60} placeholder="ASB"/></label>
+            <Amount label={t("Amaun (MYR)")} />
+            <label>{t("Tarikh")}<input name="day" type="date" defaultValue={today} max={today} required/></label>
+            <SavingFields transfers={goals.transfers}/>
+          </PlanForm>
+        </details>
+        {!!goals.entries.length && <details className="account-card plan-item" id="contributions">
+          <summary>{t("Sejarah caruman")}</summary>
+          {goals.entries.map(row=><div className="plan-row" key={row.id}>
+            <div><b>{row.label || t("Tabung terdahulu")}</b> · <Money value={row.amount}/>
+              <p>{displayDate(row.day,t.locale)} · {row.reused?t("Pindahan asal dikekalkan"):row.wallet?t("Termasuk pergerakan dompet"):t("Jejak sahaja")}</p></div>
+            <PlanForm operation="reverseSaving" label={t("Batalkan caruman")} id={row.id} danger/>
+          </div>)}
+        </details>}
         {goals.surplusHistory.length > 0 && <details className="account-card plan-item" id="surplus-history">
           <summary>{t("Sejarah simpanan lebihan")}</summary>
           <dl className="plan-list">{goals.surplusHistory.map(row =>
@@ -73,7 +93,9 @@ export async function Savings({ userId }: { userId: string }) {
             </div>
             {row.monthly && <small>{t("Setiap bulan")} · <Money value={row.monthly} /></small>}
             <details><summary>{t("Tambah simpanan")}</summary>
-              <PlanForm {...revision} operation="deposit" label={t("Simpan")}>{source}<Amount label={t("Amaun (MYR)")} /></PlanForm>
+              <PlanForm {...revision} operation="deposit" label={t("Simpan")}>{source}<Amount label={t("Amaun (MYR)")} />
+                <SavingFields initial={row.walletId} transfers={goals.transfers}/>
+              </PlanForm>
             </details>
             <details><summary>{t("Ubah tabung")}</summary>
               <PlanForm {...revision} operation="editGoal" label={t("Simpan")}>{source}<GoalFields row={row} /></PlanForm>
@@ -115,8 +137,8 @@ export async function Salary({ userId, year, basis }: { userId: string; year: st
       {data.paydayBalance && <p className="salary-notice">{t("Anggaran harian menggunakan baki permulaan hingga {0}. Pelan bulanan anda kekal.", displayDate(data.paydayBalance.end, t.locale))}</p>}
       {data.integrated ? <>
         <MonthlyOverview plan={data.integrated} showDaily={!data.paydayBalance} />
-        <p className="salary-notice">{t("Bajet bersepadu digunakan bulan ini. Pelan gaji biasa disimpan berasingan.")}</p>
-        <details><summary>{t("Pelan gaji biasa")}</summary><MonthlySalary data={data} /></details>
+        <p className="salary-notice">{t("Bajet bulan ini menentukan belanja harian. Gaji biasa ialah cadangan untuk bajet baharu.")}</p>
+        <details><summary>{t("Ubah gaji biasa dan hari gaji")}</summary><MonthlySalary data={data} /></details>
       </> : <MonthlySalary data={data} />}
     </>}
   </>;
@@ -133,7 +155,7 @@ async function MonthlySalary({ data }: { data: Awaited<ReturnType<typeof getSala
   return <div className="plan-columns">
     <div className="plan-stack">
       <section className="account-card salary-hero">
-        <h2>{t("Anggaran belanja bebas sehari")}</h2>
+        <h2>{t("Anggaran sehari jika gaji diterima")}</h2>
         <strong><Money value={data.daily} /></strong>
         <p>{t("{0} hari hingga gaji seterusnya pada {1}", data.days, displayDate(data.end, t.locale))}</p>
       </section>
@@ -149,7 +171,8 @@ async function MonthlySalary({ data }: { data: Awaited<ReturnType<typeof getSala
       </section>
     </div>
     <section className="account-card" key={data.version ?? "new"}>
-      <h2>{t("Pelan gaji")}</h2>
+      <h2>{t("Gaji dan hari gaji")}</h2>
+      <p>{t("Simpan gaji biasa untuk digunakan semula. Ini tidak merekod pendapatan atau mengubah baki dompet.")}</p>
       <p>{t("Gaji ini menggantikan pendapatan direkod dalam anggaran sahaja.")} {t("Pendapatan direkod")} · <Money value={data.income} /></p>
       <PlanForm operation="salary" version={data.version} label={t("Simpan pelan")}>
         <Amount name="salary" initial={data.salary === "0.00" ? undefined : data.salary} label={t("Gaji bersih (MYR)")} />

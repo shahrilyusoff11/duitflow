@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { getDatabase } from "@/lib/db";
+import { savingFields } from "./saving-entry";
 import { linkKey, projectMonth } from "./monthly-projection";
 import { creditGoal, monthlyGoals, monthlyTargets, postSource } from "./monthly-sources";
 import { expenses, monthlyActivity, readIntegrated, readPlan } from "./monthly-read";
@@ -48,7 +49,7 @@ const saveSchema = z.strictObject({ ...identity, revision: z.uuid().nullable(), 
   copiedRevision: z.uuid().optional(), reviewed });
 const itemKey = z.strictObject({ ...identity, itemId: z.uuid() });
 const postSchema = z.discriminatedUnion("operation", [
-  itemKey.extend({ operation: z.literal("source"), ...settlementFields, amount: moneySchema, occurredOn: paymentDateSchema,
+  itemKey.extend({ operation: z.literal("source"), ...settlementFields, ...savingFields, amount: moneySchema, occurredOn: paymentDateSchema,
     sourceVersion: z.number().int().nonnegative(), ...walletFields }),
   itemKey.extend({ operation: z.literal("create"), categoryId: idSchema, occurredOn: paymentDateSchema, ...walletFields }),
   itemKey.extend({ operation: z.literal("link"), transactionId: idSchema, updatedAt: z.iso.datetime() }),
@@ -226,7 +227,7 @@ export async function saveMonthlyPlan(userId: string, input: unknown) {
     if (draft.integrated && (!existing?.integrated || old?.start !== draft.cycle?.start || old?.end !== draft.cycle?.end)) {
       await alignCycle(tx, userId, month, old, draft.cycle, reviewed);
     }
-    const fields = { salary, integrated: draft.integrated, ...cycleFields(draft.cycle) };
+    const fields = { salary, inheritSalary: !salary && !!existing?.inheritSalary, integrated: draft.integrated, ...cycleFields(draft.cycle) };
     if (revision) {
       await claim(tx, userId, month, revision);
       await tx.monthlyPlan.updateMany({ where, data: fields });
@@ -345,7 +346,7 @@ export async function postMonthlyPayment(userId: string, input: unknown) {
       if (!line || line.checked || (target.kind !== "bill" && new Decimal(data.amount).gt(line.left))) stale();
       const wallet = target.kind === "goal" ? undefined : await selectWallet(tx, userId, data, true);
       await claim(tx, userId, data.month, data.revision);
-      await postSource(tx, userId, target, data.occurredOn, data.amount, wallet, { settlement: data.settlement, reviewedMatch: data.reviewedMatch });
+      await postSource(tx, userId, target, data.occurredOn, data.amount, wallet, { settlement: data.settlement, reviewedMatch: data.reviewedMatch }, data);
       return;
     }
     if (item.saving || (item.linkKind && item.linkKind !== "category")) stale();

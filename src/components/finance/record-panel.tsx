@@ -11,6 +11,7 @@ import { useWallets } from "./wallet-select";
 import { useFormReady } from "./use-form-ready";
 
 type RecordDetails = {
+  icon?: string | null; colour?: string | null;
   id: string; categoryName: string; categoryId: string; type: "INCOME" | "EXPENSE";
   description: string; source: "WEB" | "TELEGRAM"; updatedAt: string;
   money: string; date: string; created: string;
@@ -51,7 +52,7 @@ export function RecordLink({ row, query, children }: { row: RecordDetails; query
         <button type="button" aria-label={t("Tutup")} onClick={() => panel.current?.close()}><Icon name="close" /></button>
       </header>
       <div className="record-summary">
-        <CategoryMark name={row.categoryName} income={income} />
+        <CategoryMark style={row} name={row.categoryName} income={income} />
         <h3>{row.description}</h3>
         <strong data-flow={row.type}><PrivateAmount>{row.money}</PrivateAmount></strong>
         <dl>

@@ -53,7 +53,7 @@ test("start with items, add sources in the draft, reuse them and prepare a fresh
   await field("Nama item 2").fill("Internet");
   await field("Amaun Internet").fill("89");
   await button("Jadikan bil berulang").click();
-  await expect(dialog.getByRole("combobox", { name: "Sambungkan item" })).toHaveValue("new:bill");
+  await expect(dialog.getByRole("combobox", { name: "Jejak item ini" })).toHaveValue("new:bill");
   await dialog.getByLabel("Tarikh bil seterusnya").fill("2024-12-21");
   await expect(dialog.getByRole("combobox", { name: "Kategori", exact: true }).locator("option:checked")).toHaveText("Bil & Utiliti");
   expect(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
@@ -71,11 +71,11 @@ test("start with items, add sources in the draft, reuse them and prepare a fresh
   await expect(main.getByPlaceholder("Nama kumpulan")).toHaveCount(0);
   await main.getByRole("button", { name: /Cadangan.*Makanan/ }).click();
   await button("Pilihan item Buku").click();
-  await select("Sambungkan item", "Kategori baharu");
+  await select("Jejak item ini", "Kategori baharu");
   await dialog.getByLabel("Nama kategori").fill("Bacaan");
   await button("Guna dalam draf").click();
   await button("Pilihan item Tabung cuti").click();
-  await select("Sambungkan item", "Tabung baharu");
+  await select("Jejak item ini", "Tabung baharu");
   await dialog.getByLabel("Sasaran (MYR)").fill("600");
   await button("Guna dalam draf").click();
   await expect(main.locator(".monthly-balance")).toContainText("RM 2,035.60");
@@ -146,9 +146,9 @@ test("start with items, add sources in the draft, reuse them and prepare a fresh
   await fits();
   if (mobile) await page.setViewportSize({ width: 390, height: 844 });
   const panel = main.locator(".integrated-overview");
-  const balance = main.getByRole("region", { name: "Baki selamat dibelanjakan" });
-  await expect(balance.locator(".balance-main strong")).toHaveText("RM 0.00");
-  await expect(balance.locator(".balance-estimates")).toContainText("RM 2,030.50");
+  const balance = main.getByRole("region", { name: "Baki bajet fleksibel" });
+  await expect(balance.locator(".balance-main strong")).toHaveText("RM 350.00");
+  await expect(balance.locator(".balance-estimates")).toContainText("Pendapatan belum diterima");
   await balance.locator("summary").click();
   await expect(balance).toContainText("pendapatan bulan ini belum direkod");
   await expect(balance.locator(".balance-math")).toContainText("RM 59.00");
@@ -208,7 +208,7 @@ test("start with items, add sources in the draft, reuse them and prepare a fresh
   await expect(field("Amaun Internet")).toHaveValue("89.00");
   await button("Batal").click();
   await button("Pilihan item 1").click();
-  await select("Sambungkan item", "Bil · Internet");
+  await select("Jejak item ini", "Bil · Internet");
   await button("Guna dalam draf").click();
   await expect(field("Amaun Internet")).toHaveValue("89.00");
   await save();
@@ -218,7 +218,7 @@ test("start with items, add sources in the draft, reuse them and prepare a fresh
   await button("Guna dalam draf").click();
   for (const name of ["Loan 1", "Loan 2"]) {
     await button("Pilihan item " + name).click();
-    await select("Sambungkan item", "Kategori · Bil & Utiliti");
+    await select("Jejak item ini", "Kategori · Bil & Utiliti");
     await button("Guna dalam draf").click();
   }
   await save();

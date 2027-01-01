@@ -1,13 +1,16 @@
 import { getTranslations } from "@/lib/i18n/server";
 import { listEntryCategories } from "@/lib/finance/dal";
 import { todayInMalaysia } from "@/lib/finance/dates";
+import { BillQueue } from "@/components/finance/bill-queue";
 import { WalletProvider } from "@/components/finance/wallet-select";
+import { AccountSessionSync } from "./settings/data-controls";
 import { getWalletOptions } from "@/lib/finance/wallets";
 import { Brand } from "@/components/brand";
 import { LanguageToggle } from "@/components/language";
 import { ThemeToggle } from "@/components/theme-toggle";
 import "../finance.css";
 import "./workspace.css";
+import "./flow.css";
 import { cookies } from "next/headers";
 import { PrivacyProvider, PrivacyToggle } from "@/components/finance/privacy";
 import { FinanceNavigation, ProfileMenu } from "@/components/finance/navigation";
@@ -37,6 +40,8 @@ export default async function ProtectedLayout({ children }: { children: React.Re
         {user.maintenance && <p className="system-banner">{t("Mod penyelenggaraan aktif. Hanya anda boleh masuk.")}</p>}
         {user.announcement && <aside className="system-banner"><strong>{t("Pengumuman")}</strong>{user.announcement}</aside>}
         {children}
+        <AccountSessionSync/>
+        <BillQueue/>
       </main>
     </div>
   </WalletProvider></PrivacyProvider>;

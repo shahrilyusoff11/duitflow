@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { authClient } from "@/lib/auth/client";
 
-export function SignInButton({ available }: { available: boolean }) {
+export function SignInButton({ available,callbackURL="/dashboard" }: { available: boolean; callbackURL?:string }) {
   const t = useTranslations();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -16,7 +16,7 @@ export function SignInButton({ available }: { available: boolean }) {
     setPending(true);
     try {
       const result = await authClient.signIn.social({
-        provider: "github", callbackURL: "/dashboard", errorCallbackURL: "/sign-in?error=oauth",
+        provider: "github", callbackURL, errorCallbackURL: "/sign-in?error=oauth",
       });
       if (result.error) { setError(t("Log masuk tidak berjaya. Sila cuba lagi sebentar.")); setPending(false); }
     } catch {

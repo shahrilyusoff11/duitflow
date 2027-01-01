@@ -5,8 +5,6 @@ import { fixtureSessionCookie } from "../helpers/session-cookie";
 test("language follows public navigation and refreshes without changing the demo", async ({ page, context }, testInfo) => {
   await context.addCookies([{ name: "duitflow-language", value: "invalid", url: "http://127.0.0.1:3100" }]);
   await page.goto("/");
-  await expect(page.locator("html")).toHaveAttribute("lang", "ms-MY");
-  await page.getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en-MY");
   await expect(page).toHaveTitle(/From payday to month-end/);
   await expect(page.getByRole("button", { name: "August 2026" })).toBeVisible();
@@ -18,8 +16,10 @@ test("language follows public navigation and refreshes without changing the demo
   await page.reload();
   await expect(page.getByText("Chicken rice")).toBeVisible();
   await expect(page.locator(".demo-plans")).toContainText("Emergency fund");
-  await expect(page.locator(".integrated-hero")).toContainText("Safe to spend");
-  await expect(page.locator(".integrated-hero")).toContainText("RM 67.16");
+  await expect(page.locator(".demo-balance dt")).toHaveText([
+    "Wallet balance", "Flexible budget left", "Suggested daily spend", "Unallocated balance",
+  ]);
+  await expect(page.locator(".demo-balance")).toContainText("RM 11.53");
   await page.locator(".demo-items summary").filter({ hasText: "Fixed commitments" }).click();
   await expect(page.getByRole("table", { name: "Fixed commitments" })).toContainText("Home internet");
   await page.getByRole("link", { name: "Sign in", exact: true }).click();

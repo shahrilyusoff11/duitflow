@@ -12,7 +12,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { z } from "zod";
 
 function refresh() {
-  for (const path of ["/wallets", "/planning", "/dashboard", "/transactions", "/budgets"]) revalidatePath(path);
+  for (const path of ["/budgets/income", "/wallets", "/planning", "/dashboard", "/transactions", "/budgets"]) revalidatePath(path);
   revalidatePath("/transactions/[id]", "page");
 }
 
@@ -32,6 +32,7 @@ export async function planAction(form: FormData) {
     return { message: t("Perubahan disimpan.") };
   } catch (error) {
     if (error instanceof AccessError) return { error: t("Sesi tidak sah. Sila log masuk semula.") };
+    if (error instanceof WalletError && error.code==="FUNDS") return { error: t("Baki dompet tidak mencukupi.") };
     if (error instanceof WalletError) return { error: t("Dompet berubah. Muat semula dan semak pilihan anda.") };
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return {
       error: form.get("operation") === "split" ? t("Rekod sudah berubah. Muat semula dan semak semula.") : t("Nama atau pelan ini sudah digunakan. Semak semula."),

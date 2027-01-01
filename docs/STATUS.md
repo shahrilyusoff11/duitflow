@@ -1,4 +1,4 @@
-# Implementation status — 30 December 2026
+# Implementation status — 2 January 2027
 
 **Phases 1–5 are complete.** The approved Vercel Hobby release and public demo
 are live. Local/CI tests, automated hosted readiness and official Telegram
@@ -7,6 +7,58 @@ requested real OAuth, synthetic web CRUD, Telegram link/approval and replay
 smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
+
+## Finance review — 2 January 2027
+
+- [x] The owner approved [the finance review](FINANCE_UX_REVIEW.md).
+  The owner approved pushing and deploying the tested release. The
+  `20270102000000_finance_flow` migration upgrades existing data in place.
+- [x] New web visitors and new Telegram connections default to English.
+  Explicit BM choices, pre-existing links, category IDs and MYR dates remain
+  supported. Landing examples, FAQ, offline copy and demo use the new flow.
+- [x] The current Dashboard leads with spending wallets and shows the
+  remaining flexible allocation, suggested daily spend and unallocated
+  balance below. Expand the wallet total for accounts or the breakdown
+  for the daily calculation. Future pay does not fund today's daily amount.
+  Savings contributions appear under recent activity. The default alert
+  highlights reached limits. Settings can hide or expand alerts.
+- [x] Wallet snapshot, prior-date and same-day reporting, external savings,
+  internal transfers, transfer matching, no-goal deposits and reversals.
+  Chat-only deposits require no wallet. New savings history lists the
+  latest 100 entries. Linking offers the 50 most recent unused transfers.
+  Undated legacy totals remain monthly. A previous day-level aggregate
+  becomes a single reversible history entry without moving money.
+- [x] Income & payday under Budgets, optional salary template, shared
+  category preview, individual tracking and old salary links.
+- [x] Variable statements by scheduled date, next bill review, skip or end,
+  multi-occurrence reserves, monthly and current-day estimates, category
+  appearance, transaction ranges and recovery from an empty last page.
+- [x] Account-scoped reset and deletion require fresh sign-in and typed
+  confirmation. Reset keeps the provider connection and restores the
+  seeded categories. Both revoke sessions, disconnect Telegram and
+  remove private finance records. Closed registration and maintenance
+  block deletion by the single administrator.
+- [x] `npm run db:validate`, `npm run typecheck`, `npm run lint`,
+  `npm test -- --maxWorkers=3` (818 checks, 27 files) and `npm run build`
+  passed locally. The PGlite upgrade case preserves previous daily
+  contributions and salary inheritance. A deliberate final-step failure
+  rolls back the reset including session revocation.
+- [x] All 121 Playwright cases passed in one two-worker run, covering
+  desktop, mobile and system controls. The English wallet scenario verifies
+  RM3,000 recorded salary, RM2,500 spending balance, RM500 saved and no
+  external balance. Other checks cover two bill payments without leaving
+  the list, icon selection, an invalid reset phrase, and a second signed-in
+  tab redirect after deletion. See [mobile wallet](screenshots/finance-wallet-mobile.png).
+- [x] The wallet-first layout is also on the landing page and read-only demo
+  with synthetic data. See the [desktop](screenshots/finance-budget-desktop.png)
+  and [mobile](screenshots/finance-budget-mobile.png) Dashboard examples.
+  Lint, typecheck, the production build and 818 unit and integration checks
+  passed locally. All 123 browser cases passed across runs. After 118 passed,
+  four privacy checks caught a currency prefix in the fixed help text.
+  Spelling out zero removed it. All 24 targeted cases then passed, including
+  those four, and the remaining system-controls case passed separately.
+- Production does not require new provider settings. Local browser checks
+  use synthetic accounts to exercise the signed-in workflows.
 
 ## Dashboard pay-cycle headings — 30 December 2026
 

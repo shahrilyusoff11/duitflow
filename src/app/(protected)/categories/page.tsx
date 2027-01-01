@@ -4,6 +4,7 @@ import { listCategories } from "@/lib/finance/dal";
 import { MutationForm } from "@/components/finance/mutation-form";
 import { CategoryMark } from "@/components/finance/category-mark";
 import { WalletMascot } from "@/components/finance/wallet-mascot";
+import { Appearance } from "./appearance";
 import { Icon } from "@/components/icon";
 
 export async function generateMetadata() {
@@ -34,10 +35,10 @@ export default async function CategoriesPage() {
             <h2 className="category-heading">{title}<span>{group.length}</span></h2>
             {group.length ? group.map((category) => <section key={category.id} aria-label={t("Kategori {0}", t.category(category.name, category.id))}>
               <details className="category-editor"><summary>
-                <CategoryMark name={category.name} income={type === "INCOME"} />
+                <CategoryMark style={category} name={category.name} income={type === "INCOME"} />
                 <strong>{t.category(category.name, category.id)}</strong><Icon name="edit" size={16} />
               </summary>
-                <MutationForm operation="updateCategory" id={category.id}><Fields name={category.name} type={category.transactionType} /></MutationForm>
+                <MutationForm operation="updateCategory" id={category.id}><Fields name={category.name} type={category.transactionType} /><Appearance {...category} income={type==="INCOME"}/></MutationForm>
                 <MutationForm operation="deleteCategory" id={category.id} label={t("Padam kategori")} destructive />
               </details>
             </section>) : <div className="empty-hint"><WalletMascot mood="planning" /><p>{t("Belum ada kategori.")}</p></div>}
@@ -46,7 +47,7 @@ export default async function CategoriesPage() {
       </div>
       <section className="account-card manage-create" id="tambah-kategori" tabIndex={-1}>
         <h2><Icon name="plus" />{t("Tambah kategori")}</h2>
-        <MutationForm operation="createCategory" label={t("Tambah kategori")}><Fields /></MutationForm>
+        <MutationForm operation="createCategory" label={t("Tambah kategori")}><Fields /><Appearance/></MutationForm>
       </section>
     </div>
   </>;

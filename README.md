@@ -81,9 +81,27 @@ An empty, invalid or unmatched value grants nobody access.
 - **Log audit** lists administrative actions and service error categories.
   See [decisions](docs/DECISIONS.md) for authorization and retention details.
 
+## Local finance update
+
+The changes in [the finance review](docs/FINANCE_UX_REVIEW.md) need the
+`20270102000000_finance_flow` migration before release. They have been
+developed against disposable data. Earlier hosted examples and screenshots
+describe the previous release.
+
+- **Settings** lets you show all dashboard category warnings, only reached
+  limits (default), or none. The detailed limits remain available in Budgets.
+- **Categories** offers suggested icons and a manual icon and colour picker.
+  **Transactions** shows 20 rows per page with totals across all matches.
+- **Settings → Data & account** offers a personal reset and account
+  deletion. Both require a session created within five minutes, a review
+  and typed confirmation. Reset restores the initial categories and keeps
+  your GitHub identity. Deletion removes your DuitFlow identity. Both
+  revoke all sessions, unlink Telegram and clear financial data and AI
+  preferences. CSV exports cover the ledger and tags only.
+
 ## Language options
 
-The web app starts in Bahasa Melayu. Choose **EN** for English or **BM** for
+This checkout starts in English. Choose **EN** for English or **BM** for
 Bahasa Melayu. After signing in, tap your profile on mobile or use the
 desktop sidebar. Public pages keep the switch in the header.
 The choice stays in this browser for up to one year and applies to
@@ -94,7 +112,8 @@ Telegram uses a separate preference. In a linked private chat, send
 `/language en` or `/bahasa ms`, then tap **Confirm** or **Sahkan**.
 Use `/language` to see both options and `/help` for examples. You can still
 log `Lunch RM12` or `Makan RM12` in either mode. Reminders follow the chat
-preference. Unlinking or clearing all planning memory resets it to Malay.
+preference. New links start in English. Existing chats without an explicit
+language keep their earlier Malay replies.
 With **Free chat** enabled, DeepSeek interprets everyday conversation and
 financial questions first. It can reply in the language of your message.
 Try `mkn brp bln lps`, then `Why was that so high?` or
@@ -178,12 +197,17 @@ Chromium and run `npx tsx scripts/render-app-icons.tsx`.
 
 ## Review a month in the signed-in app
 
-See Dashboard V2 on [phone](docs/screenshots/dashboard-v2-mobile.png)
-and [desktop](docs/screenshots/dashboard-v2-desktop.png) with synthetic records.
-For an integrated month, check **Baki selamat dibelanjakan** and the daily
-estimate first. The alerts link to bills, overdue debts and category limits.
-The summary separates recorded net income, income, expenses and savings
-contributions. Contributions are kept separate from recorded net income.
+See the Dashboard on [desktop](docs/screenshots/finance-budget-desktop.png)
+and [mobile](docs/screenshots/finance-budget-mobile.png) with synthetic records.
+**Wallet balance** adds up your spending wallets. Tap the amount to view each
+wallet and open its transactions. Savings wallets stay out of this total.
+With an active integrated budget you’ll also see **Flexible budget left**,
+**Suggested daily spend** and **Unallocated balance**, in that order.
+Without a spending wallet, the budget card leads with the remaining flexible
+allocation, or the unallocated balance if you have no flexible budget.
+The alerts link to bills, overdue debts and category limits.
+The summary separates recorded net income, income and expenses.
+A smaller link under recent activity shows savings contributions. Contributions are kept separate from recorded net income.
 
 The desktop sidebar has seven destinations, or eight with **Dompet** enabled.
 In the local desktop layout, the eye, language and theme controls share
@@ -428,7 +452,16 @@ change it under **Dompet → Urus dompet**.
 - Use **Rekod pindahan** to record a transfer between wallets. Use **Semak
   dan laraskan baki** to reconcile a wallet with your own records. Review
   the before and after amounts first. DuitFlow never accesses a bank or
-  moves money. Web savings goals and salary allocations are references only.
+  moves money. Salary allocations and starting goal balances are references.
+- If your current balance includes today's pay, tick **Already included in
+  opening balance** on that income record. Earlier dates automatically
+  affect reports only for a wallet created with **Current balance**.
+- In **Planning → Savings goals**, record a deposit against a goal or use
+  **Record savings without a goal**. Choose a source wallet and an external
+  destination such as ASB, another wallet, or a matching existing transfer.
+  Tracking alone leaves wallets unchanged. A savings-only wallet stays
+  outside spending cash. Undo from contribution history. A linked existing
+  transfer survives reversal.
 - Switch OFF to hide wallets. Existing links survive renaming a salary
   allocation while wallets are hidden. New transactions have no wallet.
   Re-enable to see the balances again. Assign older entries
@@ -448,7 +481,7 @@ The public demo has no access to these tools.
 | Hutang & piutang | Choose who owes whom, enter the original amount, and optionally set a due date and request a Telegram reminder. Record partial payments and review the remaining amount and history. |
 | Pecah bil | Enter a bill you paid and up to 20 other people. Review equal shares before saving. Each friend gets a receivable. Pick a category to record just your own share as an expense. If you already entered the full bill, edit that entry instead. |
 | Tabung | Set a target, amount saved and optional monthly contribution. Add contributions or edit the total. Web and Telegram goals with the same name count separately. Web goals survive unlinking. Choosing Telegram stores the goal in the linked profile, which is deleted on unlink. |
-| Pelan gaji | Set a monthly payday, take-home salary and extra amounts still to reserve. Review recorded expenses, outstanding bills, savings and daily allowance. Reduce manual reserves as you spend. |
+| Budgets → Income & payday | Set a monthly payday, take-home salary and extra amounts still to reserve. Review recorded expenses, outstanding bills, savings and daily allowance. Reduce manual reserves as you spend. |
 | Laporan tahunan | Select a year to see monthly income, expenses and net, category totals and net as a percentage of income. Open a month or category for its transactions. The selected year follows you to **Import & eksport**. |
 | Projek & tag | Add up to eight comma-separated tags in the transaction form or editor. A tag groups records across dates. Rename or remove tags and open the filtered ledger. |
 | Import & eksport | Download a template or export transactions for one year or all years. Review a UTF-8 CSV of up to 500 records and 400 KB before confirming an import. |
@@ -570,7 +603,7 @@ follow their recorded date. Older savings totals without day-level records
 stay under the original month.
 
 Use **⋯** for a single item. To edit several named group items in
-**Bersepadu**, open **Sambungkan** on the group. Accept **Cadangan** or select an expense
+**Bersepadu**, open **Shared category** on the group. Accept **Cadangan** or select an expense
 category, recurring bill, outgoing debt or savings goal for each item.
 Multiple items can share a category. Its transactions fill the items in order,
 and **Had Kategori** shows their combined allocation. Link a distinct bill
@@ -589,16 +622,18 @@ source or link the receipt so it can be identified within the plan.
   **Simpanan** shows the target, recorded contributions and amount left to save.
   Expand **Laporan bulanan** for unpaid items, flexible balances and an
   income and spending comparison.
-  **Laporan tahunan** links to each integrated month. An empty salary uses
-  the repeating salary or, if absent, recorded income for that month.
-- **Dashboard** leads with **Baki selamat dibelanjakan**. Its daily figure
-  divides this amount by the remaining days including today and rounds
-  down to the nearest sen. A separate payday estimate takes priority when
-  active. **Baki bebas dijangka** remains visible for comparison. Closed
-  months show the reviewed closing balance.
-  Expand **Kenapa baki saya macam ni?** to [review both calculations](docs/screenshots/dashboard-v2-calculation.png).
-  The safe amount uses the lower of the forecast and recorded funds
-  after outstanding commitments, with a minimum of zero.
+  **Laporan tahunan** links to each integrated month. A new plan can
+  use recorded income, a typed amount or **Apply regular salary**. Existing
+  integrated plans which inherited a salary keep that behaviour.
+- **Dashboard** shows the daily amount funded by recorded income and carry
+  after commitments and savings. It reserves outstanding unlinked bills,
+  caps spending at the remaining flexible budget when one exists, and
+  divides by remaining days including today, rounding down to the sen.
+  A separate payday balance takes priority when active. Expand **Balance
+  breakdown** to check the daily calculation. **Unallocated balance** is
+  the smaller of projected free funds and the recorded balance after
+  commitments, with a minimum of zero. It excludes the remaining flexible
+  allocation. Closed months show their reviewed closing balance.
 - On a phone, **Lihat pecahan bajet** expands the three-row summary to show
   unpaid amounts, remaining allocations and adjustments. Desktop shows
   these details by default. **Item bajet** collapses or expands the list.
@@ -727,6 +762,10 @@ scheduled, paused and completed bills.
 Use a distinct name for each active bill, ignoring letter case. If older bills
 share a name, use the web list to rename one or select a specific bill.
 The dashboard shows a 30-day forecast with a link to the bill list.
+Choose variable pricing for PayLater or utilities. Enter an estimate and
+save each statement by due date. You can skip the next date or end a series.
+After confirming a payment, review the next bill in place or open the
+transaction. Each payment needs its own confirmation.
 **Rekod bayaran**
 prefills the bill's name, amount, and today's payment date. Confirming records
 the actual expense and advances or completes the schedule. Planned bills

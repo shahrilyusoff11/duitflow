@@ -1,0 +1,176 @@
+.df-review {
+  width: min(430px, calc(100vw - 24px));
+  margin: auto;
+  padding: 0;
+  max-height: calc(100dvh - 36px);
+  border: var(--outline);
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow: auto;
+}
+.df-review::backdrop {
+  background: rgb(20 17 14 / 0.54);
+  backdrop-filter: blur(3px);
+}
+.df-review > div {
+  padding: clamp(14px, 4vw, 24px);
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.df-review h2,
+.df-settings h2 {
+  font: 760 22px/1.2 var(--display);
+  letter-spacing: -0.03em;
+}
+.df-review .finance-form fieldset,
+.df-settings form,
+.df-settings {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.df-review .finance-form label {
+  display: grid;
+  gap: 4px;
+}
+.df-review :is(input, select),
+.df-settings :is(input, select) {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+.df-review [role="alert"] {
+  color: var(--danger);
+}
+.df-row,
+.df-compact {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.df-compact {
+  grid-column: 1/-1;
+  margin-top: 14px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: var(--sand);
+  font-size: 14px;
+}
+.df-compact a {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.df-settings details {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.df-settings details > * + * {
+  margin-top: 14px;
+}
+.df-settings details form {
+  background: var(--danger-bg);
+  padding: 15px;
+  border-radius: 14px;
+}
+.df-settings .danger {
+  font-weight: 700;
+  color: var(--danger);
+  min-height: 44px;
+}
+.df-limits summary,
+.df-settings summary,
+.df-icons summary {
+  font-weight: 650;
+  padding-block: 10px;
+  min-height: 44px;
+}
+.df-icons summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.df-icons summary::after {
+  content: "⌄";
+  margin-left: auto;
+}
+.df-palette {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-block: 8px;
+}
+.df-palette button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.df-palette button[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+}
+.df-palette span:not(.category-mark) {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: var(--outline);
+}
+.wallet-impact {
+  grid-column: 1/-1;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.wallet-impact label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  flex-direction: row;
+}
+.wallet-impact small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.records-pages {
+  flex-wrap: wrap;
+}
+#contributions .plan-row {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-block: 10px;
+}
+#contributions .plan-row + .plan-row {
+  border-top: 1px solid var(--line);
+}
+
+.finance-form .df-palette button:not(.button, .quiet-button) {
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+@media (min-width: 1025px) and (max-height: 820px) {
+  #tambah .entry-form fieldset {
+    row-gap: 5px;
+  }
+  #tambah .wallet-impact label:has(input[type="checkbox"]) {
+    min-height: 26px;
+  }
+}
+
+.dashboard-column .df-compact {
+  margin: 0;
+  border: var(--outline);
+  background: var(--surface);
+}
+.df-limits summary {
+  padding-inline: var(--activity-inset, 16px);
+}
