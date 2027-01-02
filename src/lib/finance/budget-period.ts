@@ -60,6 +60,25 @@ export function suggestCycle(start: string): BudgetCycle {
   return { start, end: isoDay(next) };
 }
 
+export function paymentDay(today: Date, day: number, offset: number) {
+  const year = today.getUTCFullYear(), month = today.getUTCMonth() + offset;
+  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(day, last)));
+}
+
+// Clamp each date independently. A February payday on the 28th must
+// still return to the 31st in March when that is the saved preference.
+export function regularCycle(month: string, payday?: number, context?: CycleContext): BudgetCycle | undefined {
+  if (!payday || month === "2100-12") return;
+  const first = monthRange(month).start;
+  const previous = context?.before;
+  const opening = context?.opening;
+  const start = previous?.cycle && previous.end.startsWith(month) ? previous.end
+    : opening && !opening.decided && opening.payday.startsWith(month) ? opening.payday
+    : isoDay(paymentDay(first, payday, 0));
+  return { start, end: isoDay(paymentDay(first, payday, 1)) };
+}
+
 export type Neighbour = BudgetCycle & { month: string; revision: string; cycle: boolean; closed: boolean };
 export type CycleContext = {
   before: Neighbour | null;

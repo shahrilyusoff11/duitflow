@@ -18,7 +18,8 @@ function Money({ value }: { value: string }) {
 }
 
 export async function MonthlyOverview({ plan, showDaily = true, limits = false, openReport = false, demo = false, children }: {
-  plan: IntegratedReport; showDaily?: boolean; limits?: boolean; openReport?: boolean; demo?: boolean;
+  plan: Omit<IntegratedReport, "revision" | "limits"> & Partial<Pick<IntegratedReport, "limits">>;
+  showDaily?: boolean; limits?: boolean; openReport?: boolean; demo?: boolean;
   children?: React.ReactNode;
 }) {
   const t = await getTranslations();
@@ -90,7 +91,7 @@ export async function MonthlyOverview({ plan, showDaily = true, limits = false, 
     </div>}
     <details id="monthly-report" open={openReport}><summary>{t("Laporan bulanan")} · {t("Rancangan dan rekod sebenar")}</summary>
       <p>{t("Baki selamat mengambil kira wang diterima, komitmen tetap, bajet fleksibel dan simpanan. Bil ikut bulan matang, aliran tunai ikut tarikh bayaran.")}</p>
-      {plan.days > 0 && categories.map(c => {
+      {plan.days > 0 && (plan.limits ?? categories).map(c => {
         const left = new Decimal(c.limit).minus(c.spent);
         return <p key={c.id}><b>{c.name}</b> · {t("Baki")} <Money value={left.toFixed(2)} /> · <Money value={dailyAmount(Decimal.max(0,left),plan.days)} /> {dailyLabel}</p>;
       })}

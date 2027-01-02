@@ -128,6 +128,7 @@ export const financeMutationSchema = z.discriminatedUnion("operation", [
   }).strict(),
   z.object({
     operation: z.literal("set_budget"), categoryId: idSchema, categoryName: z.string().max(80),
+    linked: z.strictObject({ revision: z.uuid(), amount: z.string().regex(/^\d{1,12}\.\d{2}$/), warningAt: z.number().int().min(1).max(99) }).optional(),
     period: z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])$/), amount: moneySchema,
     previous: z.object({ id: idSchema, amount: moneySchema, updatedAt: dateTime }).strict().nullable(),
   }).strict(),

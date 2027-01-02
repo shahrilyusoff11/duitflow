@@ -232,6 +232,12 @@ test("loans, goals, salary, annual review and CSV use the private ledger", async
   await press("Simpan pelan");
   await expect(main).toContainText("RM 2,216.66");
   await capture("salary");
+  await page.goto("/budgets?month=2028-02");
+  await expect(main.getByLabel("Gaji bersih (MYR)")).toHaveValue("2500.00");
+  await expect(main.getByLabel("Tarikh mula gaji")).toHaveValue("2028-02-01");
+  await expect(main.getByLabel("Tarikh gaji seterusnya")).toHaveValue("2028-03-01");
+  await press("Bulan kalendar");
+  await expect(main.getByLabel("Tarikh mula gaji")).toHaveCount(0);
   await page.goto("/dashboard");
   await expect(main.locator(".daily-allowance")).toHaveAttribute("href", /\/budgets\/income/);
   await expect(main.locator(".overview-debts")).toContainText("RM 56.36");

@@ -15,7 +15,7 @@ import { balance, createDebt, debtInput, recordRepayment, shortName, splitShares
 import { formWallet, selectWallet, WalletError, zeroOrMoney } from "./wallet-core";
 import { isPartialStart, pendingPayday, readBalanceWindow } from "./payday-balance";
 import { Decimal } from "./money";
-import { billVersionSchema, dateSchema, idSchema, moneySchema, paymentDateSchema, tagSchema } from "./validation";
+import { billVersionSchema, dateSchema, idSchema, moneySchema, monthSchema, paymentDateSchema, tagSchema } from "./validation";
 
 type Tx = Prisma.TransactionClient;
 const iso = (date: Date) => date.toISOString().slice(0, 10);
@@ -73,11 +73,11 @@ export async function getGoals(userId: string) {
   }, { isolationLevel: "RepeatableRead" });
 }
 
-export async function getSalary(userId: string, today = todayInMalaysia()) {
+export async function getSalary(userId: string, today = todayInMalaysia(), month?: string) {
   await authorize(userId);
   return getDatabase().$transaction(async tx => {
     const { estimate, expiredRevision, partial, expired } = await readBalanceWindow(tx, userId, today);
-    const active = await activeBudgetMonth(tx, userId, today);
+    const active = month ? monthSchema.parse(month) : await activeBudgetMonth(tx, userId, today);
     return { ...await readSalary(tx, userId, today), paydayBalance: estimate,
       pendingSurplus: !!expired && !!await pendingPayday(tx, userId, today),
       integrated: active ? await readIntegrated(tx, userId, active, today) : null,
@@ -177,11 +177,19 @@ export async function savePlanning(userId: string, form: FormData) {
     }
     if (operation === "salary" || operation === "deleteSalary") {
       const revision = field("version");
-      if (operation === "deleteSalary") {
+      const salary = operation === "deleteSalary" ? null : moneySchema.parse(field("salary"));
+      // Legacy plans once followed the template implicitly. Preserve their
+      // previous projection when replacing or deleting the regular salary.
+      const old = await tx.salaryPlan.findUnique({ where: { userId }, select: { salary: true } });
+      if (salary === null || !old || !old.salary.eq(salary)) {
+        await tx.$executeRaw`UPDATE "MonthlyPlan"
+          SET "salary" = ${old?.salary.toFixed(2) ?? null}::decimal, "inheritSalary" = false, "revision" = gen_random_uuid()
+          WHERE "userId" = ${userId} AND "inheritSalary" AND "salary" IS NULL`;
+      }
+      if (salary === null) {
         changed((await tx.salaryPlan.deleteMany({ where: { userId, version: billVersionSchema.parse(revision) } })).count);
         return;
       }
-      const salary = moneySchema.parse(field("salary"));
       const payday = z.coerce.number().int().min(1).max(31).parse(field("payday"));
       const amounts = form.getAll("reserve");
       const names = form.getAll("label");

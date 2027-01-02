@@ -16,6 +16,7 @@ import { categoryHref, ledgerHref } from "@/lib/finance/ledger-links";
 import { periodDates } from "@/lib/finance/budget-period";
 import { CopyBudgets } from "../copy-budgets";
 import { BudgetTabs } from "../tabs";
+import { PlanLimit } from "./plan-limit";
 import { MonthlyOverview } from "@/components/finance/monthly-overview";
 
 
@@ -143,10 +144,17 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Sear
                   {t("Lihat perbelanjaan")} <Icon name="arrow" size={16} />
                 </Link>
               </header>
-              <BudgetStatus budget={budget} />
-              {budget.fromPlan ? <Link className="inline-link" prefetch={false} href={"/budgets?month=" + period}>
-                {t("Ubah dalam Bajet Bulanan")} <Icon name="arrow" size={16} />
-              </Link> : <div className="budget-tools" key={budget.version}>
+              <BudgetStatus budget={budget} compact={budget.fromPlan} />
+              {budget.fromPlan ? <>
+                <p className="limit-source">
+                  {budget.follows ? t("Ikut peruntukan bulanan") : t("Had tersendiri")}
+                  {budget.status !== "WARNING" && <> · {t("Amaran pada")} {budget.warningAt}%</>}
+                </p>
+                {plan.integrated?.closeAmount === null && <PlanLimit key={budget.version} budget={budget} />}
+                <Link className="inline-link" prefetch={false} href={"/budgets?month=" + period}>
+                  {t("Ubah dalam Bajet Bulanan")} <Icon name="arrow" size={16} />
+                </Link>
+              </> : <div className="budget-tools" key={budget.version}>
                 <details><summary>{t("Ubah bajet")}</summary>
                   <MutationForm operation="updateBudget" id={budget.id} version={budget.version}><Fields categories={categories} period={period} value={budget} /></MutationForm>
                 </details>

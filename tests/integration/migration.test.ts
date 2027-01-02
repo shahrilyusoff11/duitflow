@@ -369,6 +369,19 @@ it("upgrades dated contributions and salary defaults without inventing transfers
     ).toEqual([{ label: "Trip", amount: "50.00", movementId: null }]);
     expect((await previous.query('SELECT id FROM "WalletMovement"')).rows).toHaveLength(0);
     expect((await previous.query('SELECT id FROM "Category"')).rows).toHaveLength(10);
+    await previous.exec(`UPDATE "User" SET "categoryAlerts" = 'hidden' WHERE id = 'upgrade'`);
+    await previous.exec(await readFile(join(migrationRoot, "20270102000001_monthly_limits", "migration.sql"), "utf8"));
+    await previous.exec(`INSERT INTO "User" (id,name,email,"updatedAt") VALUES ('fresh','Test','fresh@example.test',now())`);
+    expect((await previous.query('SELECT "categoryAlerts", "categoryDisplay" FROM "User" ORDER BY id')).rows).toEqual([
+      { categoryAlerts: "all", categoryDisplay: "expanded" }, { categoryAlerts: "hidden", categoryDisplay: "expanded" },
+    ]);
+    const insert = (id: string, warning: number) => previous.query(
+      `INSERT INTO "MonthlyCategoryLimit" ("userId", period, "categoryId", "warningAt") VALUES ('upgrade','2026-11-01',$1,$2)`,
+      [id, warning]);
+    await expect(insert("fresh:default:food", 50)).rejects.toMatchObject({ code: "23503" });
+    await expect(insert("upgrade:default:salary", 50)).rejects.toMatchObject({ code: "23503" });
+    await expect(insert("upgrade:default:food", 100)).rejects.toMatchObject({ code: "23514" });
+    await insert("upgrade:default:food", 50);
   } finally {
     await previous.close();
   }

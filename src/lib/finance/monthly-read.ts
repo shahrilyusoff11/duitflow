@@ -6,7 +6,7 @@ import { billsDueBetween } from "./bill-schedule";
 import { dailyAmount } from "./payday-balance";
 import { Decimal } from "./money";
 import { looseItems, type MonthlyDraft, type PlanItem, type PlanLink } from "./monthly-draft";
-import { projectMonth, type Activity } from "./monthly-projection";
+import { linkedLimits, projectMonth, type Activity } from "./monthly-projection";
 import { monthlyGoals } from "./monthly-sources";
 import { calendarPeriod, inPeriod, isoDay, periodDays, storedCycle, type BudgetCycle } from "./budget-period";
 
@@ -18,7 +18,8 @@ export async function readPlan(tx: Tx, userId: string, month: string, integrated
   const where = key(userId, month);
   const plan = await tx.monthlyPlan.findUnique({
     where: { userId_period: where, ...(integratedOnly ? { integrated: true } : {}) },
-    include: { groups: { where, orderBy: { position: "asc" } },
+    include: { limits: { where, select: { categoryId: true, limitAmount: true, warningAt: true } },
+      groups: { where, orderBy: { position: "asc" } },
       items: { where, orderBy: { position: "asc" } } },
   });
   if (!plan) return null;
@@ -36,7 +37,7 @@ export async function readPlan(tx: Tx, userId: string, month: string, integrated
       ...plan.groups.map(g => ({ name: g.name, saving: g.saving, categoryId: g.categoryId,
         items: lines(g.position, g.saving) }))] };
   const receipts = plan.items.flatMap(i => i.receiptId ? [{ itemId: i.id, id: i.receiptId }] : []);
-  return { draft, receipts, inheritSalary:plan.inheritSalary, revision: plan.revision, closeChoice: plan.closeChoice, closeAmount: plan.closeAmount?.toFixed(2) ?? null };
+  return { draft, receipts, limits: plan.limits, inheritSalary:plan.inheritSalary, revision: plan.revision, closeChoice: plan.closeChoice, closeAmount: plan.closeAmount?.toFixed(2) ?? null };
 }
 
 export function expenses(userId: string, month: string, cycle?: BudgetCycle) {
@@ -128,7 +129,7 @@ export async function monthlyActivity(tx: Tx, userId: string, month: string,
   const income = await tx.transaction.aggregate({ where: { ...where, type: "INCOME" }, _sum: { amount: true } });
   const future = range.end > today ? await tx.transaction.aggregate({where:{userId,type:"INCOME",
     occurredOn:{...where.occurredOn,gt:parseDate(today)}},_sum:{amount:true}}) : null;
-  const salary = await tx.salaryPlan.findUnique({ where: { userId }, select: { salary: true } });
+  const salary = await tx.salaryPlan.findUnique({ where: { userId }, select: { salary: true, payday: true } });
   const debts = await tx.debtPayment.groupBy({ by: ["debtId"], where: {
     userId, debt: { userId, receivable: false }, paidOn: where.occurredOn }, _sum: { amount: true } });
   // Older undated monthly totals stay on their original budget label.
@@ -147,7 +148,8 @@ export async function monthlyActivity(tx: Tx, userId: string, month: string,
     reserve: previous?.closeChoice === "save" ? previous.closeAmount!.toFixed(2) : "0.00",
     billOpen, futureIncome: future?._sum.amount?.toFixed(2) ?? "0.00",
     cashExpenses: cashExpenses.toFixed(2), closeChoice: plan?.closeChoice, closeAmount: plan?.closeAmount,
-    income: income._sum.amount?.toFixed(2) ?? "0.00", template: salary?.salary.toFixed(2), salary: plan?.inheritSalary ? salary?.salary.toFixed(2) ?? null : null,
+    income: income._sum.amount?.toFixed(2) ?? "0.00", template: salary?.salary.toFixed(2), payday: salary?.payday,
+    salary: plan?.inheritSalary ? salary?.salary.toFixed(2) ?? null : null,
     expenses: [...totals.map(t => ({ categoryId: t.categoryId, billId: null, amount: t._sum.amount!.toFixed(2) })), ...expensesByDue],
     receipts: receipts.map(r => ({ ...r, amount: linked.find(l => l.id === r.id)?.amount.toFixed(2) ?? null })),
     debts: debts.map(d => ({ id: d.debtId, amount: d._sum.amount!.toFixed(2) })),
@@ -162,7 +164,14 @@ async function integratedSnapshot(tx: Tx, userId: string, month: string, today: 
   const report = projectMonth(plan.draft, activity);
   const range = plan.draft.cycle ?? calendarPeriod(month);
   const days = inPeriod(range, today) ? periodDays({ start: today, end: range.end }) : 0;
-  const integrated = { ...report, month, days, ...range, cycle: plan.draft.cycle, closeAmount: plan.closeAmount,
+  // A category warning never changes the amount allocated or the daily forecast.
+  const settings = new Map(plan.limits.map(row => [row.categoryId, row]));
+  const limits = linkedLimits(report).map(row => {
+    const setting = settings.get(row.id);
+    return { ...row, allocation: row.limit, follows: !setting?.limitAmount, configured: !!setting,
+      limit: setting?.limitAmount?.toFixed(2) ?? row.limit, warningAt: setting?.warningAt ?? 80 };
+  });
+  const integrated = { ...report, limits, revision: plan.revision, month, days, ...range, cycle: plan.draft.cycle, closeAmount: plan.closeAmount,
     daily: days ? dailyAmount(new Decimal(report.everyday), days) : null };
   return { integrated, activity, plan };
 }
@@ -187,7 +196,8 @@ export async function readDashboardMonth(tx: Tx, userId: string, month: string, 
   for (const receipt of activity.receipts) if (receipt.amount) transactions[receipt.itemId] = [receipt.id];
   const canSave = integrated.end <= today && !plan.closeChoice && integrated.closable !== "0.00";
   const goals = canSave ? (await monthlyGoals(tx, userId)).filter(g => g.available !== "0.00") : [];
-  return { integrated, budgetActions: { revision: plan.revision, closed: !!plan.closeChoice, transactions, goals,
+  const warningByCategory = Object.fromEntries(integrated.limits.map(limit => [limit.id, limit.warningAt]));
+  return { integrated, budgetActions: { revision: plan.revision, closed: !!plan.closeChoice, transactions, goals, warningByCategory,
     closeChoice: plan.closeChoice, canSave } };
 }
 export type DashboardBudgetActions = NonNullable<Awaited<ReturnType<typeof readDashboardMonth>>["budgetActions"]>;

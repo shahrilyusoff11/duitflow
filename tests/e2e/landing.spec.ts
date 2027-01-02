@@ -93,9 +93,16 @@ test("Malay landing page supports keyboard navigation and working section links"
   await expect(page.locator(".sample-thread")).toContainText("Anda menekan Sahkan");
   await expect(page.locator(".step-grid a")).toHaveCount(3);
   await expect(page.locator(".step-grid a").nth(1)).toHaveAttribute("href", "/demo#perancangan");
-  const question = page.getByText("Boleh cuba tanpa akaun?", { exact: true });
+  await expect(page.locator("#soalan summary")).toHaveCount(8);
+  await expect(page.locator("#soalan")).not.toContainText(/ASB|PayLater/);
+  const question = page.getByText("Bolehkah saya mencuba DuitFlow tanpa akaun?", { exact: true });
   await question.press("Enter");
-  await expect(page.getByText(/Demo memaparkan rekod rekaan/)).toBeVisible();
+  await expect(page.getByText(/Terokai demo dengan data contoh/)).toBeVisible();
+  await question.blur();
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ ...viewport, height: Math.max(1100, viewport.height) });
+  await page.locator("#soalan").screenshot({ path: testInfo.outputPath("faq.png"), scale: "css" });
+  await page.setViewportSize(viewport);
   const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(hasHorizontalOverflow).toBe(false);
   expect(pageErrors).toEqual([]);

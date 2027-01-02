@@ -12,7 +12,7 @@ import { useFormReady } from "@/components/finance/use-form-ready";
 import { Icon } from "@/components/icon";
 import { monthRange, shiftMonth } from "@/lib/finance/dates";
 import { ledgerHref } from "@/lib/finance/ledger-links";
-import { calendarPeriod, cycleChanges, inPeriod, periodDates, suggestCycle, validCycle } from "@/lib/finance/budget-period";
+import { calendarPeriod, cycleChanges, inPeriod, periodDates, regularCycle, suggestCycle, validCycle } from "@/lib/finance/budget-period";
 import { CycleFields, suggestedStart } from "./cycle";
 import { Decimal } from "@/lib/finance/money";
 import { combineSections, isSaving, looseItems, moveItem, maxGroups, maxItems, summarizePlan, amountValue, filled, monthlyEdits,
@@ -86,8 +86,11 @@ function Editor({ data: original, today, initial, carry, clear, onSave, saved, a
   const hidden = useAmountsHidden();
   const { month, revision, previous, context } = original;
   const [edited, setEdited] = useState<MonthlyDraft>();
+  const useDefaults = !original.draft && !initial;
   const draft: MonthlyDraft = edited ?? original.draft ?? {
-    salary: "", integrated: initial?.integrated ?? true, groups: [looseItems([blank("first")])],
+    salary: useDefaults ? original.activity.template ?? "" : "",
+    cycle: useDefaults ? regularCycle(month, original.activity.payday, context) : undefined,
+    integrated: initial?.integrated ?? true, groups: [looseItems([blank("first")])],
   };
   const current = original.draft?.integrated ? original.draft.cycle : undefined;
   const cycle = draft.integrated ? draft.cycle : undefined;
@@ -114,7 +117,8 @@ function Editor({ data: original, today, initial, carry, clear, onSave, saved, a
   }, [lookup, month, revision]);
   const data = lookup && preview?.key === lookup && preview.result ? { ...original, ...preview.result } : original;
   const { categories, receipts } = data;
-  const { values, dirty, deleting, canSave: readyToSave, pendingHeading } = monthlyEdits(draft, data.draft);
+  const { values, dirty: changed, deleting, canSave: readyToSave, pendingHeading } = monthlyEdits(draft, data.draft);
+  const dirty = !!edited && changed;
   const canSave = readyToSave && (!draft.integrated || (!changes.invalid && !changes.conflict && (!needsReview || accepted === reviewKey)));
   const [prompt, setPrompt] = useState<Confirmation>();
   const [copiedRevision, setCopied] = useState<string>();
@@ -155,7 +159,7 @@ function Editor({ data: original, today, initial, carry, clear, onSave, saved, a
   }, [error, payment, paste]);
   const label = (value: string) => t.month.format(monthRange(value).start);
   const count = draft.groups.reduce((n, g) => n + g.items.length, 0);
-  const hasEntries = !!draft.salary || draft.groups.some(g => g.items.some(filled));
+  const hasEntries = (!!draft.salary && (!!edited || !!revision)) || draft.groups.some(g => g.items.some(filled));
   function requestLeave(proceed: () => void, target?: string) {
     if (!dirty) return proceed();
     setPrompt({
@@ -183,6 +187,14 @@ function Editor({ data: original, today, initial, carry, clear, onSave, saved, a
   }
   function switchMode(integrated: boolean) {
     if (!!draft.integrated === integrated) return;
+    if (!integrated && !edited && useDefaults) {
+      change({ ...draft, integrated, salary: "", cycle: undefined });
+      return;
+    }
+    if (integrated && useDefaults && !changed && draft.groups.length === 1 && draft.groups[0].ungrouped) {
+      setEdited(undefined);
+      return;
+    }
     if (!integrated && creating) {
       setPrompt({ kind: "remove", title: t("Tukar kepada Manual?"),
         description: t("Item kekal dalam bajet. Bil, kategori dan tabung baharu dalam draf tidak akan dicipta."),
@@ -352,7 +364,10 @@ function Editor({ data: original, today, initial, carry, clear, onSave, saved, a
               aria-invalid={!!draft.salary.trim() && !amountValue(draft.salary)} placeholder={t("Pilihan")} onChange={e => change({ ...draft, salary: e.target.value })} /></span></label>
             <p className="month-normal">{t("Gaji pilihan. Masukkan nama item dan amaun. Tekan Enter untuk baris baharu.")}</p>
             {report && !draft.salary && report.salary !== "0.00" && <p>{data.activity.salary?t("Daripada gaji biasa"):t("Daripada pendapatan direkod")} · <Money value={report.salary} /></p>}
-            {report && !draft.salary && data.activity.template && !data.activity.salary && <button type="button" className="inline-link" onClick={()=>change({...draft,salary:data.activity.template!})}>{t("Gunakan gaji biasa")} · <Money value={data.activity.template}/></button>}
+            {report && data.activity.template && (amountValue(draft.salary)?.eq(data.activity.template)
+              ? <p>{t("Daripada gaji biasa")} · <Link className="inline-link" href={"/budgets/income?basis=salary&month=" + month}>{t("Gaji dan hari gaji")}</Link></p>
+              : <button type="button" className="inline-link" onClick={() => change({ ...draft, salary: data.activity.template! })}>
+                {t("Gunakan gaji biasa")} · <Money value={data.activity.template} /></button>)}
             {report && report.carry!=="0.00" && <p>{t("Baki dibawa")} · <Money value={report.carry}/></p>}
           </div>
           {draft.groups.map((g, index) => {
@@ -564,7 +579,7 @@ function Editor({ data: original, today, initial, carry, clear, onSave, saved, a
     </fieldset>
     {closing && report && <EndMonth month={month} report={report} choice={closed} goals={data.targets} busy={busy} error={error}
       close={() => { setClosing(false); setError(""); }} submit={(choice,deposit) => send("close",{ choice,amount: report.closable,deposit })} />}
-    {copying && <CopyReview targets={targets} previous={previous?.draft} integrated={!!draft.integrated}
+    {copying && <CopyReview targets={targets} previous={previous?.draft} integrated={!!draft.integrated} salary={draft.salary}
       month={month} close={() => setCopying(false)}
       onCopy={copy => {
         const continued = context.before?.cycle && context.before.end.startsWith(month);

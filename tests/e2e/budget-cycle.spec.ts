@@ -3,6 +3,51 @@ import { signInBrowserFixture } from "../helpers/session-cookie";
 import { monthRange, parseDate, shiftMonth, todayInMalaysia } from "../../src/lib/finance/dates";
 import { changeAppearance } from "../helpers/appearance";
 
+test("suggest regular pay, keep a monthly exception and explicitly reapply the defaults", async ({ context, page }, info) => {
+  const mobile = info.project.name.startsWith("mobile");
+  await signInBrowserFixture(context, mobile ? "regular-mobile" : "regular-desktop");
+  if (mobile) await page.setViewportSize({ width: 320, height: 720 });
+  const main = page.getByRole("main");
+  const salary = main.getByLabel("Gaji bersih (MYR)", { exact: true });
+  const start = main.getByLabel("Tarikh mula gaji");
+  const end = main.getByLabel("Tarikh gaji seterusnya");
+  const save = async () => {
+    await main.getByRole("button", { name: "Simpan bajet", exact: true }).click();
+    await expect(main.locator(".monthly-save").getByRole("status")).toHaveText("Perubahan disimpan.");
+  };
+  await page.goto("/budgets/income?month=2028-02");
+  await salary.fill("3000");
+  await main.locator("[name=payday]").fill("25");
+  await main.getByRole("button", { name: "Simpan pelan" }).click();
+  await expect(main.locator(".salary-hero")).toContainText("25 ");
+  await main.locator(".budget-tabs").getByText("Bajet Bulanan").click();
+  await expect(salary).toHaveValue("3000.00");
+  await expect(start).toHaveValue("2028-02-25");
+  await expect(end).toHaveValue("2028-03-25");
+  await expect(main.locator(".monthly-save")).toContainText("Tiada perubahan");
+  await salary.fill("3250");
+  await start.fill("2028-02-23");
+  await main.getByLabel("Nama item 1").fill("Makan");
+  await main.getByLabel("Amaun Makan").fill("300");
+  await save();
+  await main.locator(".budget-tabs").getByText("Gaji dan hari gaji").click();
+  await expect(main.locator(".integrated-overview")).toContainText("Februari 2028");
+  await main.getByText("Ubah gaji biasa dan hari gaji").click();
+  await expect(salary).toHaveValue("3000.00");
+  await main.locator(".budget-tabs").getByText("Bajet Bulanan").click();
+  await expect(salary).toHaveValue("3250.00");
+  await expect(start).toHaveValue("2028-02-23");
+  await main.getByRole("button", { name: /Gunakan gaji biasa/ }).click();
+  await main.getByRole("button", { name: /Gunakan tarikh gaji biasa/ }).click();
+  await save();
+  await page.reload();
+  await expect(salary).toHaveValue("3000.00");
+  await expect(start).toHaveValue("2028-02-25");
+  await expect(main.getByLabel("Amaun Makan")).toHaveValue("300.00");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await main.locator("#tempoh").screenshot({ path: info.outputPath("regular-cycle.png"), scale: "css" });
+});
+
 test("switch a saved January budget to a salary cycle, preserve its items and switch back", async ({ context, page }, info) => {
   const mobile = info.project.name.startsWith("mobile");
   await signInBrowserFixture(context, mobile ? "cycles-mobile" : "cycles-desktop");

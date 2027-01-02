@@ -17,7 +17,7 @@ import "./budget-items.css";
 type Group = IntegratedReport["groups"][number];
 export type Line = Group["items"][number];
 type SurplusProps = Pick<IntegratedReport, "month" | "closable" | "surplusSaved" | "closeAmount"> &
-  Omit<DashboardBudgetActions, "transactions" | "closed">;
+  Omit<DashboardBudgetActions, "transactions" | "closed" | "warningByCategory">;
 type Props = Pick<IntegratedReport, "groups" | "cycle"> & DashboardBudgetActions & SurplusProps & {
   today: string; categories: Categories;
 };
@@ -57,7 +57,7 @@ function DashboardSurplus({ month, revision, canSave, goals, closable, closeChoi
   </div>;
 }
 
-function ItemStatus({ item }: { item: Line }) {
+function ItemStatus({ item, warningAt = 80 }: { item: Line; warningAt?: number }) {
   const t = useTranslations();
   const amount = new Decimal(item.actual);
   const limit = new Decimal(item.planned);
@@ -66,7 +66,7 @@ function ItemStatus({ item }: { item: Line }) {
     {item.checked ? t("Sasaran tercapai") : amount.isZero() ? t("Belum mula") : t("Sedang menyimpan")}
   </small>;
   if (item.flexible) {
-    const near = amount.gte(limit.mul("0.8"));
+    const near = amount.mul(100).gte(limit.mul(warningAt));
     return <small data-tone={amount.gt(limit) ? "over" : near ? "near" : undefined}>
       {amount.gt(limit) ? t("Lebih bajet") : amount.eq(limit) ? t("Habis") : near ? t("Hampir habis") : t("Masih ada baki")}
       {item.sharedCategory && " · " + t("Agihan kategori")}
@@ -89,7 +89,7 @@ function Figures({ planned, actual, difference }: { planned: string; actual: str
   </>;
 }
 
-export function BudgetItems({ groups, transactions, categories, today, revision, month, cycle, closed, ...surplus }: Props) {
+export function BudgetItems({ groups, transactions, categories, warningByCategory, today, revision, month, cycle, closed, ...surplus }: Props) {
   const t = useTranslations();
   const count = groups.reduce((total, group) => total + group.items.length, 0);
   const [showList, setShowList] = useState(() => groups.reduce((total, group) => total + (group.name ? 1 : group.items.length), 0) <= 5);
@@ -131,7 +131,7 @@ export function BudgetItems({ groups, transactions, categories, today, revision,
                   onClick={() => { setNotice(undefined); select({ item, revision }); }}>
                   {item.name}<span aria-hidden="true">⋯</span>
                 </button>
-                <ItemStatus item={item} />
+                <ItemStatus item={item} warningAt={item.categoryId ? warningByCategory[item.categoryId] : undefined} />
                 {notice?.id === item.id && <small data-tone="good" role="status">{notice.text}</small>}
               </th>
               <Figures {...item} />

@@ -36,6 +36,7 @@
   display: grid;
   gap: 4px;
 }
+.df-settings > .finance-form { margin-top: 0; }
 .df-review :is(input, select),
 .df-settings :is(input, select) {
   max-width: 100%;
@@ -174,3 +175,5 @@
 .df-limits summary {
   padding-inline: var(--activity-inset, 16px);
 }
+.df-limits[open] summary span:first-child,
+.df-limits:not([open]) summary span:last-child { display: none; }

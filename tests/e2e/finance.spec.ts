@@ -425,10 +425,13 @@ test("populated dashboard keeps activity, trend, bills and budgets usable", asyn
   const bills = activity.getByRole("region", { name: "Bil akan datang" });
   const budgets = activity.getByRole("region", { name: "Had Kategori" });
   await expect(budgets.getByRole("link", { name: "Urus bajet" })).toHaveAttribute("href", "/budgets/limits?month=2026-08");
-  await budgets.locator(".df-limits summary").click();
+  await expect(budgets.locator(".df-limits")).toHaveAttribute("open", "");
   await expect(budgets.getByText("93.3%")).toBeVisible();
   await expect(budgets.getByText(/sekurang-kurangnya 80%/)).toBeVisible();
   await expect(budgets.getByRole("heading", { level: 3 }).first()).toHaveText("Makanan & Minuman");
+  await budgets.locator(".df-limits summary").click();
+  await expect(budgets.getByText("93.3%")).toBeHidden();
+  await budgets.locator(".df-limits summary").click();
   const shortcuts = page.getByRole("navigation", { name: "Bahagian dashboard" });
   if (device === "mobile") await expect(shortcuts.getByRole("link")).toHaveCount(2);
   else await expect(shortcuts.getByRole("link", { name: "5 transaksi" })).toHaveAttribute("href", "#terkini");

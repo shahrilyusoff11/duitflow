@@ -76,8 +76,9 @@ try {
   }
   const paydayCases = ["budget", "goal", "wallet"].flatMap(choice =>
     ["desktop", "mobile"].map(device => "decision-" + choice + "-" + device));
-  for (const project of ["admin", "managed-desktop", "managed-mobile", "member", "v2", "v2-payday", ...paydayCases,
-    "cycles-mobile", "cycles-desktop", "active-mobile", "active-desktop"]) {
+  // The admin journey reviews these synthetic accounts on the newest page.
+  for (const project of ["regular-mobile", "regular-desktop", "member", "v2", "v2-payday", ...paydayCases,
+    "cycles-mobile", "cycles-desktop", "active-mobile", "active-desktop", "managed-desktop", "managed-mobile", "admin"]) {
     await embedded.query(`INSERT INTO "User" ("id","name","email","updatedAt") VALUES ($1,$2,$3,now())`,
       [`browser-${project}`, project === "admin" ? "Aina" : "Synthetic member", `${project}@example.test`]);
     await embedded.query(`INSERT INTO "Session" ("id","token","userId","expiresAt","updatedAt")

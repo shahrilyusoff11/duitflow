@@ -17,36 +17,56 @@ export function AccountSessionSync() {
   return null;
 }
 
-export function DataControls({ review }: { review: Awaited<ReturnType<typeof accountReview>> }) {
+type Review = Awaited<ReturnType<typeof accountReview>>;
+
+export function DashboardControls({ alerts, display }: Pick<Review, "alerts" | "display">) {
   const t = useTranslations();
-  const [kind, choose] = useState<"RESET" | "DELETE">();
-  const [error, setError] = useState("");
-  const [busy, start] = useTransition();
   const [saved, setSaved] = useState(false);
-  const c = review.counts;
   return (
-    <section id="data" className="account-card df-settings">
-      <h2>{t("Dashboard dan akaun")}</h2>
+    <section id="dashboard" className="account-card df-settings" aria-labelledby="dashboard-settings">
+      <h2 id="dashboard-settings">{t("Dashboard")}</h2>
       <form
         className="finance-form"
+        onChange={() => setSaved(false)}
         action={async (form) => {
           await changeAlerts(form);
           setSaved(true);
         }}
       >
         <label>
+          {t("Paparan had kategori")}
+          <select name="display" defaultValue={display}>
+            <option value="expanded">{t("Paparkan senarai penuh")}</option>
+            <option value="collapsed">{t("Lipat senarai")}</option>
+            <option value="hidden">{t("Sembunyikan")}</option>
+          </select>
+        </label>
+        <label>
           {t("Amaran had kategori di Dashboard")}
-          <select name="alerts" defaultValue={review.alerts} onChange={() => setSaved(false)}>
-            <option value="exceeded">{t("Apabila mencapai had sahaja")}</option>
+          <select name="alerts" defaultValue={alerts}>
             <option value="all">{t("Semua amaran")}</option>
+            <option value="exceeded">{t("Apabila mencapai had sahaja")}</option>
             <option value="hidden">{t("Sembunyikan")}</option>
           </select>
         </label>
         <button className="quiet-button">{t("Simpan")}</button>
         {saved && <p role="status">{t("Perubahan disimpan.")}</p>}
       </form>
+    </section>
+  );
+}
+
+export function DataControls({ review }: { review: Review }) {
+  const t = useTranslations();
+  const [kind, choose] = useState<"RESET" | "DELETE">();
+  const [error, setError] = useState("");
+  const [busy, start] = useTransition();
+  const c = review.counts;
+  return (
+    <section id="data" className="account-card df-settings" aria-labelledby="account-settings">
+      <h2 id="account-settings">{t("Data dan akaun")}</h2>
       <details>
-        <summary>{t("Data dan akaun")}</summary>
+        <summary>{t("Urus data atau padam akaun")}</summary>
         <p>
           {t("Eksport CSV hanya merangkumi transaksi dan tag.")}{" "}
           <Link className="text-link" href="/planning?tab=files">

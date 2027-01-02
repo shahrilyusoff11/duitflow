@@ -9,6 +9,7 @@ import { billsBefore, dailyAmount, readBalanceWindow } from "@/lib/finance/payda
 import { monthlyBreakdown } from "./monthly";
 import { readIntegrated } from "@/lib/finance/monthly-read";
 import { activeBudgetMonth } from "@/lib/finance/budget-cycles";
+import { paymentDay } from "@/lib/finance/budget-period";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { authorizeTelegram, TelegramAccessError } from "./access";
 import { planningSchema, type PlanningMemory } from "./schemas";
@@ -17,11 +18,6 @@ import { describeMemory, memoryGuide, type PlanRequest } from "./planning";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const money = (n: Decimal) => formatMyr(n.toFixed(2));
-function paymentDay(today: Date, day: number, offset: number) {
-  const year = today.getUTCFullYear(), month = today.getUTCMonth() + offset;
-  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(year, month, Math.min(day, last)));
-}
 
 export function payWindow(date: string, payday: number) {
   const today = parseDate(date);
@@ -144,7 +140,9 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
         botText("Baki bebas dijangka {0}", money(after)),
         botText(integrated.cycle ? "Sehingga {0} sehari hingga akhir kitaran." : "Sehingga {0} sehari hingga akhir bulan.", formatMyr(dailyAmount(available, integrated.days)))].filter(Boolean).join("\n");
     }
-    const { start, end, days } = payWindow(date, memory.payday ?? 1);
+    const salary = await tx.salaryPlan.findUnique({ where: { userId }, select: { payday: true } });
+    const payday = salary?.payday ?? memory.payday;
+    const { start, end, days } = payWindow(date, payday ?? 1);
     const totals = await tx.transaction.groupBy({
       by: ["type"], where: { userId, occurredOn: { gte: start, lte: today } }, _sum: { amount: true },
     });
@@ -154,7 +152,7 @@ export async function planAnswer(userId: string, sender: string, connectionId: s
     const after = net.minus(due).minus(purchase ?? "0");
     const cap = Decimal.max(after, 0).div(days).toDecimalPlaces(2, Decimal.ROUND_FLOOR);
     const lines = [
-      memory.payday ? botText("Sebelum gaji {0} · {1} hari termasuk hari ini", iso(end), days) : botText("Hingga akhir bulan · {0} hari termasuk hari ini. Untuk kira sampai gaji, taip ‘Gaji aku masuk setiap 25 hari bulan’.", days),
+      payday ? botText("Sebelum gaji {0} · {1} hari termasuk hari ini", iso(end), days) : botText("Hingga akhir bulan · {0} hari termasuk hari ini. Untuk kira sampai gaji, taip ‘Gaji aku masuk setiap 25 hari bulan’.", days),
       botText("Bersih direkod {0} hingga {1} · {2}", iso(start), date, money(net)),
       botText("Bil belum dibayar termasuk tunggakan · {0}", money(due)),
     ];

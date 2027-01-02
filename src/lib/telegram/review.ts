@@ -10,6 +10,7 @@ import type { FinanceTopicQuery, HistoryQuery } from "@/lib/ai/schemas";
 import { renderFinanceAnswer } from "@/lib/ai/render";
 import { authorizeTelegram, TelegramAccessError } from "./access";
 import { queryTelegramFinance } from "./dal";
+import { readBotLimits } from "./monthly";
 import { explainSpendingChange } from "./spending-change";
 
 export function previousSignal(topic: FinanceTopicQuery | HistoryQuery | null): Signals["previous"] {
@@ -54,9 +55,7 @@ export async function budgetIdeas(userId: string, sender: string, now: Date) {
       FROM "Transaction" WHERE "userId" = ${userId} AND "type" = 'EXPENSE'
       AND "occurredOn" >= ${start.toISOString().slice(0, 10)}::date AND "occurredOn" < ${month + "-01"}::date`;
     if (months[0].count !== BigInt(3)) return null;
-    const budgets = await tx.budget.findMany({
-      where: { userId, year: end.getUTCFullYear(), month: end.getUTCMonth() + 1 }, select: { categoryId: true },
-    });
+    const budgets = await readBotLimits(tx, userId, month, undefined, undefined, todayInMalaysia(now));
     const rows = await tx.transaction.groupBy({
       by: ["categoryId"], where: { ...where, categoryId: { notIn: budgets.map((row) => row.categoryId) } },
       _sum: { amount: true }, orderBy: [{ _sum: { amount: "desc" } }, { categoryId: "asc" }], take: 5,

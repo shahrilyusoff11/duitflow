@@ -12,7 +12,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { z } from "zod";
 
 function refresh() {
-  for (const path of ["/budgets/income", "/wallets", "/planning", "/dashboard", "/transactions", "/budgets"]) revalidatePath(path);
+  for (const path of ["/budgets/income", "/wallets", "/planning", "/dashboard", "/transactions", "/budgets", "/budgets/limits"]) revalidatePath(path);
   revalidatePath("/transactions/[id]", "page");
 }
 

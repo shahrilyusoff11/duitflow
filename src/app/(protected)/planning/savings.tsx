@@ -123,11 +123,12 @@ export async function Savings({ userId }: { userId: string }) {
   </>;
 }
 
-export async function Salary({ userId, year, basis }: { userId: string; year: string; basis: unknown }) {
+export async function Salary({ data, month, year, basis }: {
+  data: Awaited<ReturnType<typeof getSalary>>; month: string; year: string; basis: unknown;
+}) {
   const t = await getTranslations();
-  const data = await getSalary(userId);
   const useBalance = basis === "balance" || (!!data.paydayBalance && basis !== "salary");
-  const href = planningHref("salary", year);
+  const href = planningHref("salary", year) + "&month=" + month;
   return <>
     <div className="salary-basis">
       <Link href={href + "&basis=balance"} aria-current={useBalance ? "page" : undefined}>{t("Baki hari ini")}</Link>
@@ -137,7 +138,8 @@ export async function Salary({ userId, year, basis }: { userId: string; year: st
       {data.paydayBalance && <p className="salary-notice">{t("Anggaran harian menggunakan baki permulaan hingga {0}. Pelan bulanan anda kekal.", displayDate(data.paydayBalance.end, t.locale))}</p>}
       {data.integrated ? <>
         <MonthlyOverview plan={data.integrated} showDaily={!data.paydayBalance} />
-        <p className="salary-notice">{t("Bajet bulan ini menentukan belanja harian. Gaji biasa ialah cadangan untuk bajet baharu.")}</p>
+        <p className="salary-notice">{t("Gaji dan tarikh bajet ini kekal sehingga anda menyimpan perubahan dalam Bajet Bulanan.")}{" "}
+          <Link className="text-link" href={"/budgets?month=" + month + "#tempoh"}>{t("Semak bajet")}</Link></p>
         <details><summary>{t("Ubah gaji biasa dan hari gaji")}</summary><MonthlySalary data={data} /></details>
       </> : <MonthlySalary data={data} />}
     </>}
@@ -172,7 +174,7 @@ async function MonthlySalary({ data }: { data: Awaited<ReturnType<typeof getSala
     </div>
     <section className="account-card" key={data.version ?? "new"}>
       <h2>{t("Gaji dan hari gaji")}</h2>
-      <p>{t("Simpan gaji biasa untuk digunakan semula. Ini tidak merekod pendapatan atau mengubah baki dompet.")}</p>
+        <p>{t("Gaji dan tarikh ini dicadangkan untuk bajet baharu. Pendapatan dan baki dompet kekal sehingga anda merekod transaksi.")}</p>
       <p>{t("Gaji ini menggantikan pendapatan direkod dalam anggaran sahaja.")} {t("Pendapatan direkod")} · <Money value={data.income} /></p>
       <PlanForm operation="salary" version={data.version} label={t("Simpan pelan")}>
         <Amount name="salary" initial={data.salary === "0.00" ? undefined : data.salary} label={t("Gaji bersih (MYR)")} />

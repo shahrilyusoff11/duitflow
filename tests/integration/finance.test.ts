@@ -25,6 +25,7 @@ import { getGoals, getDebts, savePlanning, getSalary } from "../../src/lib/finan
 import { annualReport, projectReport } from "../../src/lib/finance/reports";
 import { reviewLedger, exportLedger, header, parseCsv } from "../../src/lib/finance/csv";
 import { parseDate, todayInMalaysia } from "../../src/lib/finance/dates";
+import { regularCycle } from "../../src/lib/finance/budget-period";
 import { runTelegramNotifications } from "../../src/lib/telegram/notifications";
 import { unlinkTelegram } from "../../src/lib/telegram/dal";
 import { draftTransaction, mutateFinance } from "../../src/app/(protected)/actions";
@@ -74,6 +75,62 @@ describe("item-first monthly budgets", () => {
     ({ id: crypto.randomUUID(), name, amount, paid: false, ...fields });
   const save = (items: PlanItem[], integrated = true) =>
     saveMonthlyPlan(alice, { month, revision: null, draft: { integrated, salary: "", groups: [looseItems(items)] } });
+
+  it("edits a shared cycle limit without changing flexible funds or counting spending twice", async () => {
+    const link = { kind: "category" as const, id: expense };
+    const draft = { integrated: true, salary: "400", cycle: regularCycle(month, 25), groups: [
+      looseItems([item("A", "40", { link }), item("B", "60", { link })]),
+    ] };
+    await saveMonthlyPlan(alice, { month, revision: null, draft });
+    await finance.createTransaction(alice, transaction(expense, "9", "2024-02-24"));
+    await finance.createTransaction(alice, transaction(expense, "65", "2024-03-01"));
+    const read = () => finance.getBudgetPlan(alice, month);
+    const first = await read();
+    expect(first.budgets).toMatchObject([{ follows: true, warningAt: 80, spent: "65.00", limitAmount: "100.00", status: "OK" }]);
+    const change = { period: month, categoryId: expense, revision: first.budgets[0].version, limitAmount: null, warningAt: 65 };
+    for (const warningAt of [0, 100, 20.5]) await expect(finance.updateMonthlyLimit(alice, { ...change, warningAt })).rejects.toThrow();
+    await expect(finance.updateMonthlyLimit(alice, { ...change, categoryId: foreignCategory })).rejects.toThrow();
+    await expect(finance.updateMonthlyLimit(bob, change)).rejects.toThrow();
+    await finance.updateMonthlyLimit(alice, change);
+    await expect(finance.updateMonthlyLimit(alice, change)).rejects.toMatchObject({ code: "BUDGET_CHANGED" });
+    const dashboard = await finance.getDashboard(alice, "2024-03", new Date("2024-03-01T12:00Z"));
+    expect(dashboard.budgets).toMatchObject([{ period: month, warningAt: 65, status: "WARNING" }]);
+    expect(dashboard.budgetActions?.warningByCategory[expense]).toBe(65);
+    draft.groups[0].items[0].amount = "70";
+    await saveMonthlyPlan(alice, { month, revision: dashboard.budgets[0].version, draft });
+    const raised = await read();
+    expect(raised.budgets).toMatchObject([{ follows: true, limitAmount: "130.00", warningAt: 65, status: "OK" }]);
+    await finance.updateMonthlyLimit(alice, { ...change, revision: raised.budgets[0].version, limitAmount: "65" });
+    const custom = await read();
+    expect(custom.budgets).toMatchObject([{ allocation: "130.00", follows: false, status: "EXCEEDED", remaining: "0.00" }]);
+    expect(custom.integrated).toMatchObject({ flexibleLeft: "65.00", projected: raised.integrated!.projected });
+    await finance.updateMonthlyLimit(alice, { ...change, revision: custom.budgets[0].version });
+    const restored = await read();
+    expect(restored.budgets).toMatchObject([{ limitAmount: "130.00", warningAt: 65, follows: true }]);
+    await removeMonthlyPlan(alice, { month, revision: restored.budgets[0].version });
+    expect(await db.prisma.monthlyCategoryLimit.count()).toBe(0);
+  });
+
+  it("suggests regular pay across short months and protects saved and legacy salary values", async () => {
+    expect(regularCycle("2025-02", 31)).toEqual({ start: "2025-02-28", end: "2025-03-31" });
+    expect(regularCycle("2024-12", 31)).toEqual({ start: "2024-12-31", end: "2025-01-31" });
+    await savePlanning(alice, plan("salary", { salary: "3000", payday: "31" }));
+    const defaults = (await getMonthlyPlan(alice, month)).activity;
+    expect(defaults).toMatchObject({ template: "3000.00", payday: 31, salary: null });
+    const cycle = regularCycle(month, defaults.payday);
+    expect(cycle).toEqual({ start: "2024-02-29", end: "2024-03-31" });
+    await saveMonthlyPlan(alice, { month, revision: null, draft: {
+      integrated: true, salary: "3300", cycle, groups: [looseItems([item("A", "15")])],
+    } });
+    await db.prisma.monthlyPlan.create({ data: { userId: alice, period: parseDate("2024-01-01"),
+      integrated: true, inheritSalary: true, revision: crypto.randomUUID() } });
+    const salary = await getSalary(alice, "2024-03-01");
+    await savePlanning(alice, plan("salary", { salary: "3600", payday: "25", version: String(salary.version) }));
+    expect((await getSalary(alice, "2024-05-01", month)).integrated).toMatchObject({ month, cycle, salary: "3300.00" });
+    expect((await getMonthlyPlan(alice, "2024-01")).projection!.salary).toBe("3000.00");
+    expect((await getMonthlyPlan(alice, "2024-04")).activity).toMatchObject({ template: "3600.00", payday: 25 });
+    expect((await finance.listTransactions(alice)).total).toBe(0);
+  });
 
   it("saves without salary or a group, traces a receipt across moves, and isolates history", async () => {
     const row = item("Desk", "87.95");
@@ -521,7 +578,9 @@ describe("integrated plans", () => {
     expect((await dashboard()).integrated).toBeNull();
     expect((await getWalletBook(alice)).total).toBe("213.79");
     await saveMonthlyPlan(alice, { month, revision: (await view()).revision, draft });
-    expect((await dashboard()).integrated).toEqual(report);
+    const restored = (await dashboard()).integrated!;
+    expect(restored.revision).not.toBe(report.revision);
+    expect(restored).toEqual({ ...report, revision: restored.revision });
   });
 
   it("rejects a second binding for a bill receipt even if the request skips the UI", async () => {
@@ -1904,7 +1963,8 @@ describe("finance workflow regressions", () => {
   });
   it("requires a fresh matching review and resets only the owner, restoring seeded categories", async () => {
     const wallet = await initWallet();
-    await saveAlerts(alice, "hidden");
+    await saveAlerts(alice, "hidden", "collapsed");
+    expect(await accountReview(alice)).toMatchObject({ alerts: "hidden", display: "collapsed" });
     const pending = await db.prisma.pendingTelegramAction.create({
       data: {
         userId: alice,
@@ -1944,7 +2004,7 @@ describe("finance workflow regressions", () => {
     await expect(reset(review.token)).rejects.toThrow();
     await signIn(alice);
     expect(await accountReview(alice)).toMatchObject({
-      alerts: "exceeded",
+      alerts: "all", display: "expanded",
       counts: { transactions: 0, contributions: 0, plans: 0, categories: 10, wallets: 0 },
     });
     expect((await getWalletOptions(alice)).enabled).toBe(false);

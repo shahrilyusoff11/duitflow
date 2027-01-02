@@ -142,6 +142,7 @@ export function describeNotifications(settings: NotificationSettings) {
   return [
     botText("Bil: {0}", settings.billReminderDays === null ? botText("mati") : settings.billReminderDays === 0 ? botText("hari matang") : botText("{0} hari sebelum matang", settings.billReminderDays)),
     botText("Bajet: {0}", settings.budgetReminderPercent === null ? botText("mati") : botText("{0}% daripada had", settings.budgetReminderPercent)),
+    ...(settings.budgetReminderPercent === null ? [] : [botText("Ambang khusus dalam Bajet Bulanan diutamakan.")]),
     botText("Amaran belanja: {0}", settings.spendingAlerts ? botText("hidup (sekali sebulan jika naik sekurang-kurangnya 50% dan RM50)") : botText("mati")),
     botText("Ringkasan: {0}", settings.weeklyDigestDay === null ? botText("mati") : (botLanguage() === "en" ? englishDays : weekdayNames)[settings.weeklyDigestDay - 1]),
   ].join("\n");
@@ -215,8 +216,10 @@ export function describeFinanceMutation(proposal: FinanceMutation) {
   }
   if (proposal.operation === "delete_budget") return botText("Padam bajet {0} · {1} · {2}\nTransaksi kekal.", botCategory(proposal.categoryName, proposal.categoryId), proposal.period, formatMyr(proposal.amount));
   if (proposal.operation === "set_budget") {
-    const before = proposal.previous ? formatMyr(proposal.previous.amount) : botText("belum ditetapkan");
-    return botText("Bajet {0} · {1}\nHad lama: {2}\nHad baharu: {3}", botCategory(proposal.categoryName, proposal.categoryId), proposal.period, before, formatMyr(proposal.amount));
+    const previous = proposal.linked ?? proposal.previous;
+    const before = previous ? formatMyr(previous.amount) : botText("belum ditetapkan");
+    const summary = botText("Bajet {0} · {1}\nHad lama: {2}\nHad baharu: {3}", botCategory(proposal.categoryName, proposal.categoryId), proposal.period, before, formatMyr(proposal.amount));
+    return proposal.linked ? summary + "\n" + botText("Had tersendiri · Amaran pada {0}%. Peruntukan bulanan kekal.", proposal.linked.warningAt) : summary;
   }
   if (proposal.operation === "set_notifications") {
     return botText("Tetapan lama\n{0}\n\nTetapan baharu\n{1}", describeNotifications(proposal.previous), describeNotifications(proposal.next));

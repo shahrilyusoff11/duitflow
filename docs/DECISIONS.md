@@ -1,5 +1,26 @@
 # Decisions
 
+## 2027-01-02 — Linked category limits, pay defaults and Dashboard settings
+
+The owner approved local work only. A monthly limit belongs to the plan
+label, owner and expense category. A null amount follows the combined
+allocation. A custom amount uses the same allocation of actual spending,
+including the original payday boundaries. Neither changes available cash.
+The plan revision protects edits from stale web forms and Telegram approvals.
+Independent calendar limits keep their existing precedence. Category reminder
+percentages only apply to scheduled messages after the user opts in.
+
+Regular income and payday supply suggestions for new integrated drafts.
+The editor retains calendar mode, manual edits and review for affected
+neighbours. Preserve legacy salary values when changing the source template.
+Opening a salary tab from a specific month retains that budget label.
+
+List visibility is independent of warning preferences. Expand lists by
+default, keep existing warning settings and enable all warnings on new
+or reset accounts. Keep account controls in a separate final card.
+The public FAQ covers the product, demo, bank access, pay periods, daily
+estimates, optional integrations, privacy and data management in both languages.
+
 ## 2027-01-02 — Personal finance workflows
 
 - Owner approved local implementation of the [finance review](FINANCE_UX_REVIEW.md).

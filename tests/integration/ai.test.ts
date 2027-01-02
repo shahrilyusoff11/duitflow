@@ -1204,7 +1204,7 @@ describe("owner-scoped financial queries", () => {
   });
   it("returns ranked categories, budget remaining/percent and bounded recent rows", async () => {
     expect(await telegram.queryTelegramFinance(alice, sender, { operation: "top_categories", period: "this_month", limit: 1 }, now)).toEqual({ kind: "TOP", month: "2026-11", rows: [{ categoryName: "Pengangkutan", amount: "60.00" }] });
-    expect(await telegram.queryTelegramFinance(alice, sender, { operation: "budget_status", period: "this_month", categoryName: "makan" }, now)).toEqual({ kind: "BUDGET", month: "2026-11", rows: [{ categoryName: "Makanan & Minuman", spent: "12.50", limit: "100.00", remaining: "87.50", percent: "12.50" }] });
+    expect(await telegram.queryTelegramFinance(alice, sender, { operation: "budget_status", period: "this_month", categoryName: "makan" }, now)).toEqual({ kind: "BUDGET", month: "2026-11", rows: [{ categoryName: "Makanan & Minuman", spent: "12.50", limit: "100.00", remaining: "87.50", percent: "12.50", warningAt: 80 }] });
     const recent = await telegram.queryTelegramFinance(alice, sender, { operation: "recent_transactions", limit: 2 }, now);
     expect(recent.kind).toBe("RECENT"); if (recent.kind === "RECENT") { expect(recent.rows).toHaveLength(2); expect(JSON.stringify(recent)).not.toContain("Foreign"); }
   });

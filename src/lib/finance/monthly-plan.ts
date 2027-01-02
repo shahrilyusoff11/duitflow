@@ -271,6 +271,9 @@ export async function saveMonthlyPlan(userId: string, input: unknown) {
     if (named.length) await tx.monthlyGroup.createMany({ data: named.map(({ name, saving, categoryId }, position) =>
       ({ ...where, name, saving, categoryId, position })) });
     await tx.monthlyItem.createMany({ data: lines });
+    if (existing) await tx.monthlyCategoryLimit.deleteMany({
+      where: { ...where, ...(categories.size && { categoryId: { notIn: [...categories] } }) },
+    });
   }, { timeout: 15000 });
 }
 

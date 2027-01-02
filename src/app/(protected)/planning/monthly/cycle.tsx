@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Icon } from "@/components/icon";
 import { useTranslations } from "@/components/language";
 import { displayDate, monthRange } from "@/lib/finance/dates";
-import { calendarPeriod, cycleChanges, periodDates, periodDays, suggestCycle, type BudgetCycle, type CycleContext } from "@/lib/finance/budget-period";
+import { calendarPeriod, cycleChanges, periodDates, periodDays, regularCycle, suggestCycle, type BudgetCycle, type CycleContext } from "@/lib/finance/budget-period";
 import type { MonthlyView } from "@/lib/finance/monthly-plan";
 
 export function suggestedStart(month: string, context: CycleContext) {
@@ -20,6 +20,7 @@ export function CycleFields({ data, cycle, today, arrival, change, confirm, conf
 }) {
   const t = useTranslations();
   const { month, context } = data;
+  const usual = regularCycle(month, data.activity.payday, data.draft ? undefined : context);
   const [previous, setPrevious] = useState<BudgetCycle>();
   const range = cycle ?? calendarPeriod(month);
   const { invalid, conflict, review, openingBoundary } = cycleChanges(month, data.draft?.integrated ? data.draft.cycle : undefined, cycle, context);
@@ -34,10 +35,14 @@ export function CycleFields({ data, cycle, today, arrival, change, confirm, conf
           if (cycle) { setPrevious(cycle); change(); }
         }}>{t("Bulan kalendar")}</button>
         <button type="button" aria-pressed={!!cycle} onClick={() => {
-          if (!cycle) change(previous ?? suggestCycle(suggestedStart(month, context)));
+          if (!cycle) change(previous ?? usual ?? suggestCycle(suggestedStart(month, context)));
         }}>{t("Kitaran gaji")}</button>
       </div>
     </div>
+    {usual && (cycle?.start !== usual.start || cycle.end !== usual.end) &&
+      <button type="button" className="inline-link" onClick={() => change(usual)}>
+        {t("Gunakan tarikh gaji biasa")} · {date(usual.start)} – {date(periodDates(usual).to)}
+      </button>}
     {cycle && <>
       {arrival && data.draft?.cycle && today < data.draft.cycle.end && !data.activity.closeChoice &&
       <details className="cycle-arrival" open={arrival === "today"}>

@@ -67,14 +67,17 @@ export async function MonthPicker({ period }: { period: string }) {
   </nav>;
 }
 
-export async function BudgetStatus({ budget, compact = false }: { budget: Omit<Awaited<ReturnType<typeof listBudgets>>[number], "version" | "fromPlan">; compact?: boolean }) {
+export async function BudgetStatus({ budget, compact = false, showWarning = true }: {
+  budget: Omit<Awaited<ReturnType<typeof listBudgets>>[number], "version" | "fromPlan">;
+  compact?: boolean; showWarning?: boolean;
+}) {
   const t = await getTranslations();
-  return <div className="budget-status" data-status={budget.status}>
+  return <div className="budget-status" data-status={showWarning ? budget.status : undefined}>
     <div className="budget-usage"><strong>{budget.percent}%</strong><span>{t("digunakan")}</span></div>
     <progress aria-label={t("Penggunaan bajet {0}", t.category(budget.categoryName, budget.categoryId))} max={100} value={budget.bar} />
     <p><PrivateAmount>{formatMyr(budget.spent)}</PrivateAmount> {t("daripada")} <PrivateAmount>{formatMyr(budget.limitAmount)}</PrivateAmount></p>
     <p className="budget-remaining"><span>{t("Baki")}</span><strong><PrivateAmount>{formatMyr(budget.remaining)}</PrivateAmount></strong></p>
-    {(!compact || budget.status !== "OK") && <p className={budget.status === "OK" ? "" : "budget-warning"}>
+    {showWarning && (!compact || budget.status !== "OK") && <p className={budget.status === "OK" ? "" : "budget-warning"}>
       {budget.status !== "OK" && <WalletMascot mood={budget.status === "EXCEEDED" ? "surprised" : "worried"} />}
       {budget.status === "EXCEEDED" ? t("Had bajet dicapai atau dilebihi (100%).") : budget.status === "WARNING" ? t("Amaran: sekurang-kurangnya {0}% telah digunakan.", budget.warningAt) : t("Amaran bermula pada {0}%.", budget.warningAt)}
     </p>}

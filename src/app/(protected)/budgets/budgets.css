@@ -120,6 +120,9 @@ a.budget-outside > span { color: var(--warning); font-weight: 600; }
 .budget-item .budget-status p { margin: 0; }
 .budget-item .budget-remaining { grid-area: 3 / 2; border: none; padding: 0; justify-content: end; }
 .budget-tools { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 4px; }
+.limit-source { color: var(--muted); font-size: 13px; margin-top: 10px; }
+.budget-tools:has(+ .inline-link) { margin-bottom: 8px; }
+.budget-tools .entry-form fieldset > p { grid-column: 1 / -1; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .budget-tools details[open] { width: 100%; }
 .budget-tools > .finance-form { margin: 0 0 0 auto; }
 .budget-tools > .finance-form button.danger { border-color: transparent; background: none; font-size: 13px; font-weight: 600; padding-inline: 6px; }

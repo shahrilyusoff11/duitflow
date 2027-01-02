@@ -83,13 +83,16 @@ An empty, invalid or unmatched value grants nobody access.
 
 ## Local finance update
 
-The changes in [the finance review](docs/FINANCE_UX_REVIEW.md) need the
-`20270102000000_finance_flow` migration before release. They have been
-developed against disposable data. Earlier hosted examples and screenshots
-describe the previous release.
+The [finance review](docs/FINANCE_UX_REVIEW.md) uses
+`20270102000000_finance_flow`. The subsequent local changes below require
+`20270102000001_monthly_limits` before a future release. This migration
+has only been tested against disposable data.
 
-- **Settings** lets you show all dashboard category warnings, only reached
-  limits (default), or none. The detailed limits remain available in Budgets.
+- **Settings → Dashboard** lets you show the full category list (default),
+  collapse it or hide it. Choose all warnings, reached limits only, or none
+  separately. New and reset accounts start with all warnings. Existing
+  accounts retain their saved warning setting. Hidden lists remain available
+  under **Budgets → Category Limits**.
 - **Categories** offers suggested icons and a manual icon and colour picker.
   **Transactions** shows 20 rows per page with totals across all matches.
 - **Settings → Data & account** offers a personal reset and account
@@ -232,6 +235,15 @@ the following 29 Malaysian dates. Overdue bills are listed separately. Open **Pe
 **Perbelanjaan** or an expense category to see its records. **Semua transaksi**
 shows the whole selected month. From **Bajet → Had Kategori**, use **Lihat perbelanjaan** to
 check the expenses behind a category limit.
+
+For a linked category choose **Ubah had dan amaran**. **Ikut peruntukan
+bulanan** adds up all linked items and follows future edits to those
+items. **Had tersendiri** sets a separate warning limit for the same
+budget period. For example, a 60% warning on a RM 400 limit starts at
+RM 240, even if the planned allocation is RM 500. The allocation and
+daily calculation stay unchanged. Set any whole percentage from 1 to 99
+(default 80). Reaching 100% always counts as reaching the limit. Switching
+back to the allocation keeps the chosen percentage.
 
 To copy limits in **Bajet → Had Kategori**, choose the destination month and open
 **Salin bajet dari**. Review the previous month's limits and warning percentages,
@@ -622,9 +634,17 @@ source or link the receipt so it can be identified within the plan.
   **Simpanan** shows the target, recorded contributions and amount left to save.
   Expand **Laporan bulanan** for unpaid items, flexible balances and an
   income and spending comparison.
-  **Laporan tahunan** links to each integrated month. A new plan can
-  use recorded income, a typed amount or **Apply regular salary**. Existing
-  integrated plans which inherited a salary keep that behaviour.
+  **Laporan tahunan** links to each integrated month. Set a regular salary
+  and payday under **Income & payday**. A new integrated draft suggests both.
+  A previous cycle's closing payday or an agreed opening payday takes
+  priority for the start. A payday on the 31st moves to the last day of
+  shorter months and returns to the 31st where possible. You can choose
+  a calendar month, adjust the dates, enter a different salary or clear
+  it to use recorded income. Saving a budget never records income.
+  A saved month keeps its own values when the regular settings change,
+  including the previous salary for older plans with implicit inheritance.
+  To update a saved month, apply the regular salary or dates in the editor,
+  review affected neighbours and save. Closed budgets must be reopened first.
 - **Dashboard** shows the daily amount funded by recorded income and carry
   after commitments and savings. It reserves outstanding unlinked bills,
   caps spending at the remaining flexible budget when one exists, and
@@ -639,7 +659,8 @@ source or link the receipt so it can be identified within the plan.
   these details by default. **Item bajet** collapses or expands the list.
   Lists with more than five standalone items or group headings combined
   start collapsed. Tap a group to expand it. Each row shows planned and recorded amounts
-  and the difference. **Hampir habis** starts at 80% of a flexible item.
+  and the difference. **Hampir habis** uses the linked category's warning
+  percentage against the individual flexible item. The default is 80%.
   Tap the item for payment, goal contribution or transaction options.
   **Ubah item** edits its name and planned amount, leaving its source,
   group and receipts intact. Use **Ubah dalam Bajet Bulanan** to change
@@ -661,8 +682,10 @@ source or link the receipt so it can be identified within the plan.
 - Each receipt is allocated first, then linked bills, then remaining
   category spending. Group categories fill unlinked items in order. An
   explicit category budget takes priority in category views and alerts.
-  Without one the linked category allocation supplies a read-only limit.
-  Neither creates an extra salary deduction.
+  Otherwise the linked category uses the allocation or a custom limit for
+  the budget's dates. Neither creates an extra salary deduction. A confirmed
+  Telegram amount change updates the same linked limit and preserves its
+  warning percentage. Use the web editor to restore automatic tracking.
 - Confirm bill payments, partial debt payments or goal deposits only
   once. Full settlement posts one expense or reuses an explicitly reviewed
   match, then advances the schedule. A repayment
@@ -1039,7 +1062,7 @@ Preferences default off. Telegram shows the proposed change before saving it.
 | Command | Effect |
 | --- | --- |
 | `/peringatan bil 3` | Remind once per due date, up to 3 days ahead. Set 0–30 days |
-| `/peringatan bajet 80` | Remind once per budget per month when spending reaches 80% of the limit. Set 1–100% |
+| `/peringatan bajet 80` | Opt into one reminder per budget period. Set the default from 1 to 100%. A warning saved for a linked monthly category takes priority. |
 | `/peringatan bil off`, `/peringatan bajet off`, `/peringatan off` | Stop one or both reminders |
 | `/mingguan Isnin` | Choose a Malay weekday for one summary per week |
 | `/mingguan off` | Stop weekly summaries |

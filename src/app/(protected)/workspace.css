@@ -315,7 +315,7 @@ span.month-step { opacity: .3; }
 .manage-create .entry-form fieldset { display: flex; align-items: stretch; }
 .manage-create .entry-form button { width: 100%; }
 .settings-layout { grid-template-columns: minmax(240px, 1fr) minmax(0, 2.4fr); gap: 24px; }
-.settings-index { display: grid; grid-row: span 3; gap: 12px; min-width: 0; }
+.settings-index { display: grid; grid-row: span 5; gap: 12px; min-width: 0; }
 .wallet-switch { display:flex; gap:10px; min-height:44px; align-items:center; font-size:14px; font-weight:750; }
 .wallet-switch span { border:var(--outline); background:var(--sand); border-radius:24px; width:52px; padding:4px; }
 .wallet-switch span::after { content:""; display:block; width:20px; height:20px; border-radius:50%; background:var(--ink); }
@@ -422,6 +422,7 @@ span.month-step { opacity: .3; }
   .workspace-heading .account-title { font-size: clamp(30px, 7vw, 36px); }
   .workspace-heading .button { padding-inline: 14px; font-size: 13px; gap: 6px; }
   .manage-layout, .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .settings-index { grid-row: auto; }
   .settings-index nav { grid-template-columns: 1fr 1fr; }
   .settings-index a { font-size: 13px; padding-inline: 6px; gap: 6px; }
   .workspace-heading:has(.month-picker) { display: grid; grid-template-columns: 1fr auto; gap: 14px 8px; }

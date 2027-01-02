@@ -8,6 +8,9 @@ import { literalMatch } from "@/lib/finance/duplicates";
 import { activeBillNameTaken, getBillRestoration, lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment } from "@/lib/finance/bill-payments";
 import { paymentDateSchema } from "@/lib/finance/validation";
 import { monthRange, parseDate } from "@/lib/finance/dates";
+import { readIntegrated } from "@/lib/finance/monthly-read";
+import { activeBudgetMonth } from "@/lib/finance/budget-cycles";
+import { writeMonthlyLimit } from "@/lib/finance/monthly-limits";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import { clearChatSavings, trackChatSaving } from "@/lib/finance/monthly-sources";
 import { planningSchema } from "./schemas";
@@ -230,19 +233,26 @@ function budgetKey(userId: string, categoryId: string, period: string) {
   return { userId, categoryId, year: start.getUTCFullYear(), month: start.getUTCMonth() + 1 };
 }
 
-export async function proposeBudget(userId: string, sender: string, categoryId: string, period: string, amount: string | null) {
+export async function proposeBudget(userId: string, sender: string, categoryId: string, period: string, amount: string | null, activeDay?: string) {
   return getDatabase().$transaction(async (tx) => {
     await authorizeTelegram(tx, userId, sender);
     const category = await tx.category.findFirst({ where: { id: categoryId, userId, transactionType: "EXPENSE" }, select: { name: true } });
     if (!category) throw new TelegramAccessError();
     const row = await tx.budget.findFirst({ where: budgetKey(userId, categoryId, period) });
+    const label = !row && activeDay ? await activeBudgetMonth(tx, userId, activeDay) ?? period : period;
+    const plan = row ? null : await readIntegrated(tx, userId, label);
+    const linked = plan?.limits.find(limit => limit.id === categoryId);
+    if (plan && linked && (amount === null || plan.closeAmount !== null)) {
+      return { error: botText("Had ini dipautkan kepada Bajet Bulanan. Semak Had Kategori di web.") };
+    }
     if (amount === null) {
       return row ? { operation: "delete_budget" as const, categoryId, categoryName: category.name, period,
         id: row.id, amount: row.limitAmount.toFixed(2), updatedAt: row.updatedAt.toISOString() }
         : { error: botText("Tiada bajet {0} bagi {1}.", category.name, period) };
     }
     return {
-      operation: "set_budget" as const, categoryId, categoryName: category.name, period, amount,
+      operation: "set_budget" as const, categoryId, categoryName: category.name, period: plan && linked ? plan.month : period, amount,
+      linked: plan && linked ? { revision: plan.revision, amount: linked.limit, warningAt: linked.warningAt } : undefined,
       previous: row ? { id: row.id, amount: row.limitAmount.toFixed(2), updatedAt: row.updatedAt.toISOString() } : null,
     };
   });
@@ -377,6 +387,13 @@ export async function applyFinanceMutation(tx: Tx, userId: string, connectionId:
       const removed = await tx.budget.deleteMany({ where: { ...key, id: payload.id, updatedAt: new Date(payload.updatedAt), limitAmount } });
       return removed.count ? { kind: "MANAGED" as const, message: botText("Bajet {0} bagi {1} dipadam. Transaksi kekal.", botCategory(payload.categoryName, payload.categoryId), payload.period) } : stale;
     }
+    if (payload.linked) {
+      if (payload.previous || !await writeMonthlyLimit(tx, userId, {
+        period: payload.period, categoryId: payload.categoryId, revision: payload.linked.revision, limitAmount: payload.amount,
+      })) return stale;
+      return { kind: "BUDGET_SAVED" as const, label: botCategory(payload.categoryName, payload.categoryId), period: payload.period, amount: payload.amount };
+    }
+    if (!payload.previous && (await readIntegrated(tx, userId, payload.period))?.limits.some(row => row.id === payload.categoryId)) return stale;
     const saved = payload.previous
       ? await tx.budget.updateMany({
         where: { ...key, id: payload.previous.id, updatedAt: new Date(payload.previous.updatedAt), limitAmount: new Decimal(payload.previous.amount) },

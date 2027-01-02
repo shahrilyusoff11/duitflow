@@ -8,6 +8,48 @@ smoke checks. Approved real auth and synthetic finance/bot writes occurred;
 no schema migration, new application dependency or paid service was introduced in Phase 5.
 The hosted release offers DeepSeek Flash with per-user opt-in.
 
+## Category limits and salary defaults — 2 January 2027
+
+- [x] The owner approved local changes. The new
+  `20270102000001_monthly_limits` migration follows `20270102000000_finance_flow`.
+  It was exercised with disposable data only. No hosted migration, provider
+  change or deployment was performed for this update.
+- [x] **Budgets → Category Limits** lets a linked category follow the sum
+  of its allocations or use its own MYR limit for the same dates. Choose
+  an early warning from 1 to 99% (default 80%). The reached status stays
+  at 100%. Neither option deducts money a second time. Independent calendar
+  limits keep priority. Owner, revision and closed-plan checks protect edits.
+  Confirmed Telegram edits preserve the linked percentage. Scheduled
+  reminders still require opt-in.
+- [x] New integrated drafts suggest regular salary and payday. Saved months
+  retain their values. Review and apply the usual pay or dates separately.
+  Calendar months, shorter months, neighbouring periods and one-off paydays
+  are supported. Expected salary never creates an income transaction.
+- [x] **Settings → Dashboard** controls the category list and warnings
+  separately from **Data & account**. The list starts expanded. Existing
+  warning choices are preserved. The landing page has eight questions
+  in each language, covering the demo, pay cycles, daily estimates,
+  optional features and data controls.
+- [x] Reviewed the following screenshots using synthetic records.
+
+  | Screen | Desktop | Mobile |
+  | --- | --- | --- |
+  | Category editor | [Desktop](screenshots/category-limit-desktop.png) | [Mobile](screenshots/category-limit-mobile.png) |
+  | Pay cycle | [Desktop](screenshots/regular-payday-desktop.png) | [Mobile](screenshots/regular-payday-mobile.png) |
+  | Dashboard settings | [Desktop](screenshots/dashboard-settings-desktop.png) | [Mobile](screenshots/dashboard-settings-mobile.png) |
+  | Landing FAQ | [Desktop](screenshots/landing-faq-desktop.png) | [Mobile](screenshots/landing-faq-mobile.png) |
+
+- [x] `npm run db:validate`, `npm run db:generate`, `npm run lint`,
+  `npm run typecheck`, `npm test -- --maxWorkers=3` (821 checks in 27 files)
+  and `npm run build` passed locally. Tests include migration from the
+  prior schema, manual and automatic limits, cross-user access, stale
+  approvals, Telegram reminders and saved salary exceptions.
+- [x] `npm run test:e2e -- --workers=3 --timeout=65000` passed all 125
+  desktop, mobile and system-control cases in one run. The first run
+  exposed two test issues. The salary test now checks the save message
+  separately from the date preview. The synthetic accounts for the
+  admin test are on the first page again. No live accounts were used.
+
 ## Finance review — 2 January 2027
 
 - [x] The owner approved [the finance review](FINANCE_UX_REVIEW.md).

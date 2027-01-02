@@ -25,11 +25,11 @@ const seedIds = [
   "income-other",
 ];
 
-export async function saveAlerts(userId: string, preference: unknown) {
+export async function saveAlerts(userId: string, preference: unknown, display?: unknown) {
   await authorize(userId, true);
   await getDatabase().user.update({
     where: { id: userId, isDemo: false },
-    data: { categoryAlerts: alerts.parse(preference) },
+    data: { categoryAlerts: alerts.parse(preference), categoryDisplay: z.enum(["expanded", "collapsed", "hidden"]).optional().parse(display) },
   });
 }
 
@@ -41,7 +41,7 @@ async function review(tx: Tx, userId: string, sessionId: string, admin: boolean)
   });
   const user = await tx.user.findFirstOrThrow({
     where: { id: userId, isDemo: false, suspended: false },
-    select: { categoryAlerts: true, accessVersion: true, updatedAt: true },
+    select: { categoryAlerts: true, categoryDisplay: true, accessVersion: true, updatedAt: true },
   });
   const system = await tx.systemSettings.findUniqueOrThrow({ where: { id: 1 } });
   const [transactions, bills, goals, debts, wallets, plans, limits, contributions, categories, linked] =
@@ -63,7 +63,7 @@ async function review(tx: Tx, userId: string, sessionId: string, admin: boolean)
   const token = createHmac("sha256", process.env.BETTER_AUTH_SECRET!)
     .update(JSON.stringify([userId, sessionId, counts, user, system.version]))
     .digest("hex");
-  return { fresh, blocked, counts, token, alerts: user.categoryAlerts };
+  return { fresh, blocked, counts, token, alerts: user.categoryAlerts, display: user.categoryDisplay };
 }
 async function verifiedSession(userId: string) {
   const current = await getAuth().api.getSession({ headers: await headers(), query: { disableCookieCache: true } });
@@ -131,7 +131,8 @@ export async function clearAccountData(userId: string, input: unknown) {
           walletsEnabled: false,
           walletVersion: { increment: 1 },
           accessVersion: { increment: 1 },
-          categoryAlerts: "exceeded",
+          categoryAlerts: "all",
+          categoryDisplay: "expanded",
           aiParsingEnabled: false,
           deepseekParsingEnabled: false,
           deepseekChatEnabled: false,

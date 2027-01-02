@@ -139,6 +139,56 @@ describe("long-lived Telegram planning, drafts and safeguards", () => {
     expect(budget).toContain("Baki fleksibel RM 100.00");
     expect(await send("/ramal")).toContain("Baki fleksibel RM 100.00");
     expect(await send("Berapa aku boleh makan sehari sampai hujung bulan?")).toContain("RM 50.00 sehari untuk 2 hari");
+    const review = await send("Ubah bajet makan kepada RM80");
+    expect(review).toContain(month);
+    expect(review).toContain("Had lama: RM 100.00");
+    expect(review).toContain("Peruntukan bulanan kekal");
+    const proposal = (await pending()).id;
+    expect(await db.prisma.monthlyCategoryLimit.count()).toBe(0);
+    await press(proposal);
+    await press(proposal);
+    expect(await db.prisma.budget.count()).toBe(0);
+    expect(await telegram.getTelegramBudgets(alice, sender, today.slice(0, 7), today))
+      .toMatchObject([{ cycle: { month }, limitAmount: "80.00" }]);
+    const stale = await send("Bajet makan RM60");
+    expect(stale).toContain("Had lama: RM 80.00");
+    const { updateMonthlyLimit } = await import("../../src/lib/finance/dal");
+    await updateMonthlyLimit(alice, { categoryId: food, period: month, limitAmount: null, warningAt: 53,
+      revision: (await getMonthlyPlan(alice, month)).revision });
+    await press((await pending()).id);
+    expect(await telegram.getTelegramBudgets(alice, sender, today.slice(0, 7), today))
+      .toMatchObject([{ limitAmount: "100.00", warningAt: 53 }]);
+  });
+
+  it("applies a custom warning during a pay cycle and keeps the allocation unchanged", async () => {
+    await connect();
+    const today = todayInMalaysia();
+    const month = today.slice(0, 7);
+    const { updateMonthlyLimit, getBudgetPlan } = await import("../../src/lib/finance/dal");
+    await saveMonthlyPlan(alice, { month, revision: null, draft: { integrated: true, salary: "300",
+      groups: [{ name: "Cafe", categoryId: food, saving: false, items: [
+        { id: crypto.randomUUID(), name: "Meals", amount: "111.10", paid: false },
+      ] }] } });
+    await updateMonthlyLimit(alice, { period: month, categoryId: food, revision: (await getMonthlyPlan(alice, month)).revision,
+      limitAmount: "20", warningAt: 50 });
+    await send("Makan RM10.10");
+    await press((await pending()).id);
+    expect(vi.mocked(sendMessage).mock.lastCall![1]).toContain("Amaran pada 50%");
+    expect((await getBudgetPlan(alice, month)).budgets).toMatchObject([{ warningAt: 50, status: "WARNING", remaining: "9.90" }]);
+    expect(await telegram.queryTelegramFinance(alice, sender, { operation: "analyze_for_period", period: month, focus: "OVERVIEW" }))
+      .toMatchObject({ warnings: [{ spent: "10.10", limit: "20.00", remaining: "9.90" }] });
+    await send("/language en");
+    await press((await pending()).id);
+    const limits = await send("/budget");
+    expect(limits).toContain("Warning at 50%");
+    expect(limits).toContain("RM 9.90");
+    expect(limits).toContain("Flexible funds left RM 101.00");
+    expect((await runTelegramNotifications()).sent).toBe(0);
+    await db.prisma.telegramConnection.update({ where: { userId: alice }, data: { budgetReminderPercent: 80 } });
+    expect((await runTelegramNotifications()).sent).toBe(1);
+    expect((await runTelegramNotifications()).sent).toBe(0);
+    expect(await telegram.queryTelegramFinance(alice, sender, { operation: "budget_status", period: month }))
+      .toMatchObject({ rows: [{ warningAt: 50, limit: "20.00", remaining: "9.90" }] });
   });
 
   it("reports ungrouped rows by name and separates savings from unpaid expenses", async () => {

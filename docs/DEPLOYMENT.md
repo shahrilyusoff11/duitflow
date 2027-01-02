@@ -1,5 +1,11 @@
 # Phase 5 deployment runbook — complete
 
+**Local follow-up, 2 January 2027.** The category settings work has no
+release approval. A future release of this checkout needs the additive
+`20270102000001_monthly_limits` migration after the finance workflow
+migration. Check the saved alert choices, new list display default and
+the plan and expense-category foreign keys before a future cutover.
+
 **Finance workflows and wallet dashboard, 2 January 2027.** The release
 requires `20270102000000_finance_flow` before deploying the connected
 `main` branch. Verify the direct production compute, recovery window and

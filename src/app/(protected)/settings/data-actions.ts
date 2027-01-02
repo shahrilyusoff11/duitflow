@@ -8,7 +8,7 @@ import { languageCookie } from "@/lib/i18n/language";
 
 export async function changeAlerts(form: FormData) {
   const user = await requireUser();
-  await saveAlerts(user.id, form.get("alerts"));
+  await saveAlerts(user.id, form.get("alerts"), form.get("display"));
   revalidatePath("/dashboard");
   revalidatePath("/settings");
 }

@@ -16,7 +16,7 @@ import { purchaseQuestion, purchaseTurn } from "./purchase";
 import { purchaseSchema } from "./schemas";
 import { planRequest } from "./planning";
 import { getPlanningMemory, planAnswer } from "./forecast";
-import { telegramMonthly } from "./monthly";
+import { budgetWarning, telegramMonthly } from "./monthly";
 import { localReview, scenarioAmount, type Focus, type Review } from "@/lib/ai/assistant";
 import { budgetInstruction } from "@/lib/ai/chat";
 import { financialLanguage } from "@/lib/ai/dialogue";
@@ -574,7 +574,9 @@ async function processMessage(update: TelegramUpdate) {
       const budgets = await getTelegramBudgets(user.id, telegramUserId, period, activeDay);
       const integrated = await telegramMonthly(user.id, telegramUserId, user.connectionId, period, true, activeDay);
       const labels = Array.from(new Set(budgets.map(row => row.cycle?.month ?? period)));
-      const limits = budgets.length ? botText("Bajet {0}:\n{1}", labels.join(" / "), budgets.map((row) => botText("{0}: belanja {1} / {2}; baki {3}", row.categoryName, formatMyr(row.spent), formatMyr(row.limitAmount), formatMyr(row.remaining))).join("\n")) : "";
+      const limits = budgets.length ? botText("Bajet {0}:\n{1}", labels.join(" / "), budgets.map(row =>
+        botText("{0}: belanja {1} / {2}; baki {3}", row.categoryName, formatMyr(row.spent), formatMyr(row.limitAmount), formatMyr(row.remaining)) +
+        budgetWarning(row.spent, row.limitAmount, row.warningAt)).join("\n")) : "";
       delivered = await reply(chatId, [limits, integrated].filter(Boolean).join("\n\n") || botText("Tiada bajet untuk {0}. Cuba ‘Bajet makan {1} RM400’.", period, period), undefined, user);
     } else {
       const report = await getTelegramReport(user.id, telegramUserId, period);
@@ -866,7 +868,9 @@ async function processMessage(update: TelegramUpdate) {
       if (planned.intent?.kind === "BUDGET") values = planned.intent;
     }
     if (!values) { await hint(); return; }
-    const proposal = await proposeBudget(user.id, telegramUserId, values.categoryId, values.month, values.amount);
+    const today = todayInMalaysia(now);
+    const proposal = await proposeBudget(user.id, telegramUserId, values.categoryId, values.month, values.amount,
+      today.startsWith(values.month) && !request.includes(values.month) ? today : undefined);
     if ("error" in proposal) await reply(chatId, proposal.error!, undefined, user);
     else await present(user, chatId, { kind: "PROPOSAL", payload: proposal }, categories, updateId, undefined, pending?.id ?? null);
     return;
@@ -1036,7 +1040,7 @@ async function processMessage(update: TelegramUpdate) {
       return;
     }
     const proposal = await proposeBudget(user.id, telegramUserId, idea.category.id, topic.period, idea.amount);
-    if ("error" in proposal || proposal.previous) {
+    if ("error" in proposal || proposal.previous || proposal.linked) {
       await reply(chatId, botText("Bajet sudah berubah. Semak /budget dahulu."), undefined, user);
       return;
     }

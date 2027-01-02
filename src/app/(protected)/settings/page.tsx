@@ -1,5 +1,5 @@
 import { getTranslations } from "@/lib/i18n/server";
-import { DataControls } from "./data-controls";
+import { DashboardControls, DataControls } from "./data-controls";
 import { accountReview } from "@/lib/finance/account-data";
 import { WalletSwitch } from "../wallets/controls";
 import { Icon } from "@/components/icon";
@@ -20,7 +20,7 @@ export async function generateMetadata() {
 export default async function SettingsPage() {
   const t = await getTranslations();
   const user = await requirePageUser();
-  const [connection, ai] = await Promise.all([getTelegramSettings(user.id), getAiSettings(user.id)]);
+  const [connection, ai, review] = await Promise.all([getTelegramSettings(user.id), getAiSettings(user.id), accountReview(user.id)]);
   const botEnabled = user.telegramEnabled && !user.maintenance;
   const aiAvailable = botEnabled && user.aiEnabled && getAiConfig(process.env) !== null;
   const configured = botEnabled && isTelegramConfigured(process.env);
@@ -37,17 +37,18 @@ export default async function SettingsPage() {
           </dl>
         </section>
         <nav aria-label={t("Bahagian tetapan")}>
-          <a href="#data"><Icon name="settings" />{t("Dashboard dan akaun")}</a>
+          <a href="#dashboard"><Icon name="settings" />{t("Dashboard")}</a>
           <a href="#multi-wallet"><Icon name="wallet" />Multi-Wallet</a>
           <a href="#telegram"><Icon name="chat" />{t("Sambungan Telegram")}</a>
           <a href="#tafsiran"><Icon name="lock" />{t("Tafsiran mesej")}</a>
           <a href="#perbualan"><Icon name="book" />{t("Mod perbualan")}</a>
           <a href="#sembang"><Icon name="chat" />{t("Sembang bebas")}</a>
+          <a href="#data"><Icon name="lock" />{t("Data dan akaun")}</a>
         </nav>
         <InstallApp compact />
       </div>
+      <DashboardControls alerts={review.alerts} display={review.display} />
       <WalletSwitch />
-      <DataControls review={await accountReview(user.id)}/>
       <section id="telegram" className="account-card" aria-label={t("Sambungan Telegram")}>
         <header className="settings-heading">
           <h2><Icon name="chat" size={22} />Telegram</h2>
@@ -119,6 +120,7 @@ export default async function SettingsPage() {
             : <p>{t("Hidupkan tafsiran AI dahulu. Sembang bebas memerlukan persetujuan berasingan.")}</p>}
         </section>
       </section>
+      <DataControls review={review} />
     </div>
   </>;
 }

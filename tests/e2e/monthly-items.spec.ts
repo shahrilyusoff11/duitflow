@@ -226,6 +226,10 @@ test("start with items, add sources in the draft, reuse them and prepare a fresh
   const utilityLimit = main.getByRole("region", { name: "Bajet Bil & Utiliti", exact: true });
   await expect(utilityLimit).toHaveCount(1);
   await expect(utilityLimit).toContainText("RM 250.00");
+  await utilityLimit.getByText("Ubah had dan amaran").click();
+  await utilityLimit.locator("[name=warningAt]").fill("15");
+  await utilityLimit.getByRole("button", { name: "Simpan had" }).click();
+  await expect(utilityLimit.locator(".limit-source")).toContainText("Amaran pada 15%");
   const month = new URL(page.url()).searchParams.get("month")!;
   await page.goto("/dashboard?month=" + month);
   await expect(row("Loan 1")).toContainText("Agihan kategori");
@@ -241,6 +245,7 @@ test("start with items, add sources in the draft, reuse them and prepare a fresh
   await entry.getByRole("button", { name: "Simpan transaksi" }).click();
   await expect(row("Loan 1").getByRole("cell")).toHaveText(["RM 100.00", "RM 100.00", "RM 0.00"]);
   await expect(row("Loan 2").getByRole("cell")).toHaveText(["RM 150.00", "RM 25.00", "RM 125.00"]);
+  await expect(row("Loan 2")).toContainText("Hampir habis");
   for (const [amount, status] of [["100", "Hampir habis"], ["35", "Lebih bajet"]]) {
     await button("Pilihan item Loan 2").click();
     await button("Catat belanja").click();

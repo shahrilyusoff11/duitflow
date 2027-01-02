@@ -49,7 +49,8 @@ model User {
   isDemo           Boolean  @default(false)
   suspended        Boolean  @default(false)
   accessVersion    Int      @default(0)
-  categoryAlerts String @default("exceeded") @db.VarChar(10)
+  categoryAlerts String @default("all") @db.VarChar(10)
+  categoryDisplay String @default("expanded") @db.VarChar(10)
   savingEntries SavingEntry[]
   walletsEnabled   Boolean  @default(false)
   walletVersion    Int      @default(0)
@@ -138,6 +139,7 @@ model Category {
   transactions    Transaction[]
   budgets         Budget[]
   monthlyGroups   MonthlyGroup[]
+  monthlyLimits   MonthlyCategoryLimit[]
   recurringBills  RecurringBill[]
 
   @@unique([userId, name, transactionType])
@@ -345,8 +347,23 @@ model MonthlyPlan {
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   groups   MonthlyGroup[]
   items    MonthlyItem[]
+  limits   MonthlyCategoryLimit[]
 
   @@id([userId, period])
+}
+
+// A null amount follows the combined allocation within this plan's dates.
+model MonthlyCategoryLimit {
+  userId       String
+  period       DateTime @db.Date
+  categoryId   String
+  categoryType TransactionType @default(EXPENSE)
+  limitAmount  Decimal? @db.Decimal(12, 2)
+  warningAt    Int @default(80)
+  plan         MonthlyPlan @relation(fields: [userId, period], references: [userId, period], onDelete: Cascade)
+  category     Category @relation(fields: [categoryId, userId, categoryType], references: [id, userId, transactionType], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([userId, period, categoryId])
 }
 
 model MonthlyGroup {

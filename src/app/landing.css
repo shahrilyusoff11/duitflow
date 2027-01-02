@@ -75,10 +75,13 @@
 .home-start .wallet-mascot { width: clamp(92px,10vw,132px); }
 .faq { display: grid; grid-template-columns: 1fr 1.5fr; gap: 28px; }
 .faq details { border-bottom: 1px solid var(--line); }
+.faq details:first-child { border-top: 1px solid var(--line); }
+.faq summary svg { flex: none; }
+.faq summary:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; border-radius: 6px; }
 .faq summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 18px; font-weight: 700; padding-block: 18px; list-style: none; color: var(--ink); }
 .faq summary::-webkit-details-marker { display: none; }
 .faq details[open] svg { transform: rotate(45deg); }
-.faq p { padding: 0 30px 22px 0; }
+.faq p { max-width: 68ch; padding: 0 30px 22px 0; }
 
 @media (min-width: 761px) and (max-width: 990px) {
   .header-nav { gap: 18px; }

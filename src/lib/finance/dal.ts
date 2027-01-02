@@ -13,7 +13,7 @@ import { readDashboardPlanning } from "./insights";
 import { calendarDeposits, readDashboardMonth, readIntegrated, type IntegratedReport } from "./monthly-read";
 import { activeBudgetMonth } from "./budget-cycles";
 import { isoDay } from "./budget-period";
-import { linkedLimits } from "./monthly-projection";
+import { writeMonthlyLimit } from "./monthly-limits";
 import { budgetPercent, budgetProgress, Decimal } from "./money";
 import { billAfterPayment, billDueDate, billForecastWindow, billsDueBetween } from "./bill-schedule";
 import { amountsDue, activeBillNameTaken, lockLedgerRecord, nextLedgerTimestamp, restoreBillPayment, saveBillPayment } from "./bill-payments";
@@ -233,6 +233,15 @@ export async function listTransactions(userId: string, input: unknown = {}) {
 function budgetMonth(period: string) {
   const { start } = monthRange(period);
   return { year: start.getUTCFullYear(), month: start.getUTCMonth() + 1 };
+}
+
+export async function updateMonthlyLimit(userId: string, input: unknown) {
+  await authorize(userId, true);
+  const data = budgetSchema.extend({ limitAmount: moneySchema.nullable(), revision: z.uuid() }).parse(input);
+  return getDatabase().$transaction(async tx => {
+    await lockWalletOwner(tx, userId);
+    if (!await writeMonthlyLimit(tx, userId, data)) throw new FinanceError("BUDGET_CHANGED");
+  }, { timeout: 15000 });
 }
 
 export async function createBudget(userId: string, input: unknown) {
@@ -499,14 +508,15 @@ async function readBudgetProgress(tx: Prisma.TransactionClient, userId: string, 
   const rank = (status: string) => status === "EXCEEDED" ? 2 : status === "WARNING" ? 1 : 0;
   const explicit = budgets.map((row) => {
     const amount = spent.get(row.categoryId) ?? "0.00";
-    return { ...row, period, fromPlan: false, spent: amount, ...budgetProgress(amount, row.limitAmount, row.warningAt) };
+    return { ...row, period, fromPlan: false as const, spent: amount, ...budgetProgress(amount, row.limitAmount, row.warningAt) };
   });
   // A saved category limit overrides the combined allocation in the monthly plan.
-  const fallback = integrated ? linkedLimits(integrated).flatMap(row => {
+  const fallback = integrated ? integrated.limits.flatMap(row => {
     const categoryName = categoryNames?.get(row.id);
     if (!categoryName || budgets.some(b => b.categoryId === row.id)) return [];
-    return [{ id: "monthly-" + row.id, categoryId: row.id, categoryName, limitAmount: row.limit, period, warningAt: 80,
-      version: "", fromPlan: true, spent: row.spent, ...budgetProgress(row.spent, row.limit, 80) }];
+    return [{ id: "monthly-" + row.id, categoryId: row.id, categoryName, limitAmount: row.limit,
+      period: integrated.month, warningAt: row.warningAt, allocation: row.allocation, follows: row.follows,
+      version: integrated.revision, fromPlan: true as const, spent: row.spent, ...budgetProgress(row.spent, row.limit, row.warningAt) }];
   }) : [];
   return [...explicit, ...fallback].sort((a, b) => rank(b.status) - rank(a.status) || new Decimal(b.percent).cmp(a.percent));
 }
@@ -585,7 +595,9 @@ export async function getDashboard(userId: string, month: string, now = new Date
   const months = Array.from({ length: 6 }, (_, index) => shiftMonth(period, index - 5));
   const trendStart = new Date(`${months[0]}-01T00:00:00.000Z`);
   return getDatabase().$transaction(async (tx) => {
-    const {categoryAlerts}=await tx.user.findUniqueOrThrow({where:{id:userId},select:{categoryAlerts:true}});
+    const { categoryAlerts, categoryDisplay } = await tx.user.findUniqueOrThrow({
+      where: { id: userId }, select: { categoryAlerts: true, categoryDisplay: true },
+    });
     const spent = await categoryExpenses(tx, userId, start, end);
     const categories = await entryCategories(tx, userId);
     const today = todayInMalaysia(now);
@@ -612,7 +624,7 @@ export async function getDashboard(userId: string, month: string, now = new Date
       where: { userId, integrated: true, cycleEnd: { lte: parseDate(today) }, closeChoice: null },
       orderBy: { cycleEnd: "desc" }, select: { period: true, cycleEnd: true },
     });
-    return { categoryAlerts,income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays, categories, recordCount, change, comparison,
+    return { categoryAlerts, categoryDisplay, income, expense, net: new Decimal(income).minus(expense).toFixed(2), spendingDays, categories, recordCount, change, comparison,
       reachedGoal: planning?.reachedGoal ?? false, planning, integrated, budgetActions,
       calendarDeposits: !integrated || integrated.cycle ? await calendarDeposits(tx, userId, period) : integrated?.deposits,
       endedCycle: previous && previous.cycleEnd ? { month: isoDay(previous.period).slice(0, 7), end: isoDay(previous.cycleEnd) } : null,

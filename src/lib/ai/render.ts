@@ -1,4 +1,5 @@
 import { botCategory, botText } from "@/lib/i18n/bot";
+import { budgetWarning } from "@/lib/telegram/monthly";
 import { Decimal, formatMyr } from "@/lib/finance/money";
 import type { getTelegramReport, queryTelegramFinance } from "@/lib/telegram/dal";
 
@@ -82,7 +83,9 @@ export function renderFinanceAnswer(result: FinanceAnswer, conversational = fals
     case "TOTAL": return botText("Jumlah {0} yang direkod untuk {1} ialah {2}.", result.type === "EXPENSE" ? botText("belanja") : botText("pendapatan"), result.month, formatMyr(result.amount));
     case "REPORT": return renderMonthlyReport(result.report, result.month, result.view);
     case "TOP": return botText("Kategori belanja tertinggi {0}:\n{1}", result.month, result.rows.map((row) => `${row.categoryName}: ${formatMyr(row.amount)}`).join("\n") || botText("Tiada belanja."));
-    case "BUDGET": return botText("Bajet {0}:\n{1}", result.month, result.rows.map((row) => botText("{0}: belanja {1} / {2}; baki {3} ({4}%)", row.categoryName, formatMyr(row.spent), formatMyr(row.limit), formatMyr(row.remaining), row.percent)).join("\n") || botText("Tiada bajet. Cuba ‘Bajet makan {0} RM400’.", result.month));
+    case "BUDGET": return botText("Bajet {0}:\n{1}", result.month, result.rows.map(row =>
+      botText("{0}: belanja {1} / {2}; baki {3} ({4}%)", row.categoryName, formatMyr(row.spent), formatMyr(row.limit), formatMyr(row.remaining), row.percent) +
+      budgetWarning(row.spent, row.limit, row.warningAt)).join("\n") || botText("Tiada bajet. Cuba ‘Bajet makan {0} RM400’.", result.month));
     case "RECENT": return botText("Transaksi terkini:\n{0}", result.rows.map((row, index) => `${index + 1}. ${row.occurredOn} · ${row.description}: ${formatMyr(row.amount)} (${row.type === "INCOME" ? botText("pendapatan") : botText("belanja")})`).join("\n") || botText("Tiada transaksi."));
   }
 }

@@ -275,18 +275,10 @@ async function readMonthlyAnalysis(tx: Tx, userId: string, month: string, today:
   const category = top[0] && await tx.category.findFirst({
     where: { id: top[0].categoryId, userId, transactionType: "EXPENSE" }, select: { name: true },
   });
-  const warnings = await tx.$queryRaw<Array<{ categoryId: string; categoryName: string; limit: Decimal; spent: Decimal }>>`
-    SELECT c."id" AS "categoryId", c."name" AS "categoryName", b."limitAmount" AS "limit", SUM(t."amount") AS "spent"
-    FROM "Budget" b
-    JOIN "Category" c ON c."id" = b."categoryId" AND c."userId" = b."userId"
-    JOIN "Transaction" t ON t."userId" = b."userId" AND t."categoryId" = b."categoryId"
-      AND t."type" = 'EXPENSE' AND t."occurredOn" >= ${start.toISOString().slice(0, 10)}::date
-      AND t."occurredOn" < ${end.toISOString().slice(0, 10)}::date
-    WHERE b."userId" = ${userId} AND b."year" = ${start.getUTCFullYear()} AND b."month" = ${start.getUTCMonth() + 1}
-    GROUP BY b."id", c."id", c."name"
-    HAVING SUM(t."amount") * 100 >= b."limitAmount" * b."warningAt"
-    ORDER BY SUM(t."amount") / b."limitAmount" DESC, c."name" ASC, b."id" ASC
-    LIMIT 3`;
+  const warnings = (await readBotLimits(tx, userId, month, undefined, end, month === today.slice(0, 7) ? today : undefined))
+    .filter(row => row.spent.times(100).gte(row.limitAmount.times(row.warningAt)))
+    .sort((a, b) => b.spent.times(a.limitAmount).cmp(a.spent.times(b.limitAmount)) || a.category.name.localeCompare(b.category.name))
+    .slice(0, 3);
   const monthToDate = month === today.slice(0, 7);
   const previousMonth = shiftMonth(month, -1);
   const matched = monthToDate ? matchedMonthRanges(today) : null;
@@ -305,8 +297,8 @@ async function readMonthlyAnalysis(tx: Tx, userId: string, month: string, today:
     income: income.toFixed(2), expense: expense.toFixed(2), net: income.minus(expense).toFixed(2),
     top: category ? { name: botCategory(category.name, top[0].categoryId), amount: top[0]._sum.amount!.toFixed(2) } : null,
     warnings: warnings.map((row) => ({
-      categoryName: botCategory(row.categoryName, row.categoryId), limit: row.limit.toFixed(2), spent: row.spent.toFixed(2),
-      remaining: row.limit.minus(row.spent).toFixed(2),
+      categoryName: botCategory(row.category.name, row.categoryId), limit: row.limitAmount.toFixed(2), spent: row.spent.toFixed(2),
+      remaining: row.limitAmount.minus(row.spent).toFixed(2),
     })),
     previousMonth,
     previousExpense: previousExpense?.toFixed(2) ?? null,
@@ -395,7 +387,7 @@ export async function queryTelegramFinance(userId: string, sender: string, input
         const budgets = await readBotLimits(tx, userId, month!, categoryId, undefined, month === currentMonth ? today : undefined);
         return { kind: "BUDGET" as const, month: month!, rows: budgets.slice(0, 20).map((row) => {
           const spent = row.spent;
-          return { categoryName: botCategory(row.category.name, row.categoryId), limit: row.limitAmount.toFixed(2), spent: spent.toFixed(2), remaining: row.limitAmount.minus(spent).toFixed(2), percent: budgetPercent(spent.dividedBy(row.limitAmount).times(100), 2) };
+          return { warningAt: row.warningAt, categoryName: botCategory(row.category.name, row.categoryId), limit: row.limitAmount.toFixed(2), spent: spent.toFixed(2), remaining: row.limitAmount.minus(spent).toFixed(2), percent: budgetPercent(spent.dividedBy(row.limitAmount).times(100), 2) };
         }) };
       }
       case "recent_transactions": {
@@ -738,8 +730,8 @@ export async function approvePendingAction(userId: string, sender: string, turn:
     const last = payload.transactions.findLast(t => t.type === "EXPENSE");
     const label = last && await activeBudgetMonth(tx, userId, last.occurredOn);
     const report = label && await readIntegrated(tx, userId, label);
-    return saved.map((row, i) => ({ ...row, feedback: report && last && payload.transactions[i] === last
-      ? categoryUpdate(report, last.categoryId) : undefined }));
+    const feedback = report && last ? await categoryUpdate(tx, userId, report, last.categoryId, last.occurredOn) : undefined;
+    return saved.map((row, i) => ({ ...row, feedback: payload.transactions[i] === last ? feedback : undefined }));
   }, { timeout: 15000 });
 }
 
@@ -766,7 +758,7 @@ export async function getTelegramBudgets(userId: string, sender: string, month: 
     await authorizeTelegram(tx, userId, sender);
     const budgets = await readBotLimits(tx, userId, period, undefined, undefined, activeDay);
     return budgets.slice(0, 20).map(row => ({
-      ...(row.cycle && { cycle: row.cycle }),
+      ...(row.cycle && { cycle: row.cycle }), warningAt: row.warningAt,
       categoryName: botCategory(row.category.name, row.categoryId), limitAmount: row.limitAmount.toFixed(2),
       spent: row.spent.toFixed(2), remaining: row.limitAmount.minus(row.spent).toFixed(2),
     }));

@@ -140,6 +140,13 @@ Before writing auth code, check the current status and recommended usage of Auth
   existing modes and keep Manual available for private notes.
 
 - Monthly budget per expense category. Show spent vs. limit and remaining; warn at configurable thresholds (defaults 80% and 100%).
+- A linked category follows its combined allocations or a user-defined limit
+  on the same budget dates. Its early warning is adjustable from 1 to 99%.
+  Keep the 100% status and avoid a second deduction. Show category details
+  by default with separate Dashboard and account settings.
+- Suggest the saved usual salary and payday in new integrated drafts.
+  Keep monthly exceptions, protected cycle boundaries and previously saved
+  values when regular income changes. Record actual income separately.
 - In the signed-in budget page, review and copy selected limits and warning thresholds from the previous month. Preserve existing budgets, reject stale selections and calculate progress from the destination month's expenses. Show unbudgeted spending separately with links to the records and an option to set a limit.
 - **Recurring bills (approved Stretch):** track the name, amount, expense category, monthly or yearly cadence, next due date and active flag. Show the next 30 days of projected bills and their total on the dashboard. Planned amounts stay out of spending totals. **Rekod bayaran** opens a prefilled expense for review. Explicit confirmation saves the expense and advances the schedule atomically. A stale confirmation cannot record the payment twice.
 
@@ -449,6 +456,7 @@ Recurring bills with explicit payment confirmation, `FinancialAccount`, CSV expo
 - [ ] Confirm home screen installation, launch, GitHub sign-in and offline
   recovery on physical Android and iOS devices after release.
 
+- [x] Local category limits and salary update on 2 January 2027. Verified adjustable category warnings, automatic and custom limits across pay cycles, unchanged flexible balances, saved salary exceptions, Dashboard visibility and the bilingual FAQ. See [local evidence](docs/STATUS.md#category-limits-and-salary-defaults--2-january-2027).
 - [x] Local finance update on 2 January 2027. First visits use English with BM available. Verified a wallet snapshot plus salary, external and internal savings, matched transfers, owner isolation, reset rollback, category appearance, changing statements, successive payment reviews and an empty budget after removing the plan. See the [acceptance record](docs/STATUS.md).
 - [x] The current Dashboard leads with the spending wallet total, followed by the flexible budget left, suggested daily spend and unallocated balance. The breakdown explains the calculation on desktop and mobile. A past month's surplus can be saved from the Dashboard or the closing review. Local tests cover the remaining balance, goal limits, replay, reopening, cross-user access and Telegram unlinking. See [usage](README.md#bill-settlement-and-month-end).
 

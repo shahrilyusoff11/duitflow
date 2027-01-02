@@ -17,15 +17,22 @@ import "./landing.css";
 export default async function Home() {
   const t = await getTranslations();
   const questions = [
-    [t("Boleh cuba tanpa akaun?"), t("Boleh. Demo memaparkan rekod rekaan yang boleh anda terokai tanpa log masuk. Gunakan akaun GitHub untuk menyimpan rekod sendiri.")],
-    [t("Perlu sambungkan akaun bank?"), t("Tidak. Anda sendiri yang merekodkan pendapatan dan perbelanjaan. DuitFlow tidak mengakses akaun bank anda atau membuat bayaran.")],
-    [t("Adakah Telegram wajib?"), t("Tidak. Anda boleh mengurus semua transaksi, bajet dan bil di web. Jika anda lebih suka mencatat melalui chat, pautkan bot di Tetapan.")],
-    [t("Bagaimana anggaran harian dikira?"), t("Bajet harian menggunakan baki fleksibel yang dibiayai selepas bil dan simpanan.")],
-    [t("Boleh mula di tengah bulan?"), t("Boleh. Masukkan baki hari ini dan tarikh gaji seterusnya untuk menganggarkan belanja harian selepas menolak bil dan wang yang ingin diketepikan.")],
-    [t("Perlu masukkan baki ASB?"),t("Tidak. Rekod caruman dan pilih dompet sumber. Baki dompet berkurang tanpa menambah belanja.")],
-    [t("Bagaimana dengan PayLater?"),t("Gunakan bil berubah. Masukkan anggaran dan sahkan amaun sebenar mengikut penyata.")],
-    [t("Bila AI digunakan?"), t("Jika tersedia untuk akaun anda, AI hanya digunakan selepas anda memberikan persetujuan di Tetapan. Anda boleh mencatat belanja dan menyemak bajet tanpa AI.")],
-    [t("Bagaimana bil berulang dikira?"), t("Bil yang dijadualkan muncul dalam senarai bil akan datang. Amaun hanya dikira sebagai perbelanjaan selepas anda mengesahkan rekod bayaran.")],
+    [t("Apakah DuitFlow dan bagaimana ia berfungsi?"),
+      t("DuitFlow membantu anda merancang bajet, merekod perbelanjaan dan menjejak simpanan dalam Ringgit Malaysia. Dashboard menunjukkan baki bajet dan jumlah yang boleh anda belanjakan hari ini.")],
+    [t("Bolehkah saya mencuba DuitFlow tanpa akaun?"),
+      t("Boleh. Terokai demo dengan data contoh tanpa perlu log masuk. Untuk menyimpan rekod sendiri, log masuk dengan GitHub.")],
+    [t("Adakah saya perlu menghubungkan akaun bank?"),
+      t("Tidak. Anda merekod pendapatan dan perbelanjaan sendiri. DuitFlow tidak mengakses akaun bank, memindahkan wang atau membuat bayaran bagi pihak anda.")],
+    [t("Bolehkah saya merancang bajet mengikut hari gaji?"),
+      t("Boleh. Pilih bulan kalendar atau kitaran gaji. Jika anda menerima gaji pada 25 Januari dan 25 Februari, bajet pertama meliputi 25 Januari hingga 24 Februari. Anda boleh melaraskan tarikh jika gaji masuk lebih awal atau lewat.")],
+    [t("Bagaimanakah anggaran belanja harian dikira?"),
+      t("DuitFlow mengambil kira baki bajet fleksibel dan wang yang tersedia selepas bil dan simpanan. Jumlah yang boleh digunakan dibahagi dengan baki hari dalam tempoh bajet, termasuk hari ini. Gaji yang belum diterima tidak dikira sebagai wang tersedia.")],
+    [t("Adakah saya perlu menggunakan Telegram atau AI?"),
+      t("Tidak. Anda boleh mengurus bajet dan transaksi di laman web. Jika anda memilih untuk menggunakan Telegram, semak dan sahkan cadangan transaksi sebelum disimpan. Ciri AI yang tersedia hanya digunakan dengan persetujuan anda.")],
+    [t("Bagaimanakah DuitFlow melindungi data saya?"),
+      t("DuitFlow menggunakan GitHub untuk log masuk dan mengehadkan akses kepada rekod kewangan mengikut akaun. Anda boleh menyembunyikan amaun pada skrin dan memutuskan sambungan Telegram di Tetapan.")],
+    [t("Bolehkah saya mengeksport atau memadam data saya?"),
+      t("Boleh. Eksport transaksi dan tag dalam format CSV. Di Tetapan, anda boleh menetapkan semula data kewangan atau memadam akaun DuitFlow selepas mengesahkan identiti. Akaun GitHub anda kekal.")],
   ];
   const demo = getDemoSnapshot(t.language);
   const wallet = demo.wallets[1];

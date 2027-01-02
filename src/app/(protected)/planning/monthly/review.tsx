@@ -9,8 +9,8 @@ import { MonthlyBreakdown } from "@/components/finance/monthly-breakdown";
 import { Dialog, Money } from "./dialogs";
 import { SurplusDialog, type SurplusDecision } from "./surplus";
 
-export function CopyReview({ previous, month, integrated, targets, close, onCopy }: {
-  previous?: MonthlyDraft; month: string; integrated: boolean; targets: Map<string,Target>; close: () => void; onCopy: (draft: MonthlyDraft) => void;
+export function CopyReview({ previous, month, integrated, salary, targets, close, onCopy }: {
+  previous?: MonthlyDraft; month: string; integrated: boolean; salary: string; targets: Map<string,Target>; close: () => void; onCopy: (draft: MonthlyDraft) => void;
 }) {
   const t = useTranslations();
   const [additions] = useState(() => {
@@ -25,7 +25,7 @@ export function CopyReview({ previous, month, integrated, targets, close, onCopy
     }
     return extra;
   });
-  const draft = { salary: previous?.salary ?? "", integrated: previous?.integrated ?? integrated,
+  const draft = { salary: previous?.salary || (previous?.integrated === false ? "" : salary), integrated: previous?.integrated ?? integrated,
     groups: [...(previous?.groups ?? []), looseItems(additions)] };
   const choices = draft.groups.flatMap(group => group.items.map(item => {
     const source = item.link && targets.get(linkKey(item.link));

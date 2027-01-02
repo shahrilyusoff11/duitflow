@@ -51,8 +51,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const editPayday = (label: string) => <Link className="cycle-edit" href={"/budgets?month=" + label + "&arrival=edit#tempoh"}
     aria-label={t("Ubah tarikh gaji")} title={t("Ubah tarikh gaji")}><Icon name="edit" size={17} /></Link>;
   const overdueDebts = planning?.debts?.overdue ?? 0;
-  const warnings = dashboard.categoryAlerts==="hidden" ? 0 : budgets.filter(({ status }) =>
-    status==="EXCEEDED" || (dashboard.categoryAlerts==="all"&&status==="WARNING")).length;
+  const showLimits = dashboard.categoryDisplay !== "hidden";
+  const alertEnabled = (status: string) => dashboard.categoryAlerts !== "hidden" &&
+    (status === "EXCEEDED" || (dashboard.categoryAlerts === "all" && status === "WARNING"));
+  const warnings = budgets.filter(({ status }) => alertEnabled(status)).length;
+  const limitMonth = budgets.find(row => row.fromPlan)?.period ?? period;
+  const limitsHref = `/budgets/limits?month=${limitMonth}`;
   const spendingWallets = wallets.rows.filter(row => !row.savingsOnly);
   const wallet = planning && report !== "monthly" && spendingWallets.length > 0
     ? { balance: wallets.spending, rows: spendingWallets }
@@ -131,7 +135,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         {overdueDebts > 0 && <Link href={planningHref("debts")} data-alert="true">
           <Icon name="net" />{t("{0} hutang tertunggak", overdueDebts)}<Icon name="arrow" size={15} />
         </Link>}
-        {shortcuts.toSorted((a, b) => Number(b.alert) - Number(a.alert)).map(item => <Fragment key={item.id}>
+        {shortcuts.toSorted((a, b) => Number(b.alert) - Number(a.alert)).map(item => item.id === "bajet" && !showLimits
+          ? warnings > 0 && <Link key={item.id} href={limitsHref} data-alert="true"><Icon name="alert" />{item.label}<Icon name="chevron" size={15} /></Link>
+          : <Fragment key={item.id}>
           {item.id === "bil" && <Link className="mobile-only" href={bills.overdue ? "/bills#tertunggak" : "/bills"} data-alert={item.alert}>
             <Icon name="receipt" />{billLabel}<Icon name="arrow" size={15} />
           </Link>}
@@ -174,27 +180,29 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           </section>}
           {!dashboard.integrated && <UpcomingBills bills={bills} today={today} />}
         </div>
-        <section id="bajet" tabIndex={-1} className="dashboard-card" aria-labelledby="budget-title">
+        {showLimits && <section id="bajet" tabIndex={-1} className="dashboard-card" aria-labelledby="budget-title">
           <header className="activity-heading">
             <h2 id="budget-title"><Icon name="wallet" />{budgets.length || dashboard.integrated ? t("Had Kategori") : t("Bajet Bulanan")}</h2>
-            <Link className="activity-link" href={`/budgets${budgets.length || dashboard.integrated ? "/limits" : ""}?month=${period}`}>
+            <Link className="activity-link" href={budgets.length || dashboard.integrated ? limitsHref : "/budgets?month=" + period}>
               {budgets.length || dashboard.integrated ? t("Urus bajet") : t("Tetapkan bajet")} <Icon name="arrow" size={16} />
             </Link>
           </header>
-          {budgets.length ? <details className="df-limits"><summary>{t("Lihat had kategori")} ({budgets.length})</summary><div className="budget-items">{budgets.map((budget) =>
+          {budgets.length ? <details className="df-limits" open={dashboard.categoryDisplay === "expanded"}>
+            <summary><span>{t("Lihat had kategori")}</span><span>{t("Lipat senarai")}</span> ({budgets.length})</summary>
+            <div className="budget-items">{budgets.map((budget) =>
             <section key={budget.id}>
               <h3><Link prefetch={false} href={budget.fromPlan && cycle ? ledgerHref({ ...periodDates(cycle), type: "EXPENSE", categoryId: budget.categoryId }) : categoryHref(period, budget.categoryId)}
                 aria-label={t("Semak perbelanjaan bajet {0}", t.category(budget.categoryName, budget.categoryId))}>
                 {t.category(budget.categoryName, budget.categoryId)} <Icon name="outward" size={14} />
               </Link></h3>
-              <BudgetStatus budget={budget} compact />
+              <BudgetStatus budget={budget} showWarning={budget.status === "OK" || alertEnabled(budget.status)} compact />
             </section>
           )}</div></details> : <div className="dashboard-empty empty-hint">
             <WalletMascot mood="planning" />
             <p>{dashboard.integrated ? t("Tetapkan had belanja mengikut kategori untuk memantau baki dan menerima amaran.") :
               t("Mulakan bajet dengan nama item dan amaun.")}</p>
           </div>}
-        </section>
+        </section>}
       </div>
     </div>
   </div>;

@@ -6,7 +6,7 @@ export type Target = PlanLink & {
   available?: string; expected?: string; completed?: boolean; active?: boolean; outstanding?: string;
 };
 export type Activity = {
-  income: string; salary: string | null; template?: string;
+  income: string; salary: string | null; template?: string; payday?: number;
   billOpen?: Record<string,string>; futureIncome?: string;
   billPrices?: Record<string,string>;
   carry?: string; paydaySurplus?: string; paydayIncome?: string; reserve?: string; cashExpenses?: string;

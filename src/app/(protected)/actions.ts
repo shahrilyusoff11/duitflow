@@ -15,7 +15,7 @@ import { parseTelegramText } from "@/lib/telegram/parser";
 import { sensitiveInput } from "@/lib/telegram/text";
 import { ledgerHref, readLedgerFilters } from "@/lib/finance/ledger-links";
 import { PaymentMatch } from "@/lib/finance/bill-payments";
-import { listBills, changeStatement, BillCandidate, copyBudgets, createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, listCategories, recordBillPayment, undoTransactionDelete, updateBill, updateBudget, updateCategory, updateTransaction } from "@/lib/finance/dal";
+import { listBills, changeStatement, BillCandidate, copyBudgets, createBill, createBudget, createCategory, createTransaction, deleteBill, deleteBudget, deleteCategory, deleteTransaction, FinanceError, listCategories, recordBillPayment, undoTransactionDelete, updateBill, updateBudget, updateCategory, updateMonthlyLimit, updateTransaction } from "@/lib/finance/dal";
 
 export type MutationState = { message: string; ok: boolean; match?: { token: string; reusable: boolean }; billId?: string; paymentId?:string };
 
@@ -58,7 +58,7 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
   let message = t("Perubahan disimpan.");
   try {
     const user = await requireUser();
-    const operation = z.enum(["createCategory", "updateCategory", "deleteCategory", "createTransaction", "updateTransaction", "deleteTransaction", "undoTransaction", "createBudget", "copyBudgets", "updateBudget", "deleteBudget", "createBill", "updateBill", "deleteBill", "statement", "recordBillPayment"]).parse(form.get("operation"));
+    const operation = z.enum(["createCategory", "updateCategory", "deleteCategory", "createTransaction", "updateTransaction", "deleteTransaction", "undoTransaction", "createBudget", "copyBudgets", "updateBudget", "updateMonthlyLimit", "deleteBudget", "createBill", "updateBill", "deleteBill", "statement", "recordBillPayment"]).parse(form.get("operation"));
     const id = z.string().max(100).parse(form.get("id") ?? "");
     const fields = (names: string[]) => Object.fromEntries(names.map((name) => [name, form.get(name)]));
     const wallet = { walletId: form.get("walletId") ?? undefined, walletVersion: form.get("walletVersion") ?? undefined };
@@ -79,6 +79,12 @@ export async function mutateFinance(_previous: MutationState, form: FormData): P
         // Rebuild the local destination from allowed filters only.
         redirectTo = query && filters.success ? ledgerHref(filters.data) : "/transactions";
         await deleteTransaction(user.id, id, form.get("version"));
+        break;
+      }
+      case "updateMonthlyLimit": {
+        const mode = z.enum(["follow", "custom"]).parse(form.get("mode"));
+        await updateMonthlyLimit(user.id, { ...fields(["categoryId", "period", "warningAt"]),
+          revision: form.get("version"), limitAmount: mode === "follow" ? null : form.get("limitAmount") });
         break;
       }
       case "createBudget":

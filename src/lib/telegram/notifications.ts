@@ -130,7 +130,9 @@ async function collectEvents(tx: Tx, userId: string, settings: NotificationSetti
   if (settings.budgetReminderPercent !== null) {
     for (const budget of budgets) {
       const percent = budget.spent.times(100).div(budget.limitAmount);
-      if (percent.lt(settings.budgetReminderPercent)) continue;
+      // The chat setting opts in and supplies the default. Respect a more
+      // specific warning chosen for this category in the current period.
+      if (percent.lt(budget.configured ? budget.warningAt : settings.budgetReminderPercent)) continue;
       const label = budget.cycle?.month ?? month;
       events.push({ eventKey: `budget:${budget.id}:${label}`, expiresAt: plusDays(budget.cycle ? parseDate(budget.cycle.end) : monthRange(month).end, 14),
         text: botText("Peringatan bajet · {0}\n{1} · {2}% daripada had\n{3} / {4} · Baki {5}", label, botCategory(budget.category.name, budget.categoryId), budgetPercent(percent), money(budget.spent), money(budget.limitAmount), money(budget.limitAmount.minus(budget.spent))) });
